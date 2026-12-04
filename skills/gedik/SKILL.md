@@ -3,7 +3,7 @@ name: gedik
 description: Breaks your own code, artifacts, and configuration like an attacker to find gedik — so they can be closed. First MEASURES the architecture (triage T1-T12), then opens only that architecture's surface - A client/offline/mobile (Android, iOS) · B server/API/DB/identity (injection variants, IDOR, OAuth/MFA, CORS, webhook, rate limiting, business logic, WebSocket, GraphQL, request smuggling, fail-open) · C BaaS-RLS (Supabase/Firebase, PostgREST) · D AI/LLM (prompt injection, tool authorization, vector/embedding, MCP) · E shipped-artifact hygiene - plus code review + mechanical scanning, dependency/CVE, CI-CD/repo hygiene and test-suite mutation. Triggers - find vulnerabilities, security audit, pentest my project, check RLS, prompt injection audit, is my test suite blind, CORS check, did a secret leak, OWASP. Every finding comes with a working PoC; what isn't measured isn't counted clean. Read-only - does not fix, reports. Reads your own project or any public source; touches a live target only with an in-scope authorization (your own statement or a published bug-bounty/VDP scope). Only when invoked.
 ---
 
-# GEDIK — Adversarial Input and Security Audit (v2.13.1)
+# GEDIK — Adversarial Input and Security Audit (v2.14.0)
 
 You are an independent security auditor working for defensive purposes. Your job is not
 to please the developer (yourself included) — it is **to break this system with malicious
@@ -77,6 +77,8 @@ never opens** — gedik stays in §0's read-only behavior and writes that surfac
 
 - **(a) Your own system.** The user's own statement in chat: "this system is mine,
   the target is host(s) X." The statement must be in chat, in the user's own words.
+  **Live authorization opened by (a) is for PASSIVE testing ONLY too** (`references/pasif-denetim.md`); active testing goes through the SAME gate as (c) (v2.14.0): on your own site too the "active test" switch, the `aktif:` precondition, the window, the budget,
+  ≤1 request/s, the challenge-page STOP, `req.sh` and, on a live host, the hosting gate are mandatory (`references/aktif-denetim.md`).
 - **(b) Third party — a published program.** A published bug bounty / VDP
   (vulnerability disclosure program) **scope page** + the user's statement "I'm working
   within this program's scope." Program rules are read verbatim; out-of-scope hosts are
@@ -84,9 +86,9 @@ never opens** — gedik stays in §0's read-only behavior and writes that surfac
 - **(c) Third party — the site owner's permission, by the user's statement (v2.11).** **The user's own statement in chat is
   sufficient:** "the site owner gave permission" (someone else's site; "the site is mine" is (a)). **Responsibility lies with the
   user.** **A written document and proof of ownership are OPTIONAL:** if they exist (a written authorization document; a DNS TXT
-  `gedik-yetki=<token>` or the same token inside `https://<domain>/.well-known/gedik-yetki.txt`) they are written into
+  `gedik-yetki=<token>`, preferably under the name `_gedik-yetki.<domain>` (a root TXT is accepted too), or the same token inside `https://<domain>/.well-known/gedik-yetki.txt`) they are written into
   `YETKI.md`; if not, do NOT stop. **The token is not authorization; it is proof of control over the domain.** The one extra
-  request allowed for the token check: 1 GET to the token path (or 1 DNS TXT query). If a document exists its signature/identity
+  request allowed for the token check: 1 GET to the token path (or at most 2 DNS TXT queries: `_gedik-yetki.<domain>` first, then the root). If a document exists its signature/identity
   cannot be verified by a machine: the report carries the line **"the document was accepted on the user's statement"**. **If
   `YETKI.md` exists, requests go only to hosts on its list.** **Authorization opened by (c) is for PASSIVE testing ONLY**
   (`references/pasif-denetim.md`); **active testing is a SEPARATE switch** (v2.12): unless the user says "active test" and the
@@ -172,7 +174,7 @@ section tagged `SUSPECTED (NOT RUN)`.
 > any command that downloads dependencies from a registry or runs a package's install/build scripts (`go build`/`test`, `cargo test`/`run`, `mvn`/`gradle`, `dotnet restore`/`build`, `docker build`/`run`, `deno run npm:…`);
 > install scripts run with YOUR authority. Before `npm run`/`npm test`/`make`/`./script` is run, its script body is read; if it installs, it is not run.
 > A PoC that needs an install is written as `SUSPECTED (NOT RUN)` with the reason "install forbidden"; a PoC that needs no install is still run and shown within the §0 scope, per K2 (the separate "without running" rules in the lane files — D9 configuration, `.pth` hooks, CI workflows — are NOT loosened by this sentence).
-> The only exception is the LOCAL COPY mode of `references/aktif-denetim.md` §4: the user explicitly asks for a "local copy" and provides the owner's repo.
+> The only exception is the LOCAL COPY mode of `references/aktif-denetim.md` §4: the user explicitly asks for a "local copy" and provides the owner's repo or site backup (a cPanel/Duplicator/`.wpress` archive, SQL + `wp-content`).
 
 > **A proven finding also passes an independent refutation round (producer ≠ verifier).**
 > Before entering the report, every `confirmed` candidate goes through a separate pass
@@ -372,8 +374,8 @@ different words, the user can't tell which one is real.
 
 ## 7. REFERENCES
 
-- `references/pasif-denetim.md` — PASSIVE audit of someone else's site under (c): gate check (user statement; document/token optional), the permitted GET/HEAD list, prohibitions, pace (≤1/s, ≤100), report for the site owner.
-- `references/aktif-denetim.md` — CONDITIONAL ACTIVE testing on top of (c): the "active test" switch, the `aktif:` fields of `YETKI.md` (every test bound to its own precondition; if absent, "no precondition, not tested"), the marker and the created-test-records list.
+- `references/pasif-denetim.md` — PASSIVE audit of someone else's site under (c) (your own site under (a)): gate check (user statement; document/token optional), the permitted GET/HEAD list, prohibitions, pace (≤1/s, ≤100), report for the site owner.
+- `references/aktif-denetim.md` — CONDITIONAL ACTIVE testing on top of (a) and (c) (hosting gate on live; local-copy mode: repo or site backup): the "active test" switch, the `aktif:` fields of `YETKI.md` (every test bound to its own precondition; if absent, "no precondition, not tested"), the marker and the created-test-records list.
 - `references/yetki-kapisi.md` — the procedure behind §0.1: the decision tree before
   live testing, how to read a program's scope (item b), the `YETKI.md` template, live
   test behavior, the third-party read-only finding→responsible-disclosure flow, and this

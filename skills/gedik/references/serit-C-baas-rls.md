@@ -156,8 +156,7 @@ Firebase-specific: has it been tested with the **Rules Simulator**; `if request.
 
 ## C8 — PoC: HOW TO PROVE IT (K2 mandatory)
 
-Measurement is done not through the UI but **directly against the API** — in the
-user's **own** project:
+Measurement is done not through the UI but **directly against the API** — in the user's **own** project. **These requests, when they go to a LIVE project, fall under the §0.1 (a) "passive only" rule (v2.14.0):** they run only if the user says "active test", the `aktif:` preconditions are written (B4 `test_hesaplari`, B6 `kanarya_kayitlar`, the window, the budget) and the requests are sent through `req.sh` (`references/aktif-denetim.md`); if a precondition is missing that line gets "no precondition, not tested". Otherwise the PoC runs on a local Supabase/Firebase emulator or on a local copy brought up from the repo (`aktif-denetim.md` §4); if neither exists write "NOT MEASURED — no active authorization":
 
 1. With the anon key, try to fetch a row **known to belong to another user**:
    `curl "<project>/rest/v1/<table>?select=*" -H "apikey: <anon>"`
@@ -187,7 +186,7 @@ RLS restricts table rows; the items below go **around RLS** entirely.
 | C9.4 | **EXECUTE granted to `anon`** | Functions have `EXECUTE` granted to the `anon` role; the RPC can be called unauthenticated | VARIABLE |
 | C9.5 | **Over-exposed `public` schema** | The schema exposed to PostgREST hasn't been narrowed; internal tables are visible via REST | MEDIUM/HIGH |
 
-**PoC/mutant (in your own project, directly against REST):** `curl "<project>/rest/v1/<view>?select=*" -H "apikey: <anon>"` → the **row count** and field names returned (not the content). For `pg_net`: call the function with your own harmless URL, observe that the DB makes an outbound request. Mutant: widen a column GRANT / remove `security_invoker` from a view (on a copy) — does the scan catch it?
+**PoC/mutant (in your own project, directly against REST; on a live project under the C8 scope rule):** `curl "<project>/rest/v1/<view>?select=*" -H "apikey: <anon>"` → the **row count** and field names returned (not the content). For `pg_net`: call the function with your own harmless URL, observe that the DB makes an outbound request. Mutant: widen a column GRANT / remove `security_invoker` from a view (on a copy) — does the scan catch it?
 
 ---
 
@@ -200,6 +199,6 @@ RLS restricts table rows; the items below go **around RLS** entirely.
 5. Were `SECURITY DEFINER` functions justified one by one?
 6. Was the client bundle searched for `service_role` and its **absence** proven?
 7. Were storage buckets and their rules audited separately?
-8. Was at least one PoC run directly against the API (not through the UI)?
+8. Was at least one PoC run directly against the API (not through the UI; on a local copy/emulator or with live requests that passed the gate), and if none ran, was a "NOT MEASURED" reason written?
 9. Were exposed VIEWs/functions and column-level GRANTs audited (C9.1/C9.2)?
 10. Was SSRF from the DB via the `pg_net`/`http` extension measured (C9.3)?

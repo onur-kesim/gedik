@@ -248,6 +248,12 @@
       "en": "Authorization opened by (c) is for PASSIVE testing ONLY"
     },
     {
+      "id": "a-yalniz-pasif",
+      "dosya": "SKILL.md",
+      "tr": "(a) ile açılan canlı yetki de YALNIZ pasif testtir",
+      "en": "Live authorization opened by (a) is for PASSIVE testing ONLY too"
+    },
+    {
       "id": "belge-beyanla-kabul",
       "dosya": "SKILL.md",
       "tr": "belge kullanıcı beyanıyla kabul edildi",
@@ -274,8 +280,8 @@
     {
       "id": "token-tek-istek",
       "dosya": "references/pasif-denetim.md",
-      "tr": "Bu 1 sorgu, token kontrolü için atılabilen TEK ek istektir",
-      "en": "This 1 query is the ONLY extra request allowed for the token check"
+      "tr": "token kontrolü için atılabilen TEK ek istektir",
+      "en": "the ONLY extra request allowed for the token check"
     },
     {
       "id": "c-beyan-yeterli",
@@ -464,6 +470,24 @@
       "en": "challenge page: <marker>, run stopped"
     },
     {
+      "id": "aktif-paylasimli-yalniz-yerel-kopya",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "paylaşımlı barındırma: aktif test yalnız yerel kopyada",
+      "en": "shared hosting: active testing only on a local copy"
+    },
+    {
+      "id": "aktif-engel-imunify",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "`cf-chl`, `challenge-platform`, `Just a moment`, `Imunify360`/`imunify`",
+      "en": "`cf-chl`, `challenge-platform`, `Just a moment`, `Imunify360`/`imunify`"
+    },
+    {
+      "id": "aktif-baglanti-hatasi-dur",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "ardışık 2 bağlantı hatası (curl çıkış kodu 7, 28, 35, 52 ya da 56)",
+      "en": "2 consecutive connection failures (curl exit code 7, 28, 35, 52 or 56)"
+    },
+    {
       "id": "aktif-engel-sonrasi-sifir",
       "dosya": "references/aktif-denetim.md",
       "tr": "o host'a **0 istek** atılır",
@@ -494,10 +518,64 @@
       "en": "the relative path is relative to the root of the audited project, not to the working directory"
     },
     {
+      "id": "aktif-yerel-gitignore-yazilmaz",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "Sahibin `.gitignore`'u (ve hiçbir izlenen dosyası) YAZILMAZ",
+      "en": "The owner's `.gitignore` (and no tracked file) is NOT written"
+    },
+    {
+      "id": "aktif-yerel-iki-kaynak-istisna",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "sahibin deposunu ya da site yedeğini verdiyse",
+      "en": "provides the owner's repo or site backup"
+    },
+    {
+      "id": "aktif-yedek-yalniz-wp-content",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "Arşivden YALNIZ `wp-content/plugins`, `wp-content/themes`, SQL dökümü ve `wp-config.php` alınır",
+      "en": "From the archive take ONLY `wp-content/plugins`, `wp-content/themes`, the SQL dump and `wp-config.php`"
+    },
+    {
+      "id": "aktif-yedek-sahte-sirlar",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "yedekteki hiçbir `define` aynen taşınmaz",
+      "en": "no `define` from the backup is carried over as is"
+    },
+    {
       "id": "pasif-engel-sayfasi-dur",
       "dosya": "references/pasif-denetim.md",
       "tr": "engel sayfası: <im>, koşu durdu",
       "en": "challenge page: <marker>, run stopped"
+    },
+    {
+      "id": "pasif-engel-imunify",
+      "dosya": "references/pasif-denetim.md",
+      "tr": "`cf-chl`, `challenge-platform`, `Just a moment`, `Imunify360`/`imunify`",
+      "en": "`cf-chl`, `challenge-platform`, `Just a moment`, `Imunify360`/`imunify`"
+    },
+    {
+      "id": "pasif-baglanti-hatasi-dur",
+      "dosya": "references/pasif-denetim.md",
+      "tr": "ardışık 2 bağlantı hatası (curl çıkış kodu 7, 28, 35, 52 ya da 56)",
+      "en": "2 consecutive connection failures (curl exit code 7, 28, 35, 52 or 56)"
+    },
+    {
+      "id": "pasif-tanim",
+      "dosya": "references/pasif-denetim.md",
+      "tr": "pasif = sıradan tarayıcının zaten attığından fazlasını atmayan, durum değiştirmeyen istek",
+      "en": "passive = a request that sends no more than an ordinary browser already sends and changes no state"
+    },
+    {
+      "id": "pasif-token-onekli-etiket",
+      "dosya": "references/pasif-denetim.md",
+      "tr": "DNS'te tercih edilen ad `_gedik-yetki.<alan>`'dır",
+      "en": "For DNS the preferred name is `_gedik-yetki.<domain>`"
+    },
+    {
+      "id": "pasif-token-iki-dns",
+      "dosya": "references/pasif-denetim.md",
+      "tr": "en çok 2 DNS TXT sorgusu ya da 1 GET",
+      "en": "at most 2 DNS TXT queries, or 1 GET"
     },
     {
       "id": "pasif-engel-sonrasi-sifir",

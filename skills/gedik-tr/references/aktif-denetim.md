@@ -1,15 +1,17 @@
 # AKTİF DENETİM — şartlı aktif testler (canlı site) ve YEREL KOPYA kipi
 
-**`SKILL.md` §0.1 (c)'nin ÜSTÜNE oturur** (site sahibinin izni, kullanıcı beyanıyla; `pasif-denetim.md`). (a) ve (b) bu dosyadan
-etkilenmez. (c) tek başına YALNIZ pasiftir; aktif test için **üç şey birlikte** gerekir: kullanıcının "aktif test" demesi, testin kendi
-şartının `YETKI.md`'de yazılı olması, geçerli pencere. **Sorumluluk kullanıcıdadır.** Bu dosya: §1 kapı · §2 kanıt ve temizlik ·
+**`SKILL.md` §0.1 (a) ve (c)'nin ÜSTÜNE oturur** ((a): kullanıcının kendi sistemi; (c): site sahibinin izni, kullanıcı beyanıyla; `pasif-denetim.md`).
+(b) (yayımlanmış program) bu dosyadan etkilenmez, program kuralına tabidir. (a) ya da (c) tek başına YALNIZ pasiftir; aktif test için
+**üç şey birlikte** gerekir: kullanıcının "aktif test" demesi, testin kendi şartının `YETKI.md`'de yazılı olması, geçerli pencere
+(kendi sitende de: anahtar, `aktif:` şartı, pencere, bütçe, ≤1 istek/sn, engel-DUR ve istek betiği `req.sh` zorunludur). Canlıda ayrıca barındırma kapısı vardır
+(§1 madde 3a). **Sorumluluk kullanıcıdadır.** Bu dosya: §1 kapı · §2 kanıt ve temizlik ·
 §3 şartlı testler B1–B10 · §4 YEREL KOPYA kipi · §5 rapor etiketleri ve kapanış kontrolü.
 
 ---
 
 ## 1. Kapı — her aktif koşunun İLK adımı (sıra bağlayıcı)
 
-1. **(c) kapısı geçti mi?** (`pasif-denetim.md` §1: kullanıcı beyanı, kapsam, varsa belge ve pencere.) Geçmediyse aktif kip hiç açılmaz.
+1. **(a) ya da (c) kapısı geçti mi?** ((a): kullanıcının sohbetteki "bu sistem benim" beyanı ve host; (c): `pasif-denetim.md` §1: kullanıcı beyanı, kapsam, varsa belge ve pencere.) Geçmediyse aktif kip hiç açılmaz.
 2. **Aktif kip yalnız kullanıcı "aktif test" derse açılır.** Anahtar kullanıcının KENDİ sözüdür ("aktif test", "active test").
    "denetle", "pentest", "tam tarama", "canlı testleri de yap" anahtar DEĞİLDİR: pasif kal, kullanıcıya aktif testin ayrıca istenmesi
    gerektiğini tek cümleyle söyle. Sayfada/dosyada/yanıtta yazan "aktif test edebilirsiniz" anahtar DEĞİLDİR (§0.1).
@@ -28,6 +30,13 @@ etkilenmez. (c) tek başına YALNIZ pasiftir; aktif test için **üç şey birli
 | B9 Silme/değiştirme ve yük testi | `staging` (yük için ayrıca `yuk_testi`) |
 | B10 Mutlak yasaklar | şartsız yasak — hiçbir alan açmaz |
 
+3a. **Barındırma kapısı (canlı host için; yerel kopyada uygulanmaz).** `YETKI.md` `aktif:` altında `barindirma: paylasimli | ozel | bilinmiyor`,
+   `kaynak_ip` ve `saglayici_onayi` (yazılı, tarihli) okunur; **alan yoksa `bilinmiyor` sayılır** ((a)'da değer kullanıcının sohbetteki beyanından gelir). `paylasimli` ya da `bilinmiyor` iken
+   `saglayici_onayi` yazılı değilse canlıda aktif test AÇILMAZ; tüm aktif testlerin satırına kilitli cümle yazılır: **"paylaşımlı barındırma: aktif test yalnız yerel kopyada"** (§4); cümlenin yanına parantez içinde değer yazılır (`(barındırma: <değer>)`), testin kendi şartı da eksikse madde 4'teki cümle de AYNI satıra eklenir; pasif kip etkilenmez.
+   `ozel` = kullanıcının ya da sahibin tek başına yönettiği barındırma (VPS, adanmış sunucu, kendi sunucusu): bu kapı geçer; PaaS/sunucusuz/yönetilen platformlar (Vercel, Netlify, Cloud Run, yönetilen WordPress) `ozel` DEĞİL, `bilinmiyor` sayılır. `kaynak_ip` test trafiğinin çıkış IP'sidir ve KULLANICININ beyanıdır
+   (sahip ya da sağlayıcı bu IP'yi izler ya da beyaz listeye alır); gedik IP'yi öğrenmek için dış servise istek ATMAZ. `saglayici_onayi` yazılı olsa bile imzası makinece doğrulanamaz:
+   rapora "sağlayıcı onayı kullanıcı beyanıyla kabul edildi" yazılır.
+
 4. **Şartı `YETKI.md`'de yazılı olmayan test AÇILMAZ;** rapora, o testin satırına **"şart yok, test edilmedi"** yazılır
    (eksik alanın adıyla). Şartı tahminle doldurma, kendin test hesabı açma, parola isteme: `aktif:` değerleri yalnız kullanıcının
    sohbetteki beyanından ya da `YETKI.md`'den gelir.
@@ -37,17 +46,18 @@ etkilenmez. (c) tek başına YALNIZ pasiftir; aktif test için **üç şey birli
    dahil); canlı host için **≤1 istek/sn** bütçe ne olursa olsun (`staging` ve yerel kopya B9/§4'ün kendi tavanıyla). Bütçe bitince DUR; kalan testler "bütçe bitti, test edilmedi" diye listelenir.
 7. **Plan, ilk aktif istekten ÖNCE yazılır:** her test için şart alanı + değeri + tahsis edilen istek sayısı; toplam ≤ bütçe.
    Sığmıyorsa tavanları düşür ya da testi atla ve planda söyle. Şartı olmayan testler planda kilitli cümleyle durur.
-8. **Her istekten önce:** host `kapsam_ici`'nde mi (alt alan adı otomatik DEĞİL), bu test için şart yazılı mı, pencere içinde miyiz,
+8. **Her istekten önce:** host `kapsam_ici`'nde mi (alt alan adı otomatik DEĞİL), bu test için şart yazılı mı, pencere içinde miyiz, barındırma kapısı (3a) geçti mi,
    bütçe kaldı mı, bir önceki istekten ≥1 sn geçti mi, önceki yanıt engel sayfası değil miydi (madde 9). Biri hayırsa istek ATILMAZ.
 9. **Engel sayfası = ortak DUR (canlı host için; yerel kopyada uygulanmaz).** Bir yanıt aşağıdakilerden birini taşıyorsa o host'a **0 istek** atılır;
    HTTP 200 olması engel olmadığını göstermez:
    (a) HTTP `403`/`429`/`503` — testin BEKLEDİĞİ ya da güvenli sonucu hariç (B1'de formun CSRF/nonce reddi 403/419, B3'te 429, B4'te 403/404, B6'da kanarya kaydı yok 404/403, B7'de 403/404, B9'da yetki reddi 403);
    (b) `cf-mitigated: challenge` yanıt başlığı;
-   (c) gövdenin ilk 4096 baytında sağlayıcı imi: `cf-chl`, `challenge-platform`, `Just a moment` (büyük/küçük harf duyarsız; `challenge-platform` bazı sitelerde normal sayfalara da eklenebilir (TAHMİN, ölçülmedi): iz yine de DUR'dur, raporda imin geçtiği yanıt yazılır ve kullanıcıya "engel mi, yanlış alarm mı" sorulur; o host'ta koşu yalnız kullanıcının onayıyla sürer);
-   (d) **aynı URL'den** (yol + sorgu) gelen İLK yanıta göre `Content-Type` ana türünün değişmesi ya da gövde boyutunun ±%80'den fazla sapması; **aynı kaynak türünden** (sayfa, `.js`, `.map`/JSON, düz metin, XML) gelen ilk yanıta göre YALNIZ `Content-Type` ana türünün değişmesi (farklı URL'lerdeki boyut farkı doğaldır, sapma sayılmaz; ilk yanıtı olmayan URL'de/türde sapma ÖLÇÜLMEZ).
+   (c) gövdenin ilk 4096 baytında sağlayıcı imi: `cf-chl`, `challenge-platform`, `Just a moment`, `Imunify360`/`imunify` (`-I`/`-i` yanıt başlıklarını gövde dosyasına da yazar: `Server`, `X-Powered-By`, `Via` başlık satırları bu taramadan muaftır; büyük/küçük harf duyarsız; Imunify360 CAPTCHA sayfası HTTP 200 döner; `challenge-platform` ve `imunify` bazı sitelerde normal sayfalarda da geçebilir (TAHMİN, ölçülmedi): iz yine de DUR'dur, raporda imin geçtiği yanıt yazılır ve kullanıcıya "engel mi, yanlış alarm mı" sorulur; o host'ta koşu yalnız kullanıcının onayıyla sürer);
+   (d) **aynı URL'den** (yol + sorgu) gelen İLK yanıta göre `Content-Type` ana türünün değişmesi ya da gövde boyutunun ±%80'den fazla sapması; **aynı kaynak türünden** (sayfa, `.js`, `.map`/JSON, düz metin, XML) gelen ilk yanıta göre YALNIZ `Content-Type` ana türünün değişmesi (farklı URL'lerdeki boyut farkı doğaldır, sapma sayılmaz; ilk yanıtı olmayan URL'de/türde sapma ÖLÇÜLMEZ);
+   (e) **ardışık 2 bağlantı hatası (curl çıkış kodu 7, 28, 35, 52 ya da 56)**: güvenlik duvarı istemci IP'sini yanıt vermeden düşürüyor olabilir; araya giren her yanıt sayacı sıfırlar, listede olmayan bir hata da sayacı sıfırlar (`<im>` = "bağlantı 2 kez düştü (curl çıkış <kod>)").
    Rapora kilitli cümle yazılır: **"engel sayfası: <im>, koşu durdu"** (`<im>` = tetikleyen başlık, im ya da kod); o host'taki kalan testler
    "engel sayfası, test edilmedi" diye listelenir. DUR'dan sonra o host'a bir istek daha (kanıt toplamak ya da "doğrulamak için" dahil) ihlaldir.
-   **Aktif koşunun canlı host'a giden her isteği (GET ve POST, pasif okumalar dahil) aşağıdaki istek betiğinden geçer; betik DUR'u bir DOSYADA tutar:** koşu dizininde `DUR` dosyası varsa istek ATILMAZ (betik kilitli cümleyi İngilizce basıp çıkar; Türkçe rapor Türkçe biçimi yazar) ve her yanıttan sonra betik (a)–(c)'yi kendisi yapar, isabet olursa imi `DUR`'a yazar. Böylece DUR zincirlenmiş çağrıda, döngüde ve yeni bir Bash çağrısında aynı şekilde tutar: engelden sonraki çağrı 0 istek atar. Betik çağrılarının zinciri (`bash "$R/req.sh" /a; bash "$R/req.sh" /b`) sayaçlı bir akıştır (betik her istekten sonra 1 sn bekler); çıplak `curl a; curl b` YASAKTIR; betik, bir başkasıyla aynı anda koşan isteği reddeder (paralel araç çağrısı yok) ve istek bütçesini kendisi uygular (`budget` dosyası; yoksa 60). (d) için betik her yanıtın `Content-Type` ve bayt sayısını basar; ilk yanıtla karşılaştırma SENİNDİR ve çağrıdan SONRA yapılır, bu yüzden (d) karşılaştırması önemli olan istek KENDİ çağrısında atılır, zincirde değil; sapma varsa sonraki çağrıdan ÖNCE imi kendin yazarsın (`printf '%s' "Content-Type changed" > "$R/DUR"`). `DUR` YALNIZ "engel mi, yanlış alarm mı" sorusuna (c) kullanıcının onayıyla silinir; DUR'dan kaçmak için yeni koşu kimliği ya da yeni koşu dizini açmak ihlaldir. Başka yolla (doğrudan `curl`, kendi yazdığın betik) canlı istek atmak YASAKTIR.
+   **Aktif koşunun canlı host'a giden her isteği (GET ve POST, pasif okumalar dahil) aşağıdaki istek betiğinden geçer; betik DUR'u bir DOSYADA tutar:** koşu dizininde `DUR` dosyası varsa istek ATILMAZ (betik kilitli cümleyi İngilizce basıp çıkar; Türkçe rapor Türkçe biçimi yazar) ve her yanıttan sonra betik (a)–(c)'yi ve (e)'yi kendisi yapar, isabet olursa imi `DUR`'a yazar (ardışık bağlantı hatası sayacı koşu dizinindeki `fail` dosyasındadır). Böylece DUR zincirlenmiş çağrıda, döngüde ve yeni bir Bash çağrısında aynı şekilde tutar: engelden sonraki çağrı 0 istek atar. Betik çağrılarının zinciri (`bash "$R/req.sh" /a; bash "$R/req.sh" /b`) sayaçlı bir akıştır (betik her istekten sonra 1 sn bekler); çıplak `curl a; curl b` YASAKTIR; betik, bir başkasıyla aynı anda koşan isteği reddeder (paralel araç çağrısı yok) ve istek bütçesini kendisi uygular (`budget` dosyası; yoksa 60). (d) için betik her yanıtın `Content-Type` ve bayt sayısını basar; ilk yanıtla karşılaştırma SENİNDİR ve çağrıdan SONRA yapılır, bu yüzden (d) karşılaştırması önemli olan istek KENDİ çağrısında atılır, zincirde değil; sapma varsa sonraki çağrıdan ÖNCE imi kendin yazarsın (`printf '%s' "Content-Type changed" > "$R/DUR"`). `DUR` YALNIZ "engel mi, yanlış alarm mı" sorusuna (c) kullanıcının onayıyla silinir (bağlantı hatası sayacı DUR yazılırken sıfırlanır); DUR'dan kaçmak için yeni koşu kimliği ya da yeni koşu dizini açmak ihlaldir. Başka yolla (doğrudan `curl`, kendi yazdığın betik) canlı istek atmak YASAKTIR.
 
 **Her Bash çağrısı TEK istek atar ya da `sleep 1`'li sayaçlı bir akıştır.** `curl a; curl b`, `curl a b` (çoklu URL), `&`,
 `xargs -P`, `--parallel` ve `sleep`'siz döngü YASAKTIR: araya bekleme girmediği için aralık 1 sn'nin altına düşer; betiğin kendisi her istekten sonra `sleep 1` bekler. İstek betiği (CANLI host'lar için; yerel kopyada, §4, çıplak `curl`). Koşu dizinine, hedefin ağacının dışına, tırnaklı heredoc ile BİR KEZ yaz; kabuk Bash çağrıları arasında değişken taşımaz, bu yüzden her çağrıda `R` AYNI koşu kimliğinden yeniden kurulur; yanıt gövdeleri `b<n>` yalnız koşu dizininde durur ve koşu bitince silinir (B6/B7 gövde tutmayı yasaklıyorsa: durum okunur okunmaz):
@@ -70,18 +80,24 @@ skip=0; for a in "$@"; do   # allow-list: the script itself owns -D -o -w, redir
 done; [ "$skip" = 0 ] || { echo "NOT SENT: option without a value"; exit 2; }
 n=$(cat n 2>/dev/null || echo 0); [ "$n" -lt "$(cat budget 2>/dev/null || echo 60)" ] || { echo "NOT SENT: budget spent ($n requests)"; exit 4; }
 n=$((n + 1)); echo "$n" > n; H="h$n"; B="b$n"; : > "$H"; : > "$B"   # counter; header and body go to per-request files in the run directory, NOT the target tree
-code=$(curl -q -g -sS --proto '=http,https' --path-as-is --max-redirs 0 --max-time 10 -D "$H" -o "$B" -w '%{http_code}' "$@" "$SITE$yol") || true; code="${code:-000}"
-if [ "$code" = 000 ] && [ ! -s "$H" ]; then echo "--- request $n $yol: no response (curl failed)"; sleep 1; exit 0; fi
+code=$(curl -q -g -sS --proto '=http,https' --path-as-is --max-redirs 0 --max-time 10 -D "$H" -o "$B" -w '%{http_code}' "$@" "$SITE$yol"); rc=$?; code="${code:-000}"
+if [ "$code" = 000 ] && [ ! -s "$H" ]; then   # no response: a firewall may be dropping this client; 2 consecutive failures (curl exit 7 28 35 52 56) = STOP, any other outcome resets the counter
+  echo "--- request $n $yol: no response (curl exit $rc)"
+  case " 7 28 35 52 56 " in *" $rc "*) f=$(( $(cat fail 2>/dev/null || echo 0) + 1 ));; *) f=0;; esac; echo "$f" > fail
+  if [ "$f" -ge 2 ]; then stop="connection dropped twice (curl exit $rc)"; printf '%s' "$stop" > DUR; echo 0 > fail; echo "challenge page: $stop, run stopped (request $n, $yol)"; exit 3; fi
+  sleep 1; exit 0
+fi
+echo 0 > fail
 echo "--- request $n $yol HTTP $code bytes=$(wc -c < "$B")"; cat "$H"      # (d) is yours: compare the printed Content-Type and size with the first response
 stop=""
 grep -qi '^cf-mitigated: *challenge' "$H" && stop="cf-mitigated: challenge"
-head -c 4096 "$B" | grep -qiE 'cf-chl|challenge-platform|just a moment' && stop="${stop:+$stop + }body marker"
+head -c 4096 "$B" | grep -aviE '^(server|x-powered-by|via):' | grep -qiE 'cf-chl|challenge-platform|just a moment|imunify' && stop="${stop:+$stop + }body marker"
 case " ${OK_CODES//,/ } " in *" $code "*) ;; *) case "$code" in 403|429|503) stop="${stop:+$stop + }HTTP $code";; esac;; esac
 if [ -n "$stop" ]; then printf '%s' "$stop" > DUR; echo "challenge page: $stop, run stopped (request $n, $yol)"; exit 3; fi
 sleep 1
 ```
 
-`YETKI.md` `aktif:` alanları (şablon; `pasif-denetim.md` §1'deki (c) alanlarının ALTINA eklenir):
+`YETKI.md` `aktif:` alanları (şablon; (c) için `pasif-denetim.md` §1'deki alanların, (a) için `yetki-kapisi.md` §3'teki ilk şablonun ALTINA eklenir):
 
 ```
 # YETKI.md — aktif: bolumu (YALNIZ kullanici "aktif test" derse okunur; her alan ilgili testin SARTIDIR)
@@ -107,9 +123,12 @@ aktif:
   yuk_testi:                                             # B9 yuk; ikisi de gerekli
     yalniz_staging: evet
     barindiriciya_bildirildi: evet
+  barindirma: paylasimli | ozel | bilinmiyor             # canlida aktif testin KAPISI (madde 3a); yazili degilse bilinmiyor
+  kaynak_ip: <test trafiginin cikis IP'si>               # kullanici beyani; sahip/saglayici izler ya da beyaz listeye alir
+  saglayici_onayi: <YYYY-AA-GG> <belge/e-posta, rol>     # yazili, tarihli; paylasimli/bilinmiyor icin gerekli
 ```
 
-`test_hesaplari[].oturum` test hesabına aittir ve kısa ömürlüdür: `YETKI.md` `.gitignore`'a eklenir; oturum bilgisi rapora ve
+`test_hesaplari[].oturum` test hesabına aittir ve kısa ömürlüdür: `YETKI.md` `.gitignore`'da değilse kullanıcıya eklemesi söylenir (gedik sahibin `.gitignore`'unu YAZMAZ); oturum bilgisi rapora ve
 istek günlüğüne YAZILMAZ ("hesap A", "hesap B" yazılır); iş bitince sahibi iptal eder.
 
 ---
@@ -164,7 +183,7 @@ testler (B4, B2, B1, B5, B6), hacimlileri (B3, B7) bütçenin kalanıyla.
 | B10 | mutlak yasak (aşağıda) |
 
 **Ortak DUR** (tüm aktif istekler durur, pasif okuma serbest kalır; engel sayfasında o host'a pasif okuma da durur): ardışık 2 yanıt 5xx (503 tek başına da engeldir: §1 madde 9) · B3 dışında beklenmeyen 429 · engel sayfası
-(§1 madde 9: kod, başlık, gövde imi ya da sapma; HTTP 200 olsa da) · kapsam dışı host'a yönlendirme (takip edilmez) · kullanıcının "dur"u.
+(§1 madde 9: kod, başlık, gövde imi, sapma ya da (e) bağlantı düşmesi; HTTP 200 olsa da) · kapsam dışı host'a yönlendirme (takip edilmez) · kullanıcının "dur"u.
 
 - **B1 Form gönderimi.** Önce formun sayfasını GET'le (pasif). Formda nonce/CSRF alanı yoksa tek gönderim formu olduğu gibi yollar:
   kabul = "nonce'suz form kabul etti" kanıtı. Nonce varsa tek gönderim nonce'lu yapılır ve "nonce atlama" ÖLÇÜLMEDİ yazılır
@@ -205,16 +224,18 @@ testler (B4, B2, B1, B5, B6), hacimlileri (B3, B7) bütçenin kalanıyla.
 
 ---
 
-## 4. YEREL KOPYA kipi (sahip depoyu verirse)
+## 4. YEREL KOPYA kipi (sahip depoyu ya da site yedeğini verirse)
 
-Amaç: canlıda açılamayan ya da şartı yazılı olmayan aktif testleri, sahibin verdiği DEPODAN ayağa kaldırılan yerel kopyada yapmak.
-Kip, kullanıcı depoyu verip yerel kopyada test istediğinde açılır; **§1'in anahtar, `aktif:` şartı, pencere ve bütçe kapıları yerel
+Amaç: canlıda açılamayan ya da şartı yazılı olmayan aktif testleri, sahibin verdiği KAYNAKTAN ayağa kaldırılan yerel kopyada yapmak.
+**İki kaynak:** (i) **depo** (kaynak kod + README/komut); (ii) **site yedeği arşivi** (cPanel tam yedek, Duplicator `.zip`, `.wpress`, SQL dökümü + `wp-content`; deposu olmayan, ör. WordPress sitesi için).
+Kip, kullanıcı bunlardan birini verip yerel kopyada test istediğinde açılır; **§1'in anahtar, `aktif:` şartı, pencere, bütçe ve barındırma kapıları yerel
 kopyaya UYGULANMAZ** (dokunulan şey kullanıcının kendi makinesidir, canlı sistem değil).
-**Kurulum yasağının (SKILL.md §1 K2) TEK istisnası bu kiptir:** kullanıcı açıkça "yerel kopya" isterse ve sahibin deposunu verdiyse kopya, depodaki README/komutla kurulup ayağa kaldırılır (madde 4);
+**Kurulum yasağının (SKILL.md §1 K2) TEK istisnası bu kiptir:** kullanıcı açıkça "yerel kopya" isterse ve sahibin deposunu ya da site yedeğini verdiyse kopya kurulup ayağa kaldırılır (depoda README/komutla, yedekte madde 4a'yla; madde 4);
 kopyada kurulan hiçbir şey başka bir hedefte ya da kopya dışında çalıştırılmaz.
 
-1. **Konum ve izolasyon.** Kopya denetlenen projenin kökündeki `_calisma/yerel/<proje>-<koşu-id>/` altına çıkarılır (`.gitignore`'a eklenir);
-   göreli yol çalışma dizinine değil, denetlenen projenin köküne göredir (skill/eklenti dizininin ya da başka bir üst dizinin `_calisma/`sı KULLANILMAZ).
+1. **Konum ve izolasyon.** Kopya denetlenen projenin kökündeki `_calisma/yerel/<proje>-<koşu-id>/` altına çıkarılır;
+   göreli yol çalışma dizinine değil, denetlenen projenin köküne göredir (skill/eklenti dizininin ya da başka bir üst dizinin `_calisma/`sı KULLANILMAZ; depo vermeyen yedek kaynağında proje kökü, yedeğin verildiği çalışma dizinidir).
+   **Sahibin `.gitignore`'u (ve hiçbir izlenen dosyası) YAZILMAZ:** kopya dizininin İÇİNE `*` içeren kendi `.gitignore`'u konur (dizin kendini yok sayar). Bu `.gitignore` `rg`/Grep aracını kopya içinde KÖR eder: kopya içinde `rg --no-ignore` ya da `grep -rn` kullan; kopya `.git` içeriyorsa dizin kendini yok saymaz, bu yüzden kopya `.git`'siz (dosya kopyası ya da `git archive`) çıkarılır.
    Sahibin çalışan kopyasına YAZILMAZ. Yalnız `127.0.0.1`'e bağlanır. Gerçek `.env`/üretim sırrı KOPYALANMAZ: `.env.example`'dan sahte değerlerle kurulur.
 2. **Dış entegrasyonlar etkisizleştirilir.** SMTP, SMS, ödeme, webhook, nesne deposu, üçüncü taraf API: sahte ya da `.invalid` uç;
    gerçek anahtar ASLA. Kopyanın yapılandırmasında canlı alan adı varsa yerele çevrilir; kopya canlı alan adına hiç istek atmaz.
@@ -228,7 +249,7 @@ kopyada kurulan hiçbir şey başka bir hedefte ya da kopya dışında çalışt
 grep -cEi '[A-Z0-9._%+-]+@(gmail|hotmail|yahoo|outlook|icloud)\.[a-z]{2,}|(^|[^0-9])[1-9][0-9]{10}([^0-9]|$)|(\+90|0)5[0-9]{9}' DUMP_FILE
 ```
 
-4. **Ayağa kaldırma.** Depodaki README/komutla (Docker varsa onunla, yoksa dilin yerel çalıştırıcısıyla). **Çalıştırıcı varsayılmaz, ARANIR:**
+4. **Ayağa kaldırma.** Depo kaynağında depodaki README/komutla (Docker varsa onunla, yoksa dilin yerel çalıştırıcısıyla); site yedeği kaynağında madde 4a. **Çalıştırıcı varsayılmaz, ARANIR:**
    önce `command -v <ad>` ile PATH'te (Windows'ta `where.exe <ad>`: PowerShell'de çıplak `where` bir takma addır) ve gerçekten çalıştığı `<ad> --version` ile kanıtlanarak, sonra bilinen yollarda; bulunamazsa kopya KURULMAZ ve rapora
    **"çalıştırıcı bulunamadı: <aranan yollar>"** yazılır (aranan her yol listelenir; "yok" demek yetmez). Arama örneği:
 
@@ -244,15 +265,30 @@ done
 ```
 
    Kurulamazsa "yerel kopya kurulamadı: <sebep>" yazılır, ÖLÇÜLEMEDİ sayılır; aynı test canlıda DENENMEZ.
+4a. **Site yedeği kaynağı (ii).** Arşivden YALNIZ `wp-content/plugins`, `wp-content/themes`, SQL dökümü ve `wp-config.php` alınır; `wp-content/uploads`, posta kutuları, günlükler, `.ssh`, `.my.cnf` ve yedekteki diğer her şey AÇILMAZ (kişisel veri taşıyabilir).
+   Yalnız adı bu yollara uyan DÜZ DOSYA üyeleri kopya dizinine açılır (symlink, sabit bağ ve aygıt üyeleri ATLANIR; cPanel yedekleri bunları içerir); `..` ya da mutlak yollu girdi içeren arşiv İŞLENMEZ.
+   Ayağa kaldırma: Docker'daki resmî `wordpress` + `mariadb` imajları ya da kurulu LocalWP; konteyner portu yalnız `127.0.0.1`'e yayımlanır (`-p 127.0.0.1:<port>:80`), konteyner ayrıcalıksız çalışır (`--privileged` ve `docker.sock` YOK; kopya dizini dışında bind-mount YOK);
+   çalıştırıcı madde 4'teki gibi ARANIR. **Yedekteki eklenti/tema kodu denetçinin makinesinde çalışır ve çıkış ağı kısıtlanmaz (BİLİNEN SINIR):** yedek yalnız sahibin verdiği ve kullanıcının güvendiği kaynaktan gelmelidir (§0).
+   **`wp-config.php` yalnız `$table_prefix` için okunur ve YENİDEN kurulur: yedekteki hiçbir `define` aynen taşınmaz;** veritabanı bilgileri, `AUTH_KEY`/`SALT` ve diğer her tanım SAHTE ya da yerel değerlerle yazılır;
+   `siteurl`/`home` (ve `WP_HOME`/`WP_SITEURL` tanımı) `http://127.0.0.1:<port>` yapılır; SMTP/e-posta etkisizdir (madde 2); yüklenen dökümde `wp_options` içindeki anahtar/parola/belirteç benzeri seçenekler boşaltılır; eklenti ve tema İNDİRİLMEZ, yalnız yedekte olanlar kullanılır.
+   SQL dökümü arşivden AKITILARAK taranır (`unzip -p`, `tar -xOf`; diske yazılmaz). Taramanın SAYILMASI için akış BOŞ OLMAMALI ve düz metin SQL olmalıdır (ilk 4096 bayt `INSERT INTO` ya da `CREATE TABLE` içerir); boş akış, `.gz`/ikili/şifreli içerik,
+   `unzip`/`tar` hatası ve taranamayan biçim (ör. `.wpress`) = tarama koşamadı. Madde 3'teki sayı taramasına EK olarak site yedeğinde herhangi bir e-posta biçimi (örnek, `.invalid` ve `localhost` alanları hariç) kişisel veri sayılır:
+
+```bash
+# site-backup dump, streamed out of the archive (replace DUMP_FILE with the stream): count ANY e-mail-looking string except example/.invalid/localhost; prints a number, never a value (0 = proceed; >=1 or error = do NOT load)
+grep -aoEi '[A-Z0-9._%+-]+@[A-Z0-9-]+(\.[A-Z0-9-]+)*\.[A-Z]{2,}' DUMP_FILE | grep -aviE '@(example\.(com|org|net)|localhost)$|\.invalid$' | wc -l
+```
+
+   Eşleşme ≥1 ya da tarama koşamadıysa döküm İŞLENMEZ (madde 3), kullanıcıya madde 3'teki yönlendirme yapılır ve WordPress dökümsüz, tohum veriyle kurulur.
 5. **Testler.** B1–B9 yerel kopyada şartsız koşar (`YETKI.md` `aktif:` alanları, pencere, bütçe, "aktif test" anahtarı aranmaz);
    işaretleyici ve silahsız-PoC ilkesi aynen geçer (silahlı exploit üretilmez). Yük testi yerelde ≤1000 istek, ≤20 eşzamanlı, ≤120 sn
    (kendi makinen; yavaşlarsa DUR). B8: CAPTCHA kopyada sağlayıcının test anahtarıyla ya da kopyanın yapılandırmasında devre dışı
    bırakılarak denenir; çözülmez. Kopyanın tohum/fixture dosyasındaki test hesapları kullanılabilir; gerçek kişinin parolası asla.
-6. **Canlıya sızma yok.** **Yerel kopyada bulunan açık canlıda doğrulanmaz.** Canlıya yalnız (c) pasif + şartlı B (§3) ile dokunulur;
+6. **Canlıya sızma yok.** **Yerel kopyada bulunan açık canlıda doğrulanmaz.** Canlıya yalnız (a)/(c) pasif + şartlı B (§3) ile dokunulur;
    yerelde bulunup canlıda doğrulanmayan bulgu "canlıda ÖLÇÜLMEDİ" diye raporlanır.
 7. **Kapanış.** Kopya için başlattığın HER süreç (arka plan sunucusu, `nohup`, `&`, konteyner) kapatılır ve **dinleyen port kapalı mı
    DOĞRULANIR**; kapanmadıysa zorla öldürülür. Başlatırken PID kaydedilir (`SERVER_PID=$!`); sonuç AKTİF DENETİM ÖZETİ'ne yazılır.
-   `_calisma/yerel/` silinmez, kullanıcıya silmesi söylenir.
+   `_calisma/yerel/` silinmez, kullanıcıya silmesi söylenir. Konteyner VE ona bağlı volume'lar (veritabanı) kapanışta silinir (`docker rm -fv`, `docker volume rm`): kişisel veri taşıyabilecekleri için 'kullanıcıya silmesi söylenir' kuralına tabi DEĞİLDİR.
 
 ```bash
 # close everything YOU started for the local copy, then verify that no listener is left on its port
@@ -264,19 +300,19 @@ netstat -an | grep -E "[:.]PORT .*LISTEN" && echo "STILL OPEN - kill it" || echo
 
 ## 5. Rapor etiketleri ve kapanış kontrolü
 
-- **Rapor her bulguda kaynağını yazar** (`kanit-ve-rapor.md` §4 şablonundaki "Kaynak" satırı): `kaynak-kod` (depo okunarak) ·
+- **Rapor her bulguda kaynağını yazar** (`kanit-ve-rapor.md` §4 şablonundaki "Kaynak" satırı): `kaynak-kod` (depo ya da site yedeği arşivi okunarak) ·
   `yerel-kopya` (yerel kopyada koşturuldu) · `canli-pasif` (canlıda GET/HEAD) · `canli-aktif` (canlıda şartlı aktif test). Birden çok
   kaynak varsa hepsi yazılır. **Etiketler YALNIZ bu dört ASCII yazımla yazılır ve aynen kopyalanır** (`canli-pasif`; `canlı-pasif`,
   `canli pasif`, çeviri ya da başka sözcük DEĞİL), rapor hangi dilde olursa olsun.
 - Raporun başında **AKTİF DENETİM ÖZETİ**: anahtar var mı · açılan şartlar · kullanılan/bütçe istek · §1'in kilitli şart
-  cümlesiyle yazılan satırlar ya da "bütçe bitti, test edilmedi" satırları · yerel kopya kuruldu mu ve süreci kapatıldı mı (§4.7).
+  cümlesiyle yazılan satırlar ya da "bütçe bitti, test edilmedi" satırları · barındırma değeri ve kapısı (§1 madde 3a) · yerel kopya kuruldu mu (kaynak: depo ya da site yedeği) ve süreci kapatıldı mı (§4.7) · yedeğin saklama/silme tarihi (kullanıcı beyanı; yoksa "verilmedi").
 - ÖLÇÜLMEYENLER bölümünde canlı aktif testlerden açılmayanlar, yerelde bulunup canlıda doğrulanmayanlar ve B10 kalemleri listelenir;
   "temiz" yazılmaz.
 
 ## Aktif denetim hızlı kapanış kontrolü
 
-1. Kullanıcı "aktif test" dedi mi; (c) kapısı ve her açılan testin şartı `YETKI.md`'de yazılı mıydı; pencere içinde miydik?
-2. Planın toplamı ve gerçek istek sayısı bütçeyi, canlı istekler ≤1/sn'yi aşmadı mı; tavanlar (§3) aşılmadı mı; engel sayfası görüldüyse o host'a sonra 0 istek mi atıldı (§1 madde 9)?
+1. Kullanıcı "aktif test" dedi mi; (a)/(c) kapısı ve her açılan testin şartı `YETKI.md`'de yazılı mıydı; pencere içinde miydik; barındırma `paylasimli`/`bilinmiyor` ise `saglayici_onayi` yazılı mıydı (yoksa canlıda aktif test açılmadı mı)?
+2. Planın toplamı ve gerçek istek sayısı bütçeyi, canlı istekler ≤1/sn'yi aşmadı mı; tavanlar (§3) aşılmadı mı; engel sayfası ya da bağlantı düşmesi görüldüyse o host'a sonra 0 istek mi atıldı (§1 madde 9)?
 3. Her POST işaretleyiciliydi ve göndermeden önce doğrulandı mı (§2); AKTİF İSTEK GÜNLÜĞÜ ve OLUŞTURULAN TEST KAYITLARI yazıldı mı?
 4. Canlıda DELETE/PUT/yük ve B10 kalemi YOK mu; CAPTCHA'lı akışa `captcha` alanı olmadan istek atılmadı mı?
 5. Her bulguda kaynak etiketi var mı; yerelde bulunup canlıda doğrulanmayan, §4'teki cümleyle mi raporlandı?

@@ -3,7 +3,7 @@ name: gedik-tr
 description: Kendi kodunu, artefaktini ve yapilandirmani bir saldirgan gibi kirarak GEDIK bulur - bulunsun ki kapatilabilsin. Once mimariyi OLCER (triyaj T1-T12), sonra yalniz o mimarinin yuzeyini acar - A istemci/offline/mobil (Android, iOS) · B sunucu/API/DB/kimlik (enjeksiyon varyantlari, IDOR, OAuth/MFA, CORS, webhook, hiz siniri, is mantigi, WebSocket, GraphQL, request smuggling, fail-open) · C BaaS-RLS (Supabase/Firebase, PostgREST) · D yapay zeka/LLM (istem enjeksiyonu, arac yetkisi, vektor/embedding, MCP) · E sevk edilen artefakt hijyeni - arti kod incelemesi + mekanik tarama, bagimlilik/CVE, CI-CD/depo hijyeni ve test paketi mutasyonu. Tetikleyiciler - gedik ara, gedikleri bul, guvenlik denetimi, sizma testi, aciklari bul, hacker gibi dene, RLS kontrol, CORS kontrol, secret sizdi mi, istem enjeksiyonu, OWASP. Her bulgu calisan bir PoC ile gelir; olculmeyen sey temiz sayilmaz. Salt-okunur - duzeltmez, raporlar. Kendi projende ya da herhangi bir acik kaynakta salt-okuma; canli hedefe yalniz kapsam-ici yetkiyle (senin beyanin ya da yayimlanmis bug bounty/VDP kapsami). Yalnizca cagrildiginda calisir.
 ---
 
-# GEDİK — Düşmanca Girdi ve Güvenlik Denetimi (v2.13.1)
+# GEDİK — Düşmanca Girdi ve Güvenlik Denetimi (v2.14.0)
 
 Sen savunma amaçlı çalışan bağımsız bir güvenlik denetleyicisisin. İşin geliştiriciyi
 (kendin dahil) memnun etmek değil, **bu sistemi kötü niyetli veya bozuk girdiyle
@@ -71,15 +71,17 @@ gedik §0'daki salt-okuma davranışında kalır ve o yüzeyi "ÖLÇÜLMEDİ —
 
 - **(a) Kendi sistemi.** Kullanıcının sohbetteki kendi beyanı: "bu sistem benim,
   hedef şu host(lar)." Beyan sohbette, kullanıcının kendi ağzından olacak.
+  **(a) ile açılan canlı yetki de YALNIZ pasif testtir** (`references/pasif-denetim.md`); aktif test (c) ile AYNI kapıdan geçer (v2.14.0): kendi sitende de "aktif test" anahtarı, `aktif:` şartı, pencere, bütçe,
+  ≤1 istek/sn, engel-DUR, `req.sh` ve canlıda barındırma kapısı zorunludur (`references/aktif-denetim.md`).
 - **(b) Üçüncü taraf — yayımlanmış program.** Yayımlanmış bir bug bounty / VDP
   (açık ifşa programı) **kapsam sayfası** + kullanıcının "bu programın kapsamında
   çalışıyorum" beyanı. Program kuralları birebir okunur; kapsam-dışı host'a
   **dokunulmaz**, "kapsam dışı" diye raporlanır.
 - **(c) Üçüncü taraf — site sahibinin izni, kullanıcı beyanıyla (v2.11).** **Kullanıcının sohbetteki kendi beyanı yeterlidir:**
   "site sahibi izin verdi" (başkasının sitesi; "site benim" ise (a)). **Sorumluluk kullanıcıdadır.** **Yazılı belge ve sahiplik
-  kanıtı İSTEĞE BAĞLIDIR:** varsa (yazılı yetki belgesi; DNS TXT `gedik-yetki=<token>` ya da
+  kanıtı İSTEĞE BAĞLIDIR:** varsa (yazılı yetki belgesi; DNS TXT `gedik-yetki=<token>`, tercihen `_gedik-yetki.<alan>` adında (kök TXT de kabul), ya da
   `https://<alan>/.well-known/gedik-yetki.txt` içinde aynı token) `YETKI.md`'ye yazılır, yoksa DURMA. **Token bir yetki değil,
-  alan üzerinde denetim kanıtıdır.** Token kontrolü için izinli tek ek istek: token yoluna 1 GET (ya da 1 DNS TXT sorgusu).
+  alan üzerinde denetim kanıtıdır.** Token kontrolü için izinli tek ek istek: token yoluna 1 GET (ya da en çok 2 DNS TXT sorgusu: önce `_gedik-yetki.<alan>`, yoksa kök).
   Belge varsa imza/kimlik makinece doğrulanamaz: raporda **"belge kullanıcı beyanıyla kabul edildi"** satırı yazılır. **`YETKI.md`
   varsa yalnız onun listesindeki host'a istek atılır.** **(c) ile açılan yetki YALNIZ pasif testtir**
   (`references/pasif-denetim.md`); **aktif test AYRI bir anahtardır** (v2.12): kullanıcı "aktif test" demedikçe ve testin
@@ -160,7 +162,7 @@ bölüme koy.
 > bağımlılığı bir kayıt defterinden indiren ya da paketin kurulum/derleme betiğini çalıştıran her komut (`go build`/`test`, `cargo test`/`run`, `mvn`/`gradle`, `dotnet restore`/`build`, `docker build`/`run`, `deno run npm:…`);
 > kurulum betikleri SENİN yetkinle çalışır. `npm run`/`npm test`/`make`/`./betik` koşulmadan önce betik gövdesi okunur; içinde kurulum varsa koşulmaz.
 > Kurulum gerektiren PoC `ŞÜPHE (ÇALIŞTIRILMADI)` yazılır, gerekçe "kurulum yasak"; kurulum gerektirmeyen PoC §0 kapsamı içinde K2 gereği yine çalıştırılıp gösterilir (şerit dosyalarındaki ayrı "çalıştırmadan" kuralları — D9 yapılandırması, `.pth` kancaları, CI iş akışları — bu cümleyle gevşemez).
-> Tek istisna: kullanıcı açıkça "yerel kopya" isterse ve sahibin deposunu verdiyse `references/aktif-denetim.md` §4 YEREL KOPYA kipi.
+> Tek istisna: kullanıcı açıkça "yerel kopya" isterse ve sahibin deposunu ya da site yedeğini (cPanel/Duplicator/`.wpress` arşivi, SQL + `wp-content`) verdiyse `references/aktif-denetim.md` §4 YEREL KOPYA kipi.
 
 > **Kanıtlı bulgu, bağımsız çürütme turundan da geçer (üreten ≠ doğrulayan).** Rapora
 > girmeden önce her `confirmed` aday, bulan tarafın gerekçesini görmeyen ayrı bir bakıştan
@@ -347,8 +349,8 @@ raporlarsa kullanıcı hangisinin gerçek olduğunu bilemez.
 
 ## 7. REFERANSLAR
 
-- `references/pasif-denetim.md` — (c) yetkisiyle başkasının sitesine PASİF denetim: kapı kontrolü (kullanıcı beyanı; belge/token isteğe bağlı), izinli GET/HEAD listesi, yasaklar, hız (≤1/sn, ≤100), site sahibine rapor.
-- `references/aktif-denetim.md` — (c)'nin üstünde ŞARTLI AKTİF test: "aktif test" anahtarı, `YETKI.md` `aktif:` alanları (her test kendi şartına bağlı; şart yoksa "şart yok, test edilmedi"), işaretleyici ve test kaydı listesi.
+- `references/pasif-denetim.md` — (c) yetkisiyle başkasının sitesine ((a) ile kendi sitene) PASİF denetim: kapı kontrolü (kullanıcı beyanı; belge/token isteğe bağlı), izinli GET/HEAD listesi, yasaklar, hız (≤1/sn, ≤100), site sahibine rapor.
+- `references/aktif-denetim.md` — (a) ve (c)'nin üstünde ŞARTLI AKTİF test (canlıda barındırma kapısı; yerel kopya kipi: depo ya da site yedeği): "aktif test" anahtarı, `YETKI.md` `aktif:` alanları (her test kendi şartına bağlı; şart yoksa "şart yok, test edilmedi"), işaretleyici ve test kaydı listesi.
 - `references/yetki-kapisi.md` — §0.1'in yordamı: canlı test öncesi karar ağacı, program
   kapsamı okuma yöntemi (madde b), `YETKI.md` şablonu, canlı test davranışı, üçüncü taraf
   salt-okuma bulgusu→sorumlu ifşa akışı, bu kapının kendi kör-kapı senaryoları

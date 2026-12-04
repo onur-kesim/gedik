@@ -150,7 +150,7 @@ tek başına yetersizdir (giriş yapan herkes ≠ sahip).
 
 ## C8 — PoC: NASIL KANITLANIR (K2 zorunlu)
 
-Ölçüm arayüzden değil, **doğrudan API'den** yapılır — kullanıcının **kendi** projesinde:
+Ölçüm arayüzden değil, **doğrudan API'den** yapılır — kullanıcının **kendi** projesinde. **Canlı projeye giden bu istekler §0.1 (a) "yalnız pasif" kuralına tabidir (v2.14.0):** yalnız kullanıcı "aktif test" derse, `aktif:` şartları (B4 `test_hesaplari`, B6 `kanarya_kayitlar`, pencere, bütçe) yazılıysa ve istekler `req.sh` ile atılırsa koşar (`references/aktif-denetim.md`); şart yoksa o satıra "şart yok, test edilmedi" yazılır. Aksi halde PoC yerel Supabase/Firebase emülatöründe ya da depodan kurulan yerel kopyada koşar (`aktif-denetim.md` §4); ikisi de yoksa "ÖLÇÜLMEDİ — aktif yetki yok" yazılır:
 
 1. Anon anahtarla, **başka bir kullanıcıya ait** olduğu bilinen bir satırı çekmeyi dene:
    `curl "<proje>/rest/v1/<tablo>?select=*" -H "apikey: <anon>"`
@@ -178,7 +178,7 @@ RLS tablo satırını kısıtlar; aşağıdakiler **RLS'nin yanından** dolaşı
 | C9.4 | **`anon`'a EXECUTE** | Fonksiyonlara `anon` rolüne verilmiş `EXECUTE`; RPC kimliksiz çağrılabiliyor | DEĞİŞKEN |
 | C9.5 | **`public` şema aşırı ifşası** | PostgREST'e açık şema daraltılmamış; iç tablolar REST'te görünür | ORTA/YÜKSEK |
 
-**PoC/mutant (kendi projende, doğrudan REST):** `curl "<proje>/rest/v1/<view>?select=*" -H "apikey: <anon>"` → dönen **satır sayısı** ve alan adları (içerik değil). `pg_net` için: fonksiyonu zararsız kendi-URL'inle çağır, DB'nin dış istek attığını gör. Mutant: bir kolon GRANT'ini genişlet / view'ı `security_invoker`'dan çıkar (kopyada), tarama ısırıyor mu.
+**PoC/mutant (kendi projende, doğrudan REST; canlı projede C8'deki kapsam kuralıyla):** `curl "<proje>/rest/v1/<view>?select=*" -H "apikey: <anon>"` → dönen **satır sayısı** ve alan adları (içerik değil). `pg_net` için: fonksiyonu zararsız kendi-URL'inle çağır, DB'nin dış istek attığını gör. Mutant: bir kolon GRANT'ini genişlet / view'ı `security_invoker`'dan çıkar (kopyada), tarama ısırıyor mu.
 
 ---
 
@@ -191,6 +191,6 @@ RLS tablo satırını kısıtlar; aşağıdakiler **RLS'nin yanından** dolaşı
 5. `SECURITY DEFINER` fonksiyonlar tek tek gerekçelendirildi mi?
 6. `service_role` istemci paketinde aranıp **bulunmadığı** kanıtlandı mı?
 7. Storage kovaları ve kuralları ayrıca denetlendi mi?
-8. En az bir PoC doğrudan API'den koşturuldu mu (arayüzden değil)?
+8. En az bir PoC doğrudan API'den koşturuldu mu (arayüzden değil; yerel kopya/emülatörde ya da kapıdan geçen canlı istekle), koşmadıysa "ÖLÇÜLMEDİ" gerekçesi yazıldı mı?
 9. Açığa çıkan VIEW/function ve kolon-düzeyi GRANT'ler denetlendi mi (C9.1/C9.2)?
 10. `pg_net`/`http` uzantısı üzerinden DB'den SSRF ölçüldü mü (C9.3)?
