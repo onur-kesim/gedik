@@ -762,6 +762,24 @@
       "dosya": "references/test-paketi-mutasyon.md",
       "tr": "suite KOŞULMAZ: SKILL.md §1 kurulum yasağı geçerlidir",
       "en": "the suite is NOT run: the SKILL.md §1 install ban applies"
+    },
+    {
+      "id": "aktif-yerel-host-bilinmiyor",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "yerel/loopback host da barındırma bilinmiyor sayılır; alan tahminle doldurulmaz",
+      "en": "a local/loopback host also counts as hosting bilinmiyor; the field is never filled in by guesswork"
+    },
+    {
+      "id": "aktif-yerel-kurulamadi",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "yerel kopya kurulamadı: <neden>",
+      "en": "local copy could not be set up: <reason>"
+    },
+    {
+      "id": "aktif-yerel-kapanis-zorunlu",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "Kopya kurulamazsa ya da kurulup yerelde aktif test koşmazsa rapor bu iki cümleden birini yazmadan kapanmaz",
+      "en": "If the copy cannot be set up, or is set up but no active test is run on it, the report does not close without one of these two sentences"
     }
   ]
 }

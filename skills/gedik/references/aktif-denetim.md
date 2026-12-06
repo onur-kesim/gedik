@@ -31,7 +31,7 @@
 | B10 Absolute prohibitions | unconditional prohibition — no field opens it |
 
 3a. **Hosting gate (for a live host; not applied to the local copy).** Under `aktif:` of `YETKI.md` read `barindirma: paylasimli | ozel | bilinmiyor`,
-   `kaynak_ip` and `saglayici_onayi` (written, dated); **if the field is missing it counts as `bilinmiyor`** (for (a) the value comes from the user's statement in chat). If it is `paylasimli` or `bilinmiyor` and
+   `kaynak_ip` and `saglayici_onayi` (written, dated); **if the field is missing it counts as `bilinmiyor`** (for (a) the value comes from the user's statement in chat); **a local/loopback host also counts as hosting bilinmiyor; the field is never filled in by guesswork**. If it is `paylasimli` or `bilinmiyor` and
    `saglayici_onayi` is not written, active testing on the live host does NOT open; the fixed sentence is written on the line of every active test: **"shared hosting: active testing only on a local copy"** (§4); the value is written next to the sentence in parentheses (`(barındırma: <value>)`) and, if the test's own precondition is also missing, the sentence of rule 4 is added on the SAME line; passive mode is unaffected.
    In a Turkish-language report copy it verbatim in Turkish, `paylaşımlı barındırma: aktif test yalnız yerel kopyada`, never paraphrased.
    `ozel` = hosting that the user or the owner manages alone (a VPS, a dedicated server, their own server): this gate passes; PaaS/serverless/managed platforms (Vercel, Netlify, Cloud Run, managed WordPress) are NOT `ozel`, they count as `bilinmiyor`. `kaynak_ip` is the egress IP of the test traffic and is the USER'S statement
@@ -276,7 +276,7 @@ for d in /usr/bin /usr/local/bin "$HOME/.local/bin" /c/Python3* "${LOCALAPPDATA:
 done
 ```
 
-   If it cannot be brought up, write "local copy could not be set up: <reason>", count it NOT MEASURED; the same test is NOT tried on the live site.
+   If it cannot be brought up, write "local copy could not be set up: <reason>", count it NOT MEASURED; the same test is NOT tried on the live site. **If the copy cannot be set up, or is set up but no active test is run on it, the report does not close without one of these two sentences.**
 4a. **Site-backup source (ii).** From the archive take ONLY `wp-content/plugins`, `wp-content/themes`, the SQL dump and `wp-config.php`; `wp-content/uploads`, mailboxes, logs, `.ssh`, `.my.cnf` and everything else in the backup are NOT opened (they may carry personal data).
    Only PLAIN-FILE members whose names match these paths are extracted into the copy directory (symlink, hard-link and device members are SKIPPED; cPanel backups contain them); an archive with an entry containing `..` or an absolute path is NOT processed.
    Bringing it up: the official `wordpress` + `mariadb` Docker images or an installed LocalWP; the container port is published to `127.0.0.1` only (`-p 127.0.0.1:<port>:80`), the container runs unprivileged (NO `--privileged` and NO `docker.sock`; NO bind mount outside the copy directory);

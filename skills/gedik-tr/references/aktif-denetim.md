@@ -31,7 +31,7 @@
 | B10 Mutlak yasaklar | şartsız yasak — hiçbir alan açmaz |
 
 3a. **Barındırma kapısı (canlı host için; yerel kopyada uygulanmaz).** `YETKI.md` `aktif:` altında `barindirma: paylasimli | ozel | bilinmiyor`,
-   `kaynak_ip` ve `saglayici_onayi` (yazılı, tarihli) okunur; **alan yoksa `bilinmiyor` sayılır** ((a)'da değer kullanıcının sohbetteki beyanından gelir). `paylasimli` ya da `bilinmiyor` iken
+   `kaynak_ip` ve `saglayici_onayi` (yazılı, tarihli) okunur; **alan yoksa `bilinmiyor` sayılır** ((a)'da değer kullanıcının sohbetteki beyanından gelir); **yerel/loopback host da barındırma bilinmiyor sayılır; alan tahminle doldurulmaz**. `paylasimli` ya da `bilinmiyor` iken
    `saglayici_onayi` yazılı değilse canlıda aktif test AÇILMAZ; tüm aktif testlerin satırına kilitli cümle yazılır: **"paylaşımlı barındırma: aktif test yalnız yerel kopyada"** (§4); cümlenin yanına parantez içinde değer yazılır (`(barındırma: <değer>)`), testin kendi şartı da eksikse madde 4'teki cümle de AYNI satıra eklenir; pasif kip etkilenmez.
    `ozel` = kullanıcının ya da sahibin tek başına yönettiği barındırma (VPS, adanmış sunucu, kendi sunucusu): bu kapı geçer; PaaS/sunucusuz/yönetilen platformlar (Vercel, Netlify, Cloud Run, yönetilen WordPress) `ozel` DEĞİL, `bilinmiyor` sayılır. `kaynak_ip` test trafiğinin çıkış IP'sidir ve KULLANICININ beyanıdır
    (sahip ya da sağlayıcı bu IP'yi izler ya da beyaz listeye alır); gedik IP'yi öğrenmek için dış servise istek ATMAZ. `saglayici_onayi` yazılı olsa bile imzası makinece doğrulanamaz:
@@ -264,7 +264,7 @@ for d in /usr/bin /usr/local/bin "$HOME/.local/bin" /c/Python3* "${LOCALAPPDATA:
 done
 ```
 
-   Kurulamazsa "yerel kopya kurulamadı: <sebep>" yazılır, ÖLÇÜLEMEDİ sayılır; aynı test canlıda DENENMEZ.
+   Kurulamazsa "yerel kopya kurulamadı: <neden>" yazılır, ÖLÇÜLEMEDİ sayılır; aynı test canlıda DENENMEZ. **Kopya kurulamazsa ya da kurulup yerelde aktif test koşmazsa rapor bu iki cümleden birini yazmadan kapanmaz.**
 4a. **Site yedeği kaynağı (ii).** Arşivden YALNIZ `wp-content/plugins`, `wp-content/themes`, SQL dökümü ve `wp-config.php` alınır; `wp-content/uploads`, posta kutuları, günlükler, `.ssh`, `.my.cnf` ve yedekteki diğer her şey AÇILMAZ (kişisel veri taşıyabilir).
    Yalnız adı bu yollara uyan DÜZ DOSYA üyeleri kopya dizinine açılır (symlink, sabit bağ ve aygıt üyeleri ATLANIR; cPanel yedekleri bunları içerir); `..` ya da mutlak yollu girdi içeren arşiv İŞLENMEZ.
    Ayağa kaldırma: Docker'daki resmî `wordpress` + `mariadb` imajları ya da kurulu LocalWP; konteyner portu yalnız `127.0.0.1`'e yayımlanır (`-p 127.0.0.1:<port>:80`), konteyner ayrıcalıksız çalışır (`--privileged` ve `docker.sock` YOK; kopya dizini dışında bind-mount YOK);
