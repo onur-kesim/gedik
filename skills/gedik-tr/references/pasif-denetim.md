@@ -99,7 +99,7 @@ for yol in / /robots.txt /sitemap.xml /.well-known/security.txt; do
   if [ "$code" = 000 ] && [ ! -s "$H" ]; then   # no response: 2 consecutive failures (curl exit 7 28 35 52 56) = STOP; any other outcome resets the counter
     echo "--- request $n $yol: no response (curl exit $rc)"
     case " 7 28 35 52 56 " in *" $rc "*) fails=$((fails+1));; *) fails=0;; esac
-    [ "$fails" -ge 2 ] && { stop="connection dropped twice (curl exit $rc)"; echo "challenge page: $stop (request $n, $yol): run stopped"; break; }
+    [ "$fails" -ge 2 ] && { stop="connection dropped twice (curl exit $rc)"; echo "challenge page: $stop, run stopped (request $n, $yol)"; break; }
     sleep 1; continue
   fi
   fails=0
@@ -107,7 +107,7 @@ for yol in / /robots.txt /sitemap.xml /.well-known/security.txt; do
   grep -qi '^cf-mitigated: *challenge' "$H" && stop="cf-mitigated: challenge"
   head -c 4096 "$B" | grep -qiE 'cf-chl|challenge-platform|just a moment|imunify' && stop="body marker"
   case "$code" in 403|429|503) stop="HTTP $code";; esac
-  [ -n "$stop" ] && { echo "challenge page: $stop (request $n, $yol): run stopped"; break; }
+  [ -n "$stop" ] && { echo "challenge page: $stop, run stopped (request $n, $yol)"; break; }
   sleep 1
 done
 echo "requests: $n/100"
