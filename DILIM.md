@@ -19,6 +19,7 @@ Karar önerisi (Cowork O39–O40): saha güvenlik çekirdeği tuttu (canlı akti
 - [ ] D4 Release zip'i (yerelde `release.yml` adımıyla üretilen): açılınca `plugin.json` sürümü = etiket, `_calisma` üyesi 0.
 
 ## TESLİM
+- [ ] Saha tekrarı (Onur onayı 2026-12-07 O40): saha-1 canlı YALNIZ pasif, n=1, ≤23 GET, aktif 0 — `.js?ver=`'de DUR 0 · rapor ilk satırı "gedik sürümü: 2.14.1" · yeni `/tmp` dosyası 0 · yeni `.pyc` 0 (koşum saha-1 Code oturumunda, günlükler orada kalır).
 - [ ] Cowork hakemlik (D1–D4 kendi betiğimle; D5 rastgele 1 beyan) · [ ] README×2 · [ ] `v2.14.1` etiketi + Release (gövde ilk ekran "NOT delivered", CHANGELOG ham değil) + dört sayı; push ve claude.ai'ye zip yüklemesi: Onur.
 
 ## Sonuç
