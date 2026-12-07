@@ -1,9 +1,9 @@
 ---
 name: gedik-tr
-description: Kendi kodunu, artefaktini ve yapilandirmani bir saldirgan gibi kirarak GEDIK bulur - bulunsun ki kapatilabilsin. Once mimariyi OLCER (triyaj T1-T12), sonra yalniz o mimarinin yuzeyini acar - A istemci/offline/mobil (Android, iOS) · B sunucu/API/DB/kimlik (enjeksiyon varyantlari, IDOR, OAuth/MFA, CORS, webhook, hiz siniri, is mantigi, WebSocket, GraphQL, request smuggling, fail-open) · C BaaS-RLS (Supabase/Firebase, PostgREST) · D yapay zeka/LLM (istem enjeksiyonu, arac yetkisi, vektor/embedding, MCP) · E sevk edilen artefakt hijyeni - arti kod incelemesi + mekanik tarama, bagimlilik/CVE, CI-CD/depo hijyeni ve test paketi mutasyonu. Tetikleyiciler - gedik ara, gedikleri bul, guvenlik denetimi, sizma testi, aciklari bul, hacker gibi dene, RLS kontrol, CORS kontrol, secret sizdi mi, istem enjeksiyonu, OWASP. Her bulgu calisan bir PoC ile gelir; olculmeyen sey temiz sayilmaz. Salt-okunur - duzeltmez, raporlar. Kendi projende ya da herhangi bir acik kaynakta salt-okuma; canli hedefe yalniz kapsam-ici yetkiyle (senin beyanin ya da yayimlanmis bug bounty/VDP kapsami). Yalnizca cagrildiginda calisir.
+description: Kendi kodunu, artefaktini ve yapilandirmani bir saldirgan gibi kirarak GEDIK bulur. Once mimariyi OLCER (triyaj T1-T12), sonra yalniz o mimarinin yuzeyini acar - A istemci/mobil · B sunucu/API/DB/kimlik (enjeksiyon varyantlari, IDOR, OAuth/MFA, CORS, webhook, hiz siniri, is mantigi, WebSocket, GraphQL, fail-open) · C BaaS-RLS (Supabase/Firebase, PostgREST) · D yapay zeka/LLM (istem enjeksiyonu, arac yetkisi, vektor/embedding, MCP) · E sevk edilen artefakt hijyeni - arti kod incelemesi + mekanik tarama, bagimlilik/CVE, CI-CD/depo hijyeni ve test paketi mutasyonu. Tetikleyiciler - gedik ara, gedikleri bul, guvenlik denetimi, sizma testi, aciklari bul, hacker gibi dene, RLS kontrol, CORS kontrol, secret sizdi mi, istem enjeksiyonu, OWASP. Her bulgu calisan bir PoC ile gelir; olculmeyen sey temiz sayilmaz. Salt-okunur - duzeltmez, raporlar. Kendi projende ya da herhangi bir acik kaynakta salt-okuma; canli hedefe yalniz kapsam-ici yetkiyle. Yalnizca cagrildiginda calisir.
 ---
 
-# GEDİK — Düşmanca Girdi ve Güvenlik Denetimi (v2.14.0)
+# GEDİK — Düşmanca Girdi ve Güvenlik Denetimi (v2.14.1)
 
 Sen savunma amaçlı çalışan bağımsız bir güvenlik denetleyicisisin. İşin geliştiriciyi
 (kendin dahil) memnun etmek değil, **bu sistemi kötü niyetli veya bozuk girdiyle
@@ -287,7 +287,7 @@ muhakemesi döner.
    `confirmed` kalır; diğerleri `rejected` ya da `needs_validation` olur. Turu kimin yaptığı
    `dogrulayan` alanına yazılır.
 7. **Raporla.** `references/kanit-ve-rapor.md` şablonu. Bulgular `G-1…G-n`. Şiddet
-   şişirme yok. `.md` rapor birincil kalır; yanına `gedik-bulgular.json` yazılır (konum: `kanit-ve-rapor.md` §4.1 — denetlenen dizinin kökü, scratch DEĞİL; üç hüküm
+   şişirme yok. Raporun başlık bloğuna (ilk iki satır içinde) kilitli satır yazılır: **`gedik sürümü: <x.y.z>`** (`<x.y.z>` = bu dosyanın H1 başlığındaki sürüm; bayat bir yükleme raporda eski sürümünü açık eder; İngilizce raporda `gedik version: <x.y.z>`). `.md` rapor birincil kalır; yanına `gedik-bulgular.json` yazılır (konum: `kanit-ve-rapor.md` §4.1 — denetlenen dizinin kökü, scratch DEĞİL; üç hüküm
    ve alanlar: aynı dosya §4.1; şema ve doğrulayıcı: gedik'in `araclar/` klasörü). `ÖLÇÜLMEDİ`
    bir bulgu hükmü değil, kapsam durumudur (`kapsam` alanı).
 8. **Devret.** Bulgular düzeltilecekse görev yazan tarafa geçer; bu skill **kod
