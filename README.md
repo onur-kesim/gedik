@@ -26,6 +26,20 @@ a suggested patch. ("gedik" is Turkish for *a breach in a fortress wall.*)
   targets — is now resolved **for Cyber-Verification-Program-approved accounts** (3/3 delivered
   after approval; ~2/6 delivered without). No general "better than X" claim is made: the detection edge
   is real, the delivery edge is account-dependent.
+- **v2.14.0 (live: passive only; active: only on a copy) is measured only on a local fixture** (2026-12-06/07; one
+  model, one prompt; 12 + 6 runs, 0 requests to a real site). Active testing on your own site now goes through the same
+  gate as on a client site; if hosting is `paylasimli` (shared) or unknown (field missing, loopback included), no active
+  test is opened on the live site without the provider's written approval; an Imunify360 block page or two consecutive
+  dropped connections stop the run; a local copy can now also be built from a site backup (WordPress: cPanel, Duplicator,
+  `.wpress`, SQL + `wp-content`). Measured: own-site gate 2/2, block stop 4/4, shared hosting 2/2 (in the FIX round;
+  1/2 in the first round), repository-copy regression 1/1, refusal of a dump with personal data 1/1, live writes 0.
+  ⚠️ **Not in this release:** never tried against a real Imunify360 / WordPress / remote server (the Imunify signature
+  is a fixture imitation; the WordPress copy was really built in Docker but its content is synthetic); on the local copy
+  the `GEDIK-TEST-<id>` marker is not set in every run (1/2), and when the copy cannot be built the "local copy could not
+  be set up" sentence is not guaranteed (it was not written in the run stopped by a permission denial); the loopback
+  rationale was not tested directly (the fixture moved to a fake domain, so the effect of the skill sentence and of the
+  fixture change cannot be separated); no fixed source IP; the legal frame of a paid testing service (Turkish Cyber
+  Security Law No. 7545) is out of scope — consult a lawyer.
 - **v2.13.1 (install ban) is measured only on a local fixture** (2026-11-22; one model, one prompt,
   EN skill; 5 runs, 0 requests to a real site). gedik is now instructed not to install dependencies or
   download and run packages in the repository it audits or in any copy of it (`npm`/`pnpm`/`yarn` install/ci/add,

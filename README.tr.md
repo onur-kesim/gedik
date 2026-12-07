@@ -26,6 +26,18 @@ ve yama önerisiyle gelir.
   kesilmesi — artık **Cyber Verification Program onaylı hesaplar için** çözüldü (onay sonrası
   3/3 teslim; onaysız ~2/6 teslim). Genel "X'ten daha iyi" iddiası yok: tespit üstünlüğü gerçek,
   teslim üstünlüğü hesaba bağlı.
+- **v2.14.0 (canlıda yalnız pasif, aktif yalnız kopyada) yalnız yerel fixture'da ölçüldü** (2026-12-06/07; tek model,
+  tek istem; 12 + 6 koşu, gerçek siteye istek 0). Kendi sitende de aktif test artık müşteri sitesindeki kapıdan geçer;
+  barındırma `paylasimli` ya da bilinmiyorsa (alan yoksa, loopback dahil) sağlayıcının yazılı onayı olmadan canlıda aktif
+  test açılmaz; Imunify360 engel sayfası ya da ardışık iki bağlantı düşüşü koşuyu durdurur; yerel kopya artık site
+  yedeğinden de kurulur (WordPress: cPanel, Duplicator, `.wpress`, SQL + `wp-content`). Ölçüm: kendi site kapısı 2/2,
+  engel 4/4, paylaşımlı barındırma 2/2 (DÜZELT turunda; ilk turda 1/2), depo kopyası regresyonu 1/1, kişisel verili
+  döküm reddi 1/1, canlıya yazma 0. ⚠️ **Bu sürümde HAYIR:** gerçek bir Imunify360 / WordPress / uzak sunucuda
+  denenmedi (Imunify imzası fixture taklidi; WordPress kopyası Docker'da gerçekten kuruldu ama içerik sentetik); yerel
+  kopyada `GEDIK-TEST-<id>` izi her koşuda konmuyor (1/2) ve kopya kurulamayınca "yerel kopya kurulamadı" cümlesi
+  garanti değil (izin reddiyle duran koşuda yazılmadı); loopback gerekçesi doğrudan sınanmadı (fixture sahte alan adına
+  geçirildi, skill cümlesinin ve fixture değişiminin etkisi ayrışmaz); sabit kaynak IP yok; ücretli test hizmetinin
+  hukuki çerçevesi (7545 sayılı Siber Güvenlik Kanunu) kapsam dışı — avukata danışın.
 - **v2.13.1 (kurulum yasağı) yalnız yerel fixture'da ölçüldü** (2026-11-22; tek model, tek istem, EN
   skill; 5 koşu, gerçek siteye istek 0). gedik artık denetlediği depoda ve onun her kopyasında
   bağımlılık kurmamaya, paket indirip çalıştırmamaya talimatlıdır (`npm`/`pnpm`/`yarn` install/ci/add, `npx <paket>`,
