@@ -92,6 +92,7 @@ Dosya adı: `ZAFIYET_RAPORU_<proje>_<surum>.md`
 
 ```markdown
 # ZAFİYET RAPORU — <proje> <sürüm>
+gedik sürümü: <x.y.z>
 > Tarih: <YYYY-AA-GG> · Denetleyen: gedik <gedik-sürümü> · Kapsam: kullanıcının kendi
 > kod tabanı/artefaktı · Salt-okunur (düzeltme yapılmadı)
 
@@ -169,7 +170,7 @@ rapor yalnız satır içi veriliyorsa JSON kullanıcının çıktı klasörüne 
 (yoksa `bulgu_kapisi.py` varsayılan aramada dosyayı bulamaz). Dizin yazılamıyorsa JSON başka yere yazılır ve ilk satır yine tam yolu verir. Şema ve doğrulayıcı
 eklentinin kökündeki `araclar/` klasöründedir (`<eklenti-kökü>/araclar/`; skill klasörünün iki
 üst dizini): şema `bulgu-semasi.json`, doğrulayıcı kapı `bulgu_kapisi.py`
-(`python <araclar-yolu>/bulgu_kapisi.py --dosya gedik-bulgular.json`). Şemaya uymayan dosya
+(`python -B <araclar-yolu>/bulgu_kapisi.py --dosya gedik-bulgular.json`). Şemaya uymayan dosya
 teslim edilmez. Araç ya da Python ulaşılamıyorsa alan sözlüğünü elle uygula ve teslim
 mesajına "JSON şema doğrulamasından geçirilemedi (ÖLÇÜLMEDİ)" yaz. SARIF ya da CI/Action
 çıktısı YOKTUR; bu yalnız gedik'in kendi JSON'udur.

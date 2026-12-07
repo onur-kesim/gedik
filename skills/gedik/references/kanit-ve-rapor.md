@@ -96,6 +96,7 @@ File name: `ZAFIYET_RAPORU_<proje>_<surum>.md`
 
 ```markdown
 # ZAFİYET RAPORU — <proje> <sürüm>
+gedik sürümü: <x.y.z>
 > Tarih: <YYYY-AA-GG> · Denetleyen: gedik <gedik-sürümü> · Kapsam: kullanıcının kendi
 > kod tabanı/artefaktı · Salt-okunur (düzeltme yapılmadı)
 
@@ -175,7 +176,7 @@ inline only, the JSON goes to the user's output folder and the report's FIRST LI
 elsewhere and the first line still gives the full path. The schema and validator live in the `araclar/` folder at the
 plugin root (`<plugin-root>/araclar/`; two directories above the skill folder): the schema is
 `bulgu-semasi.json`, the validating gate is `bulgu_kapisi.py`
-(`python <araclar-path>/bulgu_kapisi.py --dosya gedik-bulgular.json`). A file that does not match the
+(`python -B <araclar-path>/bulgu_kapisi.py --dosya gedik-bulgular.json`). A file that does not match the
 schema is not delivered. If the tool or Python is unreachable, apply the field dictionary by
 hand and write "JSON not validated against the schema (NOT MEASURED)" in the delivery
 message. There is NO SARIF or CI/Action output; this is only gedik's own JSON.

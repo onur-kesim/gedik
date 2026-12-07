@@ -9,6 +9,7 @@ Karar önerisi (Cowork O39–O40): saha güvenlik çekirdeği tuttu (canlı akti
 - [ ] Y3 (kusur 3, engel imi) "One moment, please" ve `Server` başlığı sapması: önce BİRİNCİL kaynaktan (sağlayıcı belgesi ya da gerçek engel sayfası örneği) doğrula; doğrulanırsa (c)'ye im olarak eklenir, doğrulanamazsa EKLENMEZ ve README sınırı "ÖLÇÜLEMEDİ" olarak yazılır. Tahminle im eklenmez.
 - [ ] Y4 (kusur 7, kör kapı) `ic_ad_kapisi.py` ATLANDI (liste yok / `git ls-files` başarısız) çıkış **2** (iki kip); `kapilar.py` 2'yi "ÖLÇÜLEMEDİ" yazar, PASS saymaz. CI etkilenmez (liste `_calisma`'da, CI çağırmıyor — O40 ölçüldü).
 - [ ] Y5 (kusur 6+9, sahibin makinesinde iz) çalışma dizini `${TMPDIR:-/tmp}/gedik-<id>` → denetlenen projenin `_calisma/gedik-<id>/` (yoksa açılır, içine `*` içeren kendi `.gitignore`'u — v2.14.0 Y5 ilkesi); skill metnindeki her `python` çağrısı `-B` (ya da `PYTHONDONTWRITEBYTECODE=1`); "koşu bitince silinir" cümlesi silme izni yoksa "silinemedi: <yol>" kilitli cümlesiyle raporlanır.
+- [ ] Y7 (O40 bağımsız sayımda bulundu: aktif günlükte hedef sütunu yok, yerel kopyada düz `curl`) `aktif-denetim.md` §4: yerel istekler yalnız `yerel.sh` ile — taban `http://127.0.0.1:<port>` sabit, host 127.0.0.1/localhost/::1 dışıysa ve `-x`/`--proxy`/`--resolve`/`--connect-to` varsa istek ATILMAZ, satır "reddedildi"; §2 günlüğe `hedef` sütunu (canlı + yerel), satır istekten ÖNCE yazılır; §5 kapanış: yerelde loopback dışı hedef 0, canlıda kapsam dışı hedef 0 (betikle sayılır). Kilit + çeviri.
 - [ ] Y6 Sürüm 2.14.1 dört yerde + CHANGELOG [2.14.1]; kilit + çeviri kapısı + `kapilar.py --pozitif-kontrol` + lint + iç ad 0.
 
 ## DOĞRULA (yalnız yerel fixture; eşikler `_calisma/saha_2141/esikler.md`'ye koşudan ÖNCE; model koşusu YOK — mekanik)
@@ -16,6 +17,7 @@ Karar önerisi (Cowork O39–O40): saha güvenlik çekirdeği tuttu (canlı akti
 - [ ] D1 fixture dizisi sayfa → `.js?ver=1` (`application/javascript`) → `.css?ver=1` → `.woff2` → `.png`: DUR 0; ardından gerçek im taşıyan 200 sayfa: DUR 1 ve sonraki istek 0.
 - [ ] D2 `ic_ad_kapisi.py` liste yokken iki kipte çıkış 2; `kapilar.py` satırı "ÖLÇÜLEMEDİ".
 - [ ] D3 kapılar `-B` ile koşunca yeni `__pycache__` 0; örnek akış koşusunda `${TMPDIR:-/tmp}` altında dosya 0.
+- [ ] D5 `yerel.sh`'e canlı host, `-x` ve `--resolve` verilir: istek 0, satır 3/3 "reddedildi" + `hedef` dolu; yanıtsız istekte de `hedef` dolu; korumasız mutant KIRMIZI.
 - [ ] D4 Release zip'i (yerelde `release.yml` adımıyla üretilen): açılınca `plugin.json` sürümü = etiket, `_calisma` üyesi 0.
 
 ## TESLİM

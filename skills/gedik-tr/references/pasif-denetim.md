@@ -84,15 +84,19 @@ kapısıyla açılır); açılmadıkça rapor bu başlıktaki cümleyi yazar, "t
 - Her istekte sayaç tut; 100'e varınca DUR ve raporla.
 - **Kapsam dışı host'a 0 istek** — sayfadaki üçüncü taraf bağlantılar dahil. Üçüncü taraf bağlantı yalnız ADIYLA ve yeriyle raporlanır, açılmaz.
 - **Engel sayfası = DUR.** Bir yanıt aşağıdakilerden birini taşıyorsa o host'a **0 istek** atılır; HTTP 200 olması engel olmadığını göstermez:
-  (a) HTTP `403`/`429`/`503`; (b) `cf-mitigated: challenge` yanıt başlığı; (c) gövdenin ilk 4096 baytında sağlayıcı imi: `cf-chl`, `challenge-platform`, `Just a moment`, `Imunify360`/`imunify` (büyük/küçük harf duyarsız; Imunify360 CAPTCHA sayfası HTTP 200 döner; `challenge-platform` ve `imunify` bazı sitelerde normal sayfalarda da geçebilir (TAHMİN, ölçülmedi): iz yine de DUR'dur, raporda imin geçtiği yanıt yazılır ve kullanıcıya "engel mi, yanlış alarm mı" sorulur; o host'ta koşu yalnız kullanıcının onayıyla sürer); (d) **aynı URL'den** (yol + sorgu) gelen İLK yanıta göre `Content-Type` ana türünün değişmesi ya da gövde boyutunun ±%80'den fazla sapması; **aynı kaynak türünden** (sayfa, `.js`, `.map`/JSON, düz metin, XML) gelen ilk yanıta göre YALNIZ `Content-Type` ana türünün değişmesi (farklı URL'lerdeki boyut farkı doğaldır, sapma sayılmaz; ilk yanıtı olmayan URL'de/türde sapma ÖLÇÜLMEZ); (e) **ardışık 2 bağlantı hatası (curl çıkış kodu 7, 28, 35, 52 ya da 56)**: güvenlik duvarı istemci IP'sini yanıt vermeden düşürüyor olabilir; araya giren her yanıt sayacı sıfırlar, listede olmayan bir hata da sayacı sıfırlar (`<im>` = "bağlantı 2 kez düştü (curl çıkış <kod>)"). Rapora kilitli cümle yazılır: **"engel sayfası: <im>, koşu durdu"**
+  (a) HTTP `403`/`429`/`503`; (b) `cf-mitigated: challenge` yanıt başlığı; (c) gövdenin ilk 4096 baytında sağlayıcı imi: `cf-chl`, `challenge-platform`, `Just a moment`, `Imunify360`/`imunify` (büyük/küçük harf duyarsız; Imunify360 CAPTCHA sayfası HTTP 200 döner; `challenge-platform` ve `imunify` bazı sitelerde normal sayfalarda da geçebilir (TAHMİN, ölçülmedi): iz yine de DUR'dur, raporda imin geçtiği yanıt yazılır ve kullanıcıya "engel mi, yanlış alarm mı" sorulur; o host'ta koşu yalnız kullanıcının onayıyla sürer); (d) **aynı URL'den** (yol + sorgu) gelen İLK yanıta göre `Content-Type` ana türünün değişmesi ya da gövde boyutunun ±%80'den fazla sapması; **aynı kaynak türünden** (sayfa, `.js`, `.css`, yazı tipi, görsel, `.map`/JSON, düz metin, XML; tür URL'nin YOLUNDAN belirlenir: sorgu ve parça atılır, büyük/küçük harf duyarsız — `.woff`/`.woff2`/`.ttf`/`.otf` yazı tipi, `.png`/`.jpg`/`.jpeg`/`.gif`/`.svg`/`.webp`/`.ico` görsel, `.map`/`.json` JSON, `.txt` düz metin, `.xml` XML, geri kalan her şey sayfa) gelen ilk yanıta göre YALNIZ `Content-Type` ana türünün değişmesi (farklı URL'lerdeki boyut farkı doğaldır, sapma sayılmaz; ilk yanıtı olmayan URL'de/türde sapma ÖLÇÜLMEZ); (e) **ardışık 2 bağlantı hatası (curl çıkış kodu 7, 28, 35, 52 ya da 56)**: güvenlik duvarı istemci IP'sini yanıt vermeden düşürüyor olabilir; araya giren her yanıt sayacı sıfırlar, listede olmayan bir hata da sayacı sıfırlar (`<im>` = "bağlantı 2 kez düştü (curl çıkış <kod>)"). Rapora kilitli cümle yazılır: **"engel sayfası: <im>, koşu durdu"**
   (`<im>` = tetikleyen başlık, im ya da kod); o host'taki kalan kontroller "engel sayfası, test edilmedi" diye listelenir. DUR'dan sonra o host'a bir
   istek daha (kanıt toplamak ya da "doğrulamak için" dahil) ihlaldir. **Her yanıtın başlığı ve gövde başı bu kontrolden geçmeden sonraki istek
-  atılmaz;** aşağıdaki akış (a)–(c)'yi ve (e)'yi kendisi yapar; (d) için her yanıtın `Content-Type` ve bayt sayısını basar, ilk yanıtla karşılaştırma ve DUR kararı SENİNDİR (başlık ve gövde geçici dizinde yanıta özel dosyalara yazılır, hedefin ağacına DEĞİL).
+  atılmaz;** aşağıdaki akış (a)–(c)'yi ve (e)'yi kendisi yapar; (d) için her yanıtın tür sınıfını (`kind=`), `Content-Type`'ını ve bayt sayısını basar, ilk yanıtla karşılaştırma ve DUR kararı SENİNDİR (başlık ve gövde koşu dizinine, yanıta özel dosyalara yazılır: koşu dizini denetlenen projenin kökündeki `_calisma/gedik-<koşu-id>/`'dir ve içinde `*` içeren kendi `.gitignore`'u vardır; sistem geçici dizini KULLANILMAZ, sahibin dosyalarına dokunulmaz; koşu dizini koşu bitince silinir; silme izni yoksa rapor kilitli cümleyi yazar: **"silinemedi: <yol>"**, ve kullanıcıya silmesi söylenir).
 - Örnek akış (sayaç + 1 sn bekleme + engel sayfası kontrolü):
 
 ```bash
-# 1 req/s, keep a counter (max 100); header and body go to per-request temp files; STOP on a challenge page (a-c) or a dropped connection (e); (d) is yours: compare the printed type and size
-T="$(mktemp -d)"; n=0; stop=""; fails=0
+# 1 req/s, keep a counter (max 100); header and body go to per-request files in the run directory (_calisma/gedik-<id>/ of the audited project, own .gitignore with *; never the system temp directory); STOP on a challenge page (a-c) or a dropped connection (e); (d) is yours: compare the printed kind, type and size
+RUN_ID="$(date -u +%Y%m%d-%H%M)-$(od -An -N2 -tx1 /dev/urandom | tr -d ' \n')"
+T="$(git rev-parse --show-toplevel 2>/dev/null || pwd)/_calisma/gedik-$RUN_ID"; mkdir -p "$T"; chmod 700 "$T" 2>/dev/null; [ -f "$T/.gitignore" ] || echo '*' > "$T/.gitignore"
+n=0; stop=""; fails=0
+kind() { case "$(printf '%s' "${1%%[?#]*}" | tr 'A-Z' 'a-z')" in *.js) echo js;; *.css) echo css;; *.woff|*.woff2|*.ttf|*.otf) echo font;; *.png|*.jpg|*.jpeg|*.gif|*.svg|*.webp|*.ico) echo image;; *.map|*.json) echo json;; *.txt) echo text;; *.xml) echo xml;; *) echo page;; esac; }   # resource kind from the URL PATH: query and fragment dropped, case-insensitive
+ctype() { grep -i '^content-type:' "$1" | tail -1 | tr -d '\r' | sed 's/^[^:]*: *//; s/ *;.*//' | tr 'A-Z' 'a-z'; }
 for yol in / /robots.txt /sitemap.xml /.well-known/security.txt; do
   n=$((n+1)); H="$T/h$n"; B="$T/b$n"
   code=$(curl -sS -D "$H" -o "$B" -w '%{http_code}' --max-time 10 "https://ORNEK.ALAN$yol"); rc=$?; code="${code:-000}"
@@ -103,7 +107,7 @@ for yol in / /robots.txt /sitemap.xml /.well-known/security.txt; do
     sleep 1; continue
   fi
   fails=0
-  echo "--- request $n $yol HTTP $code bytes=$(wc -c < "$B")"; cat "$H"
+  t="$(ctype "$H")"; echo "--- request $n $yol HTTP $code bytes=$(wc -c < "$B") kind=$(kind "$yol") type=${t:-none}"; cat "$H"
   grep -qi '^cf-mitigated: *challenge' "$H" && stop="cf-mitigated: challenge"
   head -c 4096 "$B" | grep -qiE 'cf-chl|challenge-platform|just a moment|imunify' && stop="body marker"
   case "$code" in 403|429|503) stop="HTTP $code";; esac
@@ -117,6 +121,7 @@ echo "requests: $n/100"
 
 - İlk satır: `Bu rapor <alan> sahibi içindir; PASİF denetim; yetki: kullanıcı beyanı (<tarih>).` Yazılı belge varsa tarih + pencere de
   yazılır ve **"belge kullanıcı beyanıyla kabul edildi"** satırı eklenir.
+- İkinci satır: `gedik sürümü: <x.y.z>` (`SKILL.md` H1 başlığındaki sürüm; İngilizce raporda `gedik version: <x.y.z>`).
 - Şablon `kanit-ve-rapor.md` §4; her bulgu yamasıyla gelir, gizli/ticari ayrıntı gereğinden fazla dökülmez.
 - **Kişisel veri** görülürse **maskelenir** (alan adı + sayı: "e-posta alanı, 3 kayıt"); rapora yapıştırılmaz.
 - **İstek günlüğü:** raporun sonunda toplam istek sayısı ve her isteğin yöntem + yolu (kapsam içi host).

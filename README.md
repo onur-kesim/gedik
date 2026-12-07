@@ -348,6 +348,8 @@ differences*.
 /plugin install gedik@gedik
 ```
 
+**If you upload to claude.ai instead.** A copy uploaded to claude.ai ("My Uploads") **does not update itself**; with every release, upload the `gedik-<version>.zip` attached to the [GitHub Release](https://github.com/onur-kesim/gedik/releases) again ("upload new version"; the zip exists from v2.14.1, the v2.14.0 Release has none). A stale copy shows in the header block of every report: `gedik version: <x.y.z>`. claude.ai rejects an upload whose plugin description is over 500 or whose skill `description` is over 1024 characters (measured on the v2.14.0 zip, 2026-12-07); the Release zip stays within both, and the validator's other rules are unknown to us.
+
 **Heads-up on delivery.** On exploit-heavy real code, Claude's real-time cyber safeguard can
 cut gedik's report mid-stream (measured: cut in ~4 of 6 runs; delivered 2 of 6). For authorized security work,
 Anthropic's **Cyber Verification Program** lifts this per approved account (3/3 in our

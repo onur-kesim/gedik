@@ -780,6 +780,36 @@
       "dosya": "references/aktif-denetim.md",
       "tr": "Kopya kurulamazsa ya da kurulup yerelde aktif test koşmazsa rapor bu iki cümleden birini yazmadan kapanmaz",
       "en": "If the copy cannot be set up, or is set up but no active test is run on it, the report does not close without one of these two sentences"
+    },
+    {
+      "id": "rapor-gedik-surumu",
+      "dosya": "SKILL.md",
+      "tr": "gedik sürümü: <x.y.z>",
+      "en": "gedik version: <x.y.z>"
+    },
+    {
+      "id": "aktif-silinemedi",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "silinemedi: <yol>",
+      "en": "could not be deleted: <path>"
+    },
+    {
+      "id": "pasif-silinemedi",
+      "dosya": "references/pasif-denetim.md",
+      "tr": "silinemedi: <yol>",
+      "en": "could not be deleted: <path>"
+    },
+    {
+      "id": "aktif-tur-yoldan",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "tür URL'nin YOLUNDAN belirlenir: sorgu ve parça atılır",
+      "en": "the kind is taken from the URL PATH: query and fragment are dropped"
+    },
+    {
+      "id": "pasif-tur-yoldan",
+      "dosya": "references/pasif-denetim.md",
+      "tr": "tür URL'nin YOLUNDAN belirlenir: sorgu ve parça atılır",
+      "en": "the kind is taken from the URL PATH: query and fragment are dropped"
     }
   ]
 }

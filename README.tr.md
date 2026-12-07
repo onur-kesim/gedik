@@ -335,6 +335,8 @@ gedik'in artık bir puanlı benchmark'ı var (bkz.
 /plugin install gedik@gedik
 ```
 
+**claude.ai'ye yüklerseniz.** claude.ai'ye yüklenen kopya ("My Uploads") **kendiliğinden güncellenmez**; her sürümde [GitHub Release](https://github.com/onur-kesim/gedik/releases)'teki `gedik-<sürüm>.zip` yeniden yüklenir ("yeni sürüm yükle"; zip v2.14.1'den beri var, v2.14.0 Release'inde yok). Bayat kopya her raporun başlık bloğunda görünür: `gedik sürümü: <x.y.z>`. claude.ai eklenti açıklaması 500, beceri `description`'ı 1024 karakteri aşan yüklemeyi reddeder (v2.14.0 zip'inde ölçüldü, 2026-12-07); Release zip'i ikisinin de içinde kalır, doğrulayıcının başka kuralları bilinmiyor.
+
 **Teslim uyarısı.** Exploit-yoğun gerçek kodda Claude'un gerçek-zamanlı siber önlemi gedik'in
 raporunu akış ortasında kesebilir (ölçülen: 6 koşudan ~4'ü kesildi, 2'si teslim edildi). Yetkili güvenlik çalışmasında
 Anthropic'in **Cyber Verification Program**'ı bunu onaylı hesap başına kaldırır (benchmark'ta
