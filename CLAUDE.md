@@ -76,6 +76,9 @@ kur: — · çalıştır: — (skill, çalıştırılabilir uygulama değil) · 
 - `gh auth status` bu makinede birden çok hesap listeleyebiliyor — repo işlemlerinde aktif hesabı `gh api user --jq .login` ile teyit et (beklenen: `onur-kesim`).
 - device_bash'in bash'i Windows global git `user.name`'ini görmüyor ve PATH'inde `gh` yok (2026-10-04 ölçüldü) → commit'te `git -c user.name=...` (global'e dokunma); gh ölçümü Chrome'dan ya da Onur'un PowerShell'inden.
 - Windows PowerShell 5.1 native komutlara (gh) geçen argümandaki çift tırnakları yutuyor (2026-10-05 ölçüldü) → `gh --jq` ifadelerinde string interpolasyonu yerine tırnaksız dizi kullan: `--jq '[.a,.b]'`.
+- Code oturumunun ortamında `PYTHONDONTWRITEBYTECODE=1` SET (2026-12-07 ölçüldü) → `-B`siz python'un `.pyc` yazdığını ölçerken `PYTHONDONTWRITEBYTECODE=` (boş) ver; yoksa pozitif kontrol yanmaz (kör ölçüm).
+- Cowork ve Code AYNI klasörde eşzamanlıysa Cowork'ün `git add -A` commit'i Code'un commit'siz yarım işini kendi mesajıyla süpürür ve Linux tarafı CRLF'i olduğu gibi blob yazar (2026-12-07: `kanit-ve-rapor.md` ×2, 539/563 satırlık sahte fark) → Code dosyaları LF yazar; commit öncesi blob'larda `` sayılır.
+- Windows `core.autocrlf=true` iken `git archive` zip üyelerini CRLF yazar (CI LF) → zip `git -c core.autocrlf=false archive` ile üretilir (2026-12-07 ölçüldü, `dagitim_kapisi.py`).
 ## PROJE KURALLARI (≤5, tek cümle, yalnız daraltır)
 1. Tüm iş ve dosyalar yalnız `<proje klasörü>` içinde; geçici iş `_calisma\` (gitignore'da), başka hiçbir konuma dosya yazılmaz.
 2. `git config` yalnız `--local` yazılır; `--global` hiçbir komutla değiştirilmez.

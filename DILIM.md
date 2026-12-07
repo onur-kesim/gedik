@@ -13,16 +13,16 @@ Karar önerisi (Cowork O39–O40): saha güvenlik çekirdeği tuttu (canlı akti
 - [x] Y6 Sürüm 2.14.1 dört yerde + CHANGELOG [2.14.1]; kilit + çeviri kapısı + `kapilar.py --pozitif-kontrol` + lint + iç ad 0.
 
 ## DOĞRULA (yalnız yerel fixture; eşikler `_calisma/saha_2141/esikler.md`'ye koşudan ÖNCE; model koşusu YOK — mekanik)
-- [ ] P0 mutant: her Y için eski davranışı geri getiren mutant KIRMIZI.
-- [ ] D1 fixture dizisi sayfa → `.js?ver=1` (`application/javascript`) → `.css?ver=1` → `.woff2` → `.png`: DUR 0; ardından gerçek im taşıyan 200 sayfa: DUR 1 ve sonraki istek 0.
-- [ ] D2 `ic_ad_kapisi.py` liste yokken iki kipte çıkış 2; `kapilar.py` satırı "ÖLÇÜLEMEDİ".
-- [ ] D3 kapılar `-B` ile koşunca yeni `__pycache__` 0; örnek akış koşusunda `${TMPDIR:-/tmp}` altında dosya 0.
-- [ ] D5 `yerel.sh`'e canlı host, `-x` ve `--resolve` verilir: istek 0, satır 3/3 "reddedildi" + `hedef` dolu; yanıtsız istekte de `hedef` dolu; korumasız mutant KIRMIZI.
-- [ ] D4 Release zip'i (yerelde `release.yml` adımıyla üretilen): açılınca `plugin.json` sürümü = etiket, `_calisma` üyesi 0.
+- [x] P0 mutant: her Y için eski davranışı geri getiren mutant KIRMIZI.
+- [x] D1 fixture dizisi sayfa → `.js?ver=1` (`application/javascript`) → `.css?ver=1` → `.woff2` → `.png`: DUR 0; ardından gerçek im taşıyan 200 sayfa: DUR 1 ve sonraki istek 0.
+- [x] D2 `ic_ad_kapisi.py` liste yokken iki kipte çıkış 2; `kapilar.py` satırı "ÖLÇÜLEMEDİ".
+- [x] D3 kapılar `-B` ile koşunca yeni `__pycache__` 0; örnek akış koşusunda `${TMPDIR:-/tmp}` altında dosya 0.
+- [x] D5 `yerel.sh`'e canlı host, `-x` ve `--resolve` verilir: istek 0, satır 3/3 "reddedildi" + `hedef` dolu; yanıtsız istekte de `hedef` dolu; korumasız mutant KIRMIZI.
+- [x] D4 Release zip'i (yerelde `release.yml` adımıyla üretilen): açılınca `plugin.json` sürümü = etiket, `_calisma` üyesi 0.
 
 ## TESLİM
 - [ ] Saha tekrarı (Onur onayı 2026-12-07 O40): saha-1 canlı YALNIZ pasif, n=1, ≤23 GET, aktif 0 — `.js?ver=`'de DUR 0 · rapor ilk satırı "gedik sürümü: 2.14.1" · yeni `/tmp` dosyası 0 · yeni `.pyc` 0 (koşum saha-1 Code oturumunda, günlükler orada kalır).
 - [ ] Cowork hakemlik (D1–D4 kendi betiğimle; D5 rastgele 1 beyan) · [ ] README×2 · [ ] `v2.14.1` etiketi + Release (gövde ilk ekran "NOT delivered", CHANGELOG ham değil) + dört sayı; push ve claude.ai'ye zip yüklemesi: Onur.
 
 ## Sonuç
-—
+YAP: Y1–Y7 [x] (commit `7152e7d`, düzeltme `3cabcb1`; sürüm 2.14.1, kilit 130→139; Y3 im EKLENMEDİ — birincil kaynakta doğrulanamadı, README sınırı ÖLÇÜLEMEDİ). DOĞRULA (mekanik, yalnız yerel fixture; eşikler `esikler.md` SHA `ffbf6857…` koşudan ÖNCE): **P0 + D1–D5 SAĞLANDI, iki turda** — tur 1'de 1 ürün kusuru (zip CRLF, düzeltildi) + 4 ölçüm/harness kusuru (biri körlük: `PYTHONDONTWRITEBYTECODE=1`), tur 2 48/49 + 1 ÖLÇÜLEMEDİ (harness zaman aşımı; doğrudan koşuldu) — ayrıntı KRITER "v2.14.1 DOĞRULA". Depo kapıları: `kapilar.py` 9 PASS · 0 FAIL · 4 ATLANDI · 0 ÖLÇÜLEMEDİ, çeviri TESLİME UYGUN 139 kilit, iç ad 0. **NE ÖLÇÜLEMEDİ:** `release.yml` gerçek koşusu, claude.ai'de zip kabulü, Imunify360 imi (Y3), gerçek WAF/canlı site, skill'in modelce uygulanması, `yerel.sh` Docker WordPress kopyasında. TESLİM kutuları (saha tekrarı, Cowork hakemlik, README×2, etiket+Release, push, zip yükleme) AÇIK; "TESLİME UYGUN" DENMEZ (üreten = ölçen).
