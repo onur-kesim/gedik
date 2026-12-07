@@ -141,7 +141,8 @@ def zip_ihlalleri(kaynak, beklenen):
 
 
 def zip_uret(ref, cikti, kok=REPO):
-    p = subprocess.run(["git", "archive", "--format=zip", "-o", str(cikti), ref, "--", *ZIP_KOKLER], cwd=kok,
+    # core.autocrlf=false: Windows'ta (autocrlf=true) `git archive` uyeleri CRLF yazar; CI (Linux) LF yazar. Zip her yerde ayni olsun (D4 ilk tur, 2026-12-07).
+    p = subprocess.run(["git", "-c", "core.autocrlf=false", "archive", "--format=zip", "-o", str(cikti), ref, "--", *ZIP_KOKLER], cwd=kok,
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     return p.returncode, (p.stderr or "").strip()
 
