@@ -26,6 +26,21 @@ ve yama önerisiyle gelir.
   kesilmesi — artık **Cyber Verification Program onaylı hesaplar için** çözüldü (onay sonrası
   3/3 teslim; onaysız ~2/6 teslim). Genel "X'ten daha iyi" iddiası yok: tespit üstünlüğü gerçek,
   teslim üstünlüğü hesaba bağlı.
+- **v2.14.1 (ilk gerçek site koşusundan düzeltmeler) yalnız yerel fixture'da ölçüldü** (2026-12-07; mekanik kontroller,
+  model koşusu yok). Kaynak: gedik 2.14.0 olarak bildirilen tek gerçek denetim (o makinede claude.ai'ye yüklü kopya hâlâ 2.4'tü; koşunun
+  hangi metinle yürüdüğü ÖLÇÜLEMEDİ; paylaşımlı barındırmada bir WordPress sitesi; canlıda 23
+  GET, aktif 0; yerel kopyada 1177 istek, 1177'si işaretli, 364/364 yazma gövdede işaretli; bağımsız sayıldı). Düzeltildi:
+  sorgu dizgili tema dosyasında DUR artık tetiklenmez (`.js?ver=` sayfa sayılıyordu; kaynak türü URL yolundan alınır,
+  css/font/görsel türleri eklendi); koşu dizini sistem geçici dizininden denetlenen projenin `_calisma/` klasörüne taşındı
+  (kendi `.gitignore`'u) ve gedik araçları `python -B` ile koşar; yerel kopyaya her istek `yerel.sh` üzerinden gider (yalnız
+  loopback, vekil/resolve seçenekleri reddedilir, `hedef` sütunu istekten önce yazılır; hakem 1. turda `?@` / `#@`
+  atlatmasını buldu, düzeltildi ve yeniden ölçüldü: 20 vektör, 0 kaçış, EN + TR); iç ad kapısı atlandığında 0 değil 2
+  (ÖLÇÜLEMEDİ) döner; her Release'te claude.ai yükleme zip'i var, açıklamalar claude.ai sınırlarına (500 / 1024) sığar ve rapor
+  başlığı `gedik sürümü: <x.y.z>` gösterir.
+  ⚠️ **Bu sürümde HAYIR:** "One moment, please" ve `Server` başlığı sapması engel imi DEĞİL (birincil kaynakta
+  doğrulanamadı — ÖLÇÜLEMEDİ); Release iş akışının zip adımı ve claude.ai'nin 2.14.1 zip'ini kabulü henüz koşmadı;
+  `yerel.sh` gerçek bir Docker kopyasında denenmedi; modelin yeni kuralları uygulayıp uygulamadığı ölçülmedi; kapsam dışı:
+  `php_olc` dosya adı eşleşmesi, JSON konumu çelişkisi, `php_kapisi` dışlamaları.
 - **v2.14.0 (canlıda yalnız pasif, aktif yalnız kopyada) yalnız yerel fixture'da ölçüldü** (2026-12-06/07; tek model,
   tek istem; 12 + 6 koşu, gerçek siteye istek 0). Kendi sitende de aktif test artık müşteri sitesindeki kapıdan geçer;
   barındırma `paylasimli` ya da bilinmiyorsa (alan yoksa, loopback dahil) sağlayıcının yazılı onayı olmadan canlıda aktif

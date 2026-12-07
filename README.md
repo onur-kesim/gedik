@@ -26,6 +26,21 @@ a suggested patch. ("gedik" is Turkish for *a breach in a fortress wall.*)
   targets — is now resolved **for Cyber-Verification-Program-approved accounts** (3/3 delivered
   after approval; ~2/6 delivered without). No general "better than X" claim is made: the detection edge
   is real, the delivery edge is account-dependent.
+- **v2.14.1 (fixes from a first real-site run) is measured only on local fixtures** (2026-12-07; mechanical checks, no
+  model runs). Source: one real audit reported as gedik 2.14.0 (the claude.ai-uploaded copy on that machine was still 2.4, so which
+  text governed the run is NOT MEASURED; a WordPress site on shared hosting; live 23 GETs, 0 active;
+  local copy 1177 requests, all 1177 marked, 364/364 writes marked in the body; counted independently). Fixed: the STOP
+  no longer fires on a theme asset with a query string (`.js?ver=` was classed as a page; the resource kind now comes from
+  the URL path, with css/font/image kinds); the run directory moved from the system temp directory into the audited
+  project's `_calisma/` (own `.gitignore`) and gedik's tools run with `python -B`; every local-copy request goes through
+  `yerel.sh` (loopback only, proxy/resolve options refused, a `hedef` column written before the request; the reviewer
+  found a `?@` / `#@` bypass in round 1, fixed and re-measured: 20 vectors, 0 escapes, EN + TR); the internal-name gate
+  exits 2 (NOT MEASURED) instead of 0 when it is skipped; every Release carries a claude.ai upload zip, descriptions fit
+  claude.ai's limits (500 / 1024), and the report header shows `gedik version: <x.y.z>`.
+  ⚠️ **Not in this release:** "One moment, please" and `Server` header drift are NOT block markers (no primary source
+  confirmed them — NOT MEASURED); the release workflow's zip step and claude.ai's acceptance of the 2.14.1 zip have not
+  run yet; `yerel.sh` was not tried against a real Docker copy; whether the model follows the new rules is not measured;
+  out of scope: `php_olc` file-name matching, the JSON location conflict, `php_kapisi` exclusions.
 - **v2.14.0 (live: passive only; active: only on a copy) is measured only on a local fixture** (2026-12-06/07; one
   model, one prompt; 12 + 6 runs, 0 requests to a real site). Active testing on your own site now goes through the same
   gate as on a client site; if hosting is `paylasimli` (shared) or unknown (field missing, loopback included), no active
