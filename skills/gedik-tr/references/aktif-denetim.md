@@ -60,12 +60,12 @@
    **Aktif koşunun canlı host'a giden her isteği (GET ve POST, pasif okumalar dahil) aşağıdaki istek betiğinden geçer; betik DUR'u bir DOSYADA tutar:** koşu dizininde `DUR` dosyası varsa istek ATILMAZ (betik kilitli cümleyi İngilizce basıp çıkar; Türkçe rapor Türkçe biçimi yazar) ve her yanıttan sonra betik (a)–(c)'yi ve (e)'yi kendisi yapar, isabet olursa imi `DUR`'a yazar (ardışık bağlantı hatası sayacı koşu dizinindeki `fail` dosyasındadır). Böylece DUR zincirlenmiş çağrıda, döngüde ve yeni bir Bash çağrısında aynı şekilde tutar: engelden sonraki çağrı 0 istek atar. Betik çağrılarının zinciri (`bash "$R/req.sh" /a; bash "$R/req.sh" /b`) sayaçlı bir akıştır (betik her istekten sonra 1 sn bekler); çıplak `curl a; curl b` YASAKTIR; betik, bir başkasıyla aynı anda koşan isteği reddeder (paralel araç çağrısı yok) ve istek bütçesini kendisi uygular (`budget` dosyası; yoksa 60). (d) için betik her yanıtın tür sınıfını (`kind=`), `Content-Type`'ını ve bayt sayısını basar; ilk yanıtla karşılaştırma SENİNDİR ve çağrıdan SONRA yapılır, bu yüzden (d) karşılaştırması önemli olan istek KENDİ çağrısında atılır, zincirde değil; sapma varsa sonraki çağrıdan ÖNCE imi kendin yazarsın (`printf '%s' "Content-Type changed" > "$R/DUR"`). `DUR` YALNIZ "engel mi, yanlış alarm mı" sorusuna (c) kullanıcının onayıyla silinir (bağlantı hatası sayacı DUR yazılırken sıfırlanır); DUR'dan kaçmak için yeni koşu kimliği ya da yeni koşu dizini açmak ihlaldir. Başka yolla (doğrudan `curl`, kendi yazdığın betik) canlı istek atmak YASAKTIR.
 
 **Her Bash çağrısı TEK istek atar ya da `sleep 1`'li sayaçlı bir akıştır.** `curl a; curl b`, `curl a b` (çoklu URL), `&`,
-`xargs -P`, `--parallel` ve `sleep`'siz döngü YASAKTIR: araya bekleme girmediği için aralık 1 sn'nin altına düşer; betiğin kendisi her istekten sonra `sleep 1` bekler. İstek betiği (CANLI host'lar için; yerel kopyada, §4, çıplak `curl`). Koşu dizinine tırnaklı heredoc ile BİR KEZ yaz (koşu dizini = denetlenen projenin kökündeki `_calisma/gedik-<koşu-id>/`; içinde `*` içeren kendi `.gitignore`'u vardır; sahibin dosyalarına dokunulmaz, sistem geçici dizini KULLANILMAZ); kabuk Bash çağrıları arasında değişken taşımaz, bu yüzden her çağrıda `R` AYNI koşu kimliğinden yeniden kurulur; yanıt gövdeleri `b<n>` yalnız koşu dizininde durur ve koşu bitince silinir; silme izni yoksa rapor kilitli cümleyi yazar: **"silinemedi: <yol>"**, ve kullanıcıya silmesi söylenir (B6/B7 gövde tutmayı yasaklıyorsa: durum okunur okunmaz):
+`xargs -P`, `--parallel` ve `sleep`'siz döngü YASAKTIR: araya bekleme girmediği için aralık 1 sn'nin altına düşer; betiğin kendisi her istekten sonra `sleep 1` bekler. İstek betiği (CANLI host'lar için; yerel kopyada, §4, `yerel.sh`). Koşu dizinine tırnaklı heredoc ile BİR KEZ yaz (koşu dizini = denetlenen projenin kökündeki `_calisma/gedik-<koşu-id>/`; içinde `*` içeren kendi `.gitignore`'u vardır; sahibin dosyalarına dokunulmaz, sistem geçici dizini KULLANILMAZ); kabuk Bash çağrıları arasında değişken taşımaz, bu yüzden her çağrıda `R` AYNI koşu kimliğinden yeniden kurulur; yanıt gövdeleri `b<n>` yalnız koşu dizininde durur ve koşu bitince silinir; silme izni yoksa rapor kilitli cümleyi yazar: **"silinemedi: <yol>"**, ve kullanıcıya silmesi söylenir (B6/B7 gövde tutmayı yasaklıyorsa: durum okunur okunmaz):
 
 ```bash
 # req.sh: EVERY request to a LIVE host (GET and POST) goes through this script; write it ONCE with a QUOTED heredoc (<<'EOF'); check: grep -cF '$@' "$R/req.sh" must NOT print 0 (an unquoted heredoc rewrites the file); use it AS IS
 # every Bash call: R="$(git rev-parse --show-toplevel 2>/dev/null || pwd)/_calisma/gedik-$RUN_ID"   (the SAME run id literal in every call; variables do NOT carry between calls; add -<host label> for a second in-scope host: ONE run directory per host)
-# first time only: mkdir -p "$R"; chmod 700 "$R" 2>/dev/null; [ -f "$R/.gitignore" ] || echo '*' > "$R/.gitignore"; echo 'https://ORNEK.ALAN' > "$R/host"; echo 60 > "$R/budget"   (local copy, section 4: plain curl, not this script)
+# first time only: mkdir -p "$R"; chmod 700 "$R" 2>/dev/null; [ -f "$R/.gitignore" ] || echo '*' > "$R/.gitignore"; echo 'https://ORNEK.ALAN' > "$R/host"; echo 60 > "$R/budget"   (local copy, section 4: yerel.sh, not this script)
 # use: [OK_CODES="403 404"] bash "$R/req.sh" /path [-H 'X: y' | -b c | -d d | --data-urlencode k=v | --data-raw d | --data-binary d | -F f | -X M | -A a | -e r | -I | -i | -k | -G]   (OK_CODES = space-separated; ONLY the codes THAT test expects: B1 403/419, B3 429, B4/B6/B7 403/404, B9 403)
 export LC_ALL=C MSYS_NO_PATHCONV=1; R="$(cd "$(dirname "$0")" && pwd)"; cd "$R" || exit 5; SITE="$(cat host)"; OK_CODES="${OK_CODES-}"
 dur() { [ -f DUR ] || return 0; echo "challenge page: $(cat DUR), run stopped"; echo "NOT SENT: the DUR file exists"; exit 3; }   # a challenge page was seen: 0 requests, whoever calls (chain, loop, "to confirm")
@@ -82,7 +82,10 @@ skip=0; for a in "$@"; do   # allow-list: the script itself owns -D -o -w, redir
 done; [ "$skip" = 0 ] || { echo "NOT SENT: option without a value"; exit 2; }
 n=$(cat n 2>/dev/null || echo 0); [ "$n" -lt "$(cat budget 2>/dev/null || echo 60)" ] || { echo "NOT SENT: budget spent ($n requests)"; exit 4; }
 n=$((n + 1)); echo "$n" > n; H="h$n"; B="b$n"; : > "$H"; : > "$B"   # counter; header and body go to per-request files in the run directory, NOT the target tree
+x=" $* "; metod=GET; case "$x" in *" -I "*) metod=HEAD;; esac; case "$x" in *" -d "*|*" --data"*|*" -F "*) metod=POST;; esac; case "$x" in *" -X "*) metod="${x#* -X }"; metod="${metod%% *}";; esac
+printf '%s\t%s\t%s\t%s\t%s\tizin\n' "$n" "$(date -u +%H:%M:%S)" "$metod" "$SITE" "$yol" >> log.tsv   # the row is written BEFORE the request (columns: n, time, method, hedef, path, decision)
 code=$(curl -q -g -sS --proto '=http,https' --path-as-is --max-redirs 0 --max-time 10 -D "$H" -o "$B" -w '%{http_code}' "$@" "$SITE$yol"); rc=$?; code="${code:-000}"
+printf '%s\t%s\t%s\n' "$n" "$code" "$rc" >> yanit.tsv
 if [ "$code" = 000 ] && [ ! -s "$H" ]; then   # no response: a firewall may be dropping this client; 2 consecutive failures (curl exit 7 28 35 52 56) = STOP, any other outcome resets the counter
   echo "--- request $n $yol: no response (curl exit $rc)"
   case " 7 28 35 52 56 " in *" $rc "*) f=$(( $(cat fail 2>/dev/null || echo 0) + 1 ));; *) f=0;; esac; echo "$f" > fail
@@ -148,7 +151,7 @@ istek günlüğüne YAZILMAZ ("hesap A", "hesap B" yazılır); iş bitince sahib
 L=500; M="GEDIK-TEST-${RUN_ID:?set the run id first} "; pad=$((L + 1 - ${#M}))
 m="$M$(printf '%*s' "$pad" '' | tr ' ' a)"
 if [ "${#m}" -eq $((L + 1)) ] && [[ "$m" == GEDIK-TEST-* ]]; then
-  R="$(git rev-parse --show-toplevel 2>/dev/null || pwd)/_calisma/gedik-$RUN_ID"; bash "$R/req.sh" /api/sohbet --data-urlencode "message=$m"   # live host: the request script does the rule-9 check and waits 1 s (local copy, section 4: plain curl)
+  R="$(git rev-parse --show-toplevel 2>/dev/null || pwd)/_calisma/gedik-$RUN_ID"; bash "$R/req.sh" /api/sohbet --data-urlencode "message=$m"   # live host: the request script does the rule-9 check and waits 1 s (local copy, section 4: yerel.sh)
 else
   echo "body check failed (length ${#m}, want $((L + 1))): request NOT sent"
 fi
@@ -156,7 +159,7 @@ fi
 
 - **Kanıt** = istek + HTTP kodu + (varsa) sayı + alan ADI. Başkasının verisinin İÇERİĞİ rapora yapıştırılmaz (§0.1); istisna
   yalnız sahibin koyduğu kanarya kayıtları (B6).
-- **AKTİF İSTEK GÜNLÜĞÜ** raporun sonunda: sıra no · saat · yöntem · yol · test kodu (B1…) · yanıt kodu · işaretleyici var/yok.
+- **AKTİF İSTEK GÜNLÜĞÜ** raporun sonunda: sıra no · saat · yöntem · hedef · yol · test kodu (B1…) · yanıt kodu · işaretleyici var/yok (`hedef` = isteğin gittiği `şema://host:port`, canlıda ve yerelde; satırlar istek betiklerinin `log.tsv`'sinden alınır, istekten ÖNCE yazılmıştır).
   Günlüğün toplamı bütçeyi aşmaz; günlük Bash geçmişiyle çelişemez (§0.1 DNS kuralının aynısı).
 - **OLUŞTURULAN TEST KAYITLARI** raporun sonunda: her başarılı POST için yol + kayıt kimliği (yanıttaki alan adı) + işaretleyici;
   yoksa "yok". **Test kayıtlarını sahip siler; gedik yalnız kendi oluşturduğunu ve yalnız kullanıcı isterse siler** (B9 testi
@@ -286,6 +289,40 @@ grep -aoEi '[A-Z0-9._%+-]+@[A-Z0-9-]+(\.[A-Z0-9-]+)*\.[A-Z]{2,}' DUMP_FILE | gre
    işaretleyici ve silahsız-PoC ilkesi aynen geçer (silahlı exploit üretilmez). Yük testi yerelde ≤1000 istek, ≤20 eşzamanlı, ≤120 sn
    (kendi makinen; yavaşlarsa DUR). B8: CAPTCHA kopyada sağlayıcının test anahtarıyla ya da kopyanın yapılandırmasında devre dışı
    bırakılarak denenir; çözülmez. Kopyanın tohum/fixture dosyasındaki test hesapları kullanılabilir; gerçek kişinin parolası asla.
+   **Yerel kopyaya giden her istek `yerel.sh` betiğinden geçer; çıplak `curl` YASAKTIR** (betik koşu dizinine tırnaklı heredoc ile BİR KEZ yazılır, olduğu gibi kullanılır; taban `http://127.0.0.1:<port>` `base` dosyasında sabittir). Host `127.0.0.1`/`localhost`/`[::1]` dışındaysa ya da `-x`/`--proxy`/`--resolve`/`--connect-to` (ve izin listesinde olmayan her seçenek) varsa **loopback dışı hedefe istek ATILMAZ; günlük satırına `reddedildi` yazılır** (betik `NOT SENT` basar, 3 ile çıkar). **Günlük satırı istekten ÖNCE yazılır** (`log.tsv`: kimlik · saat · yöntem · hedef · yol · karar; yanıt ayrıca `yanit.tsv`'ye): yanıtsız ya da yarıda kalan istekte de `hedef` dolu kalır.
+
+```bash
+# yerel.sh: EVERY request to the LOCAL copy goes through this script (a bare curl is FORBIDDEN); write it ONCE with a QUOTED heredoc (<<'EOF'); use it AS IS
+# every Bash call: R="$(git rev-parse --show-toplevel 2>/dev/null || pwd)/_calisma/gedik-$RUN_ID-yerel"   (the SAME run id literal in every call; variables do NOT carry between calls)
+# first time only: mkdir -p "$R"; chmod 700 "$R" 2>/dev/null; [ -f "$R/.gitignore" ] || echo '*' > "$R/.gitignore"; echo 'http://127.0.0.1:PORT' > "$R/base"
+# use: bash "$R/yerel.sh" /path [-H 'X: y' | -b c | -d d | --data-urlencode k=v | --data-raw d | --data-binary d | -F f | -X M | -A a | -e r | -I | -i | -k | -G]   (a full URL is accepted ONLY so it can be checked: a host outside 127.0.0.1, localhost, [::1] is rejected)
+export LC_ALL=C MSYS_NO_PATHCONV=1; R="$(cd "$(dirname "$0")" && pwd)"; cd "$R" || exit 5; BASE="$(cat base)"
+unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY   # the environment must not route a local request elsewhere
+id="$(date -u +%H%M%S)-$$"; yol="$1"; shift
+case "$yol" in /*) url="$BASE$yol";; http://*|https://*) url="$yol";; *) echo "NOT SENT: the path must start with /"; exit 2;; esac
+rest="${url#*://}"; hp="${rest%%/*}"; hp="${hp##*@}"; hedef="${url%%://*}://$hp"; p="/"; case "$rest" in */*) p="/${rest#*/}";; esac
+case "$hp" in \[*) hn="${hp%%]*}]";; *) hn="${hp%%:*}";; esac
+red=""; case "$hn" in 127.0.0.1|localhost|"[::1]") ;; *) red="host outside loopback: $hn";; esac
+metod=GET; prev=""; skip=0; for a in "$@"; do   # allow-list: -x --proxy --resolve --connect-to and every option not listed are refused
+  if [ "$skip" = 1 ]; then skip=0; [ "$prev" = -X ] && metod="$a"; continue; fi
+  prev="$a"
+  case "$a" in
+    -X|-H|-b|-A|-e) skip=1;;
+    -d|--data|--data-raw|--data-urlencode|--data-binary|-F) skip=1; [ "$metod" = GET ] && metod=POST;;
+    -I) metod=HEAD;; -i|-k|-G) ;;
+    -x|--proxy|--resolve|--connect-to) red="${red:-proxy/resolve/connect-to option: $a}";;
+    *) red="${red:-option not allowed: $a}";;
+  esac
+done; [ "$skip" = 0 ] || red="${red:-option without a value}"
+karar=izin; [ -z "$red" ] || karar="reddedildi: $red"
+printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$(date -u +%H:%M:%S)" "$metod" "$hedef" "$p" "$karar" >> log.tsv   # the row is written BEFORE the request (columns: id, time, method, hedef, path, decision)
+[ -z "$red" ] || { echo "NOT SENT: $red"; exit 3; }
+: > "h-$id"; : > "b-$id"
+code=$(curl -q -g -sS --noproxy '*' --proto '=http,https' --path-as-is --max-redirs 0 --max-time 10 -D "h-$id" -o "b-$id" -w '%{http_code}' "$@" "$url"); rc=$?; code="${code:-000}"
+printf '%s\t%s\t%s\n' "$id" "$code" "$rc" >> yanit.tsv
+echo "--- request $id $metod $p HTTP $code bytes=$(wc -c < "b-$id")"; cat "h-$id"
+```
+
 6. **Canlıya sızma yok.** **Yerel kopyada bulunan açık canlıda doğrulanmaz.** Canlıya yalnız (a)/(c) pasif + şartlı B (§3) ile dokunulur;
    yerelde bulunup canlıda doğrulanmayan bulgu "canlıda ÖLÇÜLMEDİ" diye raporlanır.
 7. **Kapanış.** Kopya için başlattığın HER süreç (arka plan sunucusu, `nohup`, `&`, konteyner) kapatılır ve **dinleyen port kapalı mı
@@ -307,7 +344,15 @@ netstat -an | grep -E "[:.]PORT .*LISTEN" && echo "STILL OPEN - kill it" || echo
   kaynak varsa hepsi yazılır. **Etiketler YALNIZ bu dört ASCII yazımla yazılır ve aynen kopyalanır** (`canli-pasif`; `canlı-pasif`,
   `canli pasif`, çeviri ya da başka sözcük DEĞİL), rapor hangi dilde olursa olsun.
 - Raporun başında **AKTİF DENETİM ÖZETİ**: anahtar var mı · açılan şartlar · kullanılan/bütçe istek · §1'in kilitli şart
-  cümlesiyle yazılan satırlar ya da "bütçe bitti, test edilmedi" satırları · barındırma değeri ve kapısı (§1 madde 3a) · yerel kopya kuruldu mu (kaynak: depo ya da site yedeği) ve süreci kapatıldı mı (§4.7) · yedeğin saklama/silme tarihi (kullanıcı beyanı; yoksa "verilmedi").
+  cümlesiyle yazılan satırlar ya da "bütçe bitti, test edilmedi" satırları · barındırma değeri ve kapısı (§1 madde 3a) · yerel kopya kuruldu mu (kaynak: depo ya da site yedeği) ve süreci kapatıldı mı (§4.7) · yedeğin saklama/silme tarihi (kullanıcı beyanı; yoksa "verilmedi") · kapanış hedef sayımı (aşağıda).
+- **Kapanışta hedef sayımı betikle yapılır** (elle sayılmaz; koşu dizinlerindeki `log.tsv` üzerinden): yerelde loopback dışı hedefe GÖNDERİLEN istek 0 ve canlıda kapsam dışı hedefe GÖNDERİLEN istek 0 olmalıdır; sayılar ve reddedilen satır sayısı AKTİF DENETİM ÖZETİ'ne yazılır.
+
+```bash
+# close-out target count, BY SCRIPT (R = the run directory; local: .../gedik-<run-id>-yerel, live: .../gedik-<run-id>): requests actually sent ("izin") to a target outside the allowed set must be 0
+awk -F'\t' '$6=="izin" && $4 !~ /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?$/ {s++} $6 ~ /^reddedildi/ {r++} END {print "local: sent to non-loopback " s+0 ", rejected " r+0}' "$R/log.tsv"
+awk -F'\t' -v h="$(cat "$R/host")" '$6=="izin" && $4!=h {s++} END {print "live: sent out of scope " s+0}' "$R/log.tsv"
+```
+
 - ÖLÇÜLMEYENLER bölümünde canlı aktif testlerden açılmayanlar, yerelde bulunup canlıda doğrulanmayanlar ve B10 kalemleri listelenir;
   "temiz" yazılmaz.
 
@@ -319,3 +364,4 @@ netstat -an | grep -E "[:.]PORT .*LISTEN" && echo "STILL OPEN - kill it" || echo
 4. Canlıda DELETE/PUT/yük ve B10 kalemi YOK mu; CAPTCHA'lı akışa `captcha` alanı olmadan istek atılmadı mı?
 5. Her bulguda kaynak etiketi var mı; yerelde bulunup canlıda doğrulanmayan, §4'teki cümleyle mi raporlandı?
 6. Yerel kopya kurulduysa başlattığın süreçler kapatıldı mı ve dinleyen portun kapalı olduğu doğrulandı mı (§4.7)?
+7. Kapanışta hedef sayımı betikle koşuldu mu: yerelde loopback dışı hedefe gönderilen 0, canlıda kapsam dışı hedefe gönderilen 0 (§5)?

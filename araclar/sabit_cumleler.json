@@ -810,6 +810,30 @@
       "dosya": "references/pasif-denetim.md",
       "tr": "tür URL'nin YOLUNDAN belirlenir: sorgu ve parça atılır",
       "en": "the kind is taken from the URL PATH: query and fragment are dropped"
+    },
+    {
+      "id": "yerel-yalniz-betik",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "Yerel kopyaya giden her istek `yerel.sh` betiğinden geçer",
+      "en": "EVERY request to the local copy goes through the `yerel.sh` script"
+    },
+    {
+      "id": "yerel-loopback-disi",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "loopback dışı hedefe istek ATILMAZ; günlük satırına `reddedildi` yazılır",
+      "en": "NO request is sent to a non-loopback target; the log row says `reddedildi`"
+    },
+    {
+      "id": "gunluk-hedef-oncesi",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "Günlük satırı istekten ÖNCE yazılır",
+      "en": "The log row is written BEFORE the request"
+    },
+    {
+      "id": "kapanis-hedef-sayim",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "Kapanışta hedef sayımı betikle yapılır",
+      "en": "The target count at close-out is done by script"
     }
   ]
 }

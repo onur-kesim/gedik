@@ -20,6 +20,7 @@ import time
 
 import bulgu_kapisi  # gedik v2.6: şablon kapilar.py'den bilinçli sapma — bulgu şeması kapısı (bkz. DURUM karar günlüğü)
 import php_oz_test  # gedik v2.7: şablon kapilar.py'den bilinçli sapma — PHP görünürlüğü kapısı (altın küme +3 fixture, mutantlar)
+import dagitim_kapisi, ic_ad_kapisi  # gedik v2.14.1: sapma — dağıtım/iz kapısı + iç ad kapısı (ATLANDI = ÖLÇÜLEMEDİ, PASS değil)
 
 KOD_UZANTI = {'.py', '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.dart', '.kt', '.kts', '.java',
               '.go', '.rs', '.swift', '.cs', '.rb', '.php', '.c', '.cc', '.cpp', '.h', '.hpp',
@@ -231,6 +232,7 @@ def altin_kume():
     vakalar.append(('temiz_kodlamali', bool(kendi | kodlamasiz_alt_surec(f'def f(x):\n    {KODLU_ORNEK}\n')), False, 'W yanlış-pozitif'))
     vakalar.extend(bulgu_kapisi.oz_test_vakalari())
     vakalar.extend(php_oz_test.oz_test_vakalari())
+    vakalar.extend(dagitim_kapisi.oz_test_vakalari() + ic_ad_kapisi.oz_test_vakalari())
     satirlar, gecti = [], True
     for ad, sonuc, beklenen, etiket in vakalar:
         ok = sonuc == beklenen
@@ -347,6 +349,7 @@ def kapilari_kos(kok, cfg):
     sonuclar.append(kapi_nabiz(kok, urun, k, asama))
     sonuclar.append(kapi_kanit(izlenen, urun))
     sonuclar.append(kapi_bulgu(kok))
+    sonuclar += [('dağıtım/iz', *dagitim_kapisi.kapi(kok)), ('iç ad', *ic_ad_kapisi.kapi())]
     return sonuclar
 
 

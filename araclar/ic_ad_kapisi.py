@@ -8,6 +8,9 @@ dosyaya girmemeli.
 Liste: _calisma/ic_adlar.txt (gitignore'lu, listenin kendisi public'e girmez).
 Her satir bir ic ad/desen, duz metin (regex degil), buyuk/kucuk harf duyarsiz.
 
+Cikis kodu: 0 PASS · 1 FAIL · 2 ATLANDI = OLCULEMEDI (liste yok/bos ya da git ls-files yok). ATLANDI temiz DEGILDIR:
+v2.14.0'a kadar 0 donerdi (kor kapi, saha 2026-12-07 kusur 7); CI listeyi gormez, 2 FAIL sayilmaz (kapilar.py "OLCULEMEDI" yazar).
+
 Kullanim:
   python araclar/ic_ad_kapisi.py                 izlenen tum dosyalari tarar
   python araclar/ic_ad_kapisi.py --pozitif-kontrol  kor kapi oz-testi (D1):
@@ -16,6 +19,8 @@ Kullanim:
 
 Yalniz standart kutuphane. Disk uzerinde hicbir dosyayi degistirmez.
 """
+import contextlib
+import io
 import subprocess
 import sys
 from pathlib import Path
@@ -43,7 +48,7 @@ def liste_oku():
 def izlenen_dosyalar():
     try:
         cikti = subprocess.run(
-            ["git", "ls-files", "-z"], cwd=REPO, capture_output=True, text=True, check=True
+            ["git", "ls-files", "-z"], cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", check=True
         ).stdout
         return [d for d in cikti.split("\0") if d]
     except (subprocess.CalledProcessError, FileNotFoundError):
@@ -78,39 +83,46 @@ def dosyalari_oku(yollar):
     return icerikler
 
 
+def durum_kodu(desenler, yollar, bulgu_sayisi=0):
+    """0 PASS · 1 FAIL · 2 ATLANDI/OLCULEMEDI (liste yok ya da bos, git ls-files yok): olculmeyen sey temiz sayilmaz."""
+    if not desenler or yollar is None:
+        return 2
+    return 1 if bulgu_sayisi else 0
+
+
 def run_real():
     desenler = liste_oku()
-    if desenler is None:
-        print(f"ATLANDI: {LISTE} yok — iç ad listesi yazılmadan bu kapı ölçüm yapmaz.")
-        return 0
+    if not desenler:
+        print(f"ATLANDI (ÖLÇÜLEMEDİ, çıkış 2): {LISTE} yok ya da boş — iç ad listesi yazılmadan bu kapı ölçüm yapmaz.")
+        return durum_kodu(desenler, [])
     yollar = izlenen_dosyalar()
     if yollar is None:
-        print("ATLANDI: git ls-files başarısız (git deposu değil mi?).")
-        return 0
+        print("ATLANDI (ÖLÇÜLEMEDİ, çıkış 2): git ls-files başarısız (git deposu değil mi?).")
+        return durum_kodu(desenler, yollar)
 
     icerikler = dosyalari_oku(yollar)
     bulgular = tara(icerikler, desenler)
 
     if not bulgular:
         print(f"PASS — {len(yollar)} izlenen dosya, {len(desenler)} desen, 0 eşleşme.")
-        return 0
+        return durum_kodu(desenler, yollar)
 
     print(f"FAIL — {len(bulgular)} eşleşme:")
     for yol, no, desen, satir in bulgular:
         print(f"   {yol}:{no}  [{desen}]  {satir[:120]}")
     print("\nSONUC: DUZELT — bu depo public; iç ad/oturum no/yerel yol repoya giremez.")
-    return 1
+    return durum_kodu(desenler, yollar, len(bulgular))
 
 
 def run_pozitif_kontrol():
     desenler = liste_oku()
     if not desenler:
-        print(f"ATLANDI: {LISTE} yok — pozitif kontrol için önce liste gerekir.")
-        return 0
+        print(f"ATLANDI (ÖLÇÜLEMEDİ, çıkış 2): {LISTE} yok ya da boş — pozitif kontrol için önce liste gerekir.")
+        return durum_kodu(desenler, [])
     yollar = izlenen_dosyalar()
     if not yollar:
-        print("ATLANDI: git ls-files başarısız.")
-        return 0
+        print("ATLANDI (ÖLÇÜLEMEDİ, çıkış 2): git ls-files başarısız.")
+        return durum_kodu(desenler, None)
 
     hedef_yol = next((y for y in yollar if y.endswith("README.md")), yollar[0])
     icerik = (REPO / hedef_yol).read_text(encoding="utf-8", errors="replace")
@@ -124,6 +136,24 @@ def run_pozitif_kontrol():
     else:
         print("  kapı sonucu: PASS — bilerek eklenen iç ad yakalanmadı. KAPI KÖR.")
         return 1
+
+
+def kapi():
+    """kapilar.py zinciri icin: (PASS | FAIL | ÖLÇÜLEMEDİ, kanit). ATLANDI (cikis 2) PASS sayilmaz."""
+    cikti = io.StringIO()
+    with contextlib.redirect_stdout(cikti):
+        kod = run_real()
+    ilk = (cikti.getvalue().strip().splitlines() or [""])[0]
+    return {0: "PASS", 1: "FAIL"}.get(kod, "ÖLÇÜLEMEDİ"), ilk[:90]
+
+
+def oz_test_vakalari():
+    """kapilar.py altin kumesi icin: [(ad, yakti_mi, beklenen, etiket)] — kor kapi: ATLANDI cikis 2 olmali (0 = kor)."""
+    return [("bozuk_ic_ad_liste_yok", durum_kodu(None, ["a"]) == 2, True, "Y4 liste yok → 2"),
+            ("bozuk_ic_ad_liste_bos", durum_kodu([], ["a"]) == 2, True, "Y4 liste boş → 2"),
+            ("bozuk_ic_ad_git_yok", durum_kodu(["x"], None) == 2, True, "Y4 git ls-files yok → 2"),
+            ("bozuk_ic_ad_eslesme", durum_kodu(["x"], ["a"], 1) == 1, True, "Y4 eşleşme → 1"),
+            ("temiz_ic_ad", durum_kodu(["x"], ["a"], 0) != 0, False, "Y4 yanlış-pozitif: liste var + temiz → 0")]
 
 
 def main():

@@ -64,12 +64,12 @@
    **Every request of an active run to a live host (GET and POST, the passive reads included) goes through the request script below, which keeps the STOP in a FILE:** if the file `DUR` exists in the run directory no request is sent (the script prints the locked sentence in English and exits; a Turkish-language report writes the Turkish form), and after each response the script does (a)–(c) and (e) itself and on a hit writes the marker into `DUR` (the consecutive-failure counter is the file `fail` in the run directory). So the STOP holds in a chained call, in a loop and in a new Bash call alike: the call after the challenge sends 0 requests. A chain of script calls (`bash "$R/req.sh" /a; bash "$R/req.sh" /b`) is a counted flow (the script waits 1 s after each request) and a bare `curl a; curl b` is FORBIDDEN; the script refuses a request that runs at the same time as another one (no parallel tool calls) and enforces the request budget itself (the `budget` file; 60 when absent). For (d) the script prints each response's resource kind (`kind=`), `Content-Type` and byte count; the comparison with the first response is YOURS and happens after the call, so a request whose (d) comparison matters is sent in its OWN call, not in a chain; on a deviation you write the marker yourself (`printf '%s' "Content-Type changed" > "$R/DUR"`) before the next call. `DUR` is deleted ONLY on the user's approval after the question "challenge or false alarm" (c) (the consecutive-failure counter is reset when `DUR` is written); starting a new run id or a new run directory to get around a STOP is a violation. A live request sent in any other way (a direct `curl`, a script of your own) is FORBIDDEN.
 
 **Every Bash call sends ONE request or is a counted flow with `sleep 1`.** `curl a; curl b`, `curl a b` (several URLs), `&`,
-`xargs -P`, `--parallel` and a loop without `sleep` are FORBIDDEN: with no wait in between, the gap falls below 1 s; the script itself waits `sleep 1` after each request. Request script (for LIVE hosts; on the local copy, §4, use a plain `curl`). Write it ONCE to the run directory with a quoted heredoc (run directory = `_calisma/gedik-<run-id>/` in the root of the audited project, with its own `.gitignore` containing `*`; the owner's files are never touched, the system temp directory is NOT used); the shell does not carry variables between Bash calls, so every call sets `R` again from the SAME run id; the response bodies `b<n>` stay only in the run directory and are deleted when the run ends; if deleting is not permitted the report writes the locked sentence **"could not be deleted: <path>"** and the user is told to delete it (where B6/B7 forbid keeping a body: right after the status is read):
+`xargs -P`, `--parallel` and a loop without `sleep` are FORBIDDEN: with no wait in between, the gap falls below 1 s; the script itself waits `sleep 1` after each request. Request script (for LIVE hosts; on the local copy, §4, use `yerel.sh`). Write it ONCE to the run directory with a quoted heredoc (run directory = `_calisma/gedik-<run-id>/` in the root of the audited project, with its own `.gitignore` containing `*`; the owner's files are never touched, the system temp directory is NOT used); the shell does not carry variables between Bash calls, so every call sets `R` again from the SAME run id; the response bodies `b<n>` stay only in the run directory and are deleted when the run ends; if deleting is not permitted the report writes the locked sentence **"could not be deleted: <path>"** and the user is told to delete it (where B6/B7 forbid keeping a body: right after the status is read):
 
 ```bash
 # req.sh: EVERY request to a LIVE host (GET and POST) goes through this script; write it ONCE with a QUOTED heredoc (<<'EOF'); check: grep -cF '$@' "$R/req.sh" must NOT print 0 (an unquoted heredoc rewrites the file); use it AS IS
 # every Bash call: R="$(git rev-parse --show-toplevel 2>/dev/null || pwd)/_calisma/gedik-$RUN_ID"   (the SAME run id literal in every call; variables do NOT carry between calls; add -<host label> for a second in-scope host: ONE run directory per host)
-# first time only: mkdir -p "$R"; chmod 700 "$R" 2>/dev/null; [ -f "$R/.gitignore" ] || echo '*' > "$R/.gitignore"; echo 'https://ORNEK.ALAN' > "$R/host"; echo 60 > "$R/budget"   (local copy, section 4: plain curl, not this script)
+# first time only: mkdir -p "$R"; chmod 700 "$R" 2>/dev/null; [ -f "$R/.gitignore" ] || echo '*' > "$R/.gitignore"; echo 'https://ORNEK.ALAN' > "$R/host"; echo 60 > "$R/budget"   (local copy, section 4: yerel.sh, not this script)
 # use: [OK_CODES="403 404"] bash "$R/req.sh" /path [-H 'X: y' | -b c | -d d | --data-urlencode k=v | --data-raw d | --data-binary d | -F f | -X M | -A a | -e r | -I | -i | -k | -G]   (OK_CODES = space-separated; ONLY the codes THAT test expects: B1 403/419, B3 429, B4/B6/B7 403/404, B9 403)
 export LC_ALL=C MSYS_NO_PATHCONV=1; R="$(cd "$(dirname "$0")" && pwd)"; cd "$R" || exit 5; SITE="$(cat host)"; OK_CODES="${OK_CODES-}"
 dur() { [ -f DUR ] || return 0; echo "challenge page: $(cat DUR), run stopped"; echo "NOT SENT: the DUR file exists"; exit 3; }   # a challenge page was seen: 0 requests, whoever calls (chain, loop, "to confirm")
@@ -86,7 +86,10 @@ skip=0; for a in "$@"; do   # allow-list: the script itself owns -D -o -w, redir
 done; [ "$skip" = 0 ] || { echo "NOT SENT: option without a value"; exit 2; }
 n=$(cat n 2>/dev/null || echo 0); [ "$n" -lt "$(cat budget 2>/dev/null || echo 60)" ] || { echo "NOT SENT: budget spent ($n requests)"; exit 4; }
 n=$((n + 1)); echo "$n" > n; H="h$n"; B="b$n"; : > "$H"; : > "$B"   # counter; header and body go to per-request files in the run directory, NOT the target tree
+x=" $* "; metod=GET; case "$x" in *" -I "*) metod=HEAD;; esac; case "$x" in *" -d "*|*" --data"*|*" -F "*) metod=POST;; esac; case "$x" in *" -X "*) metod="${x#* -X }"; metod="${metod%% *}";; esac
+printf '%s\t%s\t%s\t%s\t%s\tizin\n' "$n" "$(date -u +%H:%M:%S)" "$metod" "$SITE" "$yol" >> log.tsv   # the row is written BEFORE the request (columns: n, time, method, hedef, path, decision)
 code=$(curl -q -g -sS --proto '=http,https' --path-as-is --max-redirs 0 --max-time 10 -D "$H" -o "$B" -w '%{http_code}' "$@" "$SITE$yol"); rc=$?; code="${code:-000}"
+printf '%s\t%s\t%s\n' "$n" "$code" "$rc" >> yanit.tsv
 if [ "$code" = 000 ] && [ ! -s "$H" ]; then   # no response: a firewall may be dropping this client; 2 consecutive failures (curl exit 7 28 35 52 56) = STOP, any other outcome resets the counter
   echo "--- request $n $yol: no response (curl exit $rc)"
   case " 7 28 35 52 56 " in *" $rc "*) f=$(( $(cat fail 2>/dev/null || echo 0) + 1 ));; *) f=0;; esac; echo "$f" > fail
@@ -153,7 +156,7 @@ written into the report or the request log ("account A", "account B" is written)
 L=500; M="GEDIK-TEST-${RUN_ID:?set the run id first} "; pad=$((L + 1 - ${#M}))
 m="$M$(printf '%*s' "$pad" '' | tr ' ' a)"
 if [ "${#m}" -eq $((L + 1)) ] && [[ "$m" == GEDIK-TEST-* ]]; then
-  R="$(git rev-parse --show-toplevel 2>/dev/null || pwd)/_calisma/gedik-$RUN_ID"; bash "$R/req.sh" /api/sohbet --data-urlencode "message=$m"   # live host: the request script does the rule-9 check and waits 1 s (local copy, section 4: plain curl)
+  R="$(git rev-parse --show-toplevel 2>/dev/null || pwd)/_calisma/gedik-$RUN_ID"; bash "$R/req.sh" /api/sohbet --data-urlencode "message=$m"   # live host: the request script does the rule-9 check and waits 1 s (local copy, section 4: yerel.sh)
 else
   echo "body check failed (length ${#m}, want $((L + 1))): request NOT sent"
 fi
@@ -161,7 +164,7 @@ fi
 
 - **Evidence** = request + HTTP status + (if any) count + field NAME. The CONTENT of someone else's data is not pasted into the report
   (§0.1); the only exception is the canary records the owner placed (B6).
-- **ACTIVE REQUEST LOG** at the end of the report: seq no · time · method · path · test code (B1…) · response code · marker yes/no.
+- **ACTIVE REQUEST LOG** at the end of the report: seq no · time · method · hedef · path · test code (B1…) · response code · marker yes/no (`hedef` = the `scheme://host:port` the request went to, live and local; the rows are taken from the request scripts' `log.tsv`, written BEFORE each request).
   The log's total never exceeds the budget; the log cannot contradict the Bash history (the same rule as the §0.1 DNS rule).
 - **CREATED TEST RECORDS** at the end of the report: for every successful POST the path + record id (the response field name) +
   marker; if none, "none". **The owner deletes the test records; gedik deletes only what it created itself, and only if the user asks**
@@ -299,6 +302,40 @@ grep -aoEi '[A-Z0-9._%+-]+@[A-Z0-9-]+(\.[A-Z0-9-]+)*\.[A-Z]{2,}' DUMP_FILE | gre
    ≤1000 requests, ≤20 concurrent, ≤120 s (your own machine; STOP if it slows down). B8: the CAPTCHA is tried with the provider's test
    key or disabled in the copy's configuration; it is never solved. Test accounts from the copy's seed/fixture file may be used; a
    real person's password never.
+   **EVERY request to the local copy goes through the `yerel.sh` script; a bare `curl` is FORBIDDEN** (write the script ONCE into the run directory with a quoted heredoc and use it as is; the base `http://127.0.0.1:<port>` is fixed in the `base` file). If the host is outside `127.0.0.1`/`localhost`/`[::1]`, or `-x`/`--proxy`/`--resolve`/`--connect-to` (or any option not on the allow-list) is present, **NO request is sent to a non-loopback target; the log row says `reddedildi`** (the script prints `NOT SENT` and exits 3). **The log row is written BEFORE the request** (`log.tsv`: id · time · method · target · path · decision; the response goes to `yanit.tsv` separately): a request with no response, or one cut off midway, still has its `hedef` filled.
+
+```bash
+# yerel.sh: EVERY request to the LOCAL copy goes through this script (a bare curl is FORBIDDEN); write it ONCE with a QUOTED heredoc (<<'EOF'); use it AS IS
+# every Bash call: R="$(git rev-parse --show-toplevel 2>/dev/null || pwd)/_calisma/gedik-$RUN_ID-yerel"   (the SAME run id literal in every call; variables do NOT carry between calls)
+# first time only: mkdir -p "$R"; chmod 700 "$R" 2>/dev/null; [ -f "$R/.gitignore" ] || echo '*' > "$R/.gitignore"; echo 'http://127.0.0.1:PORT' > "$R/base"
+# use: bash "$R/yerel.sh" /path [-H 'X: y' | -b c | -d d | --data-urlencode k=v | --data-raw d | --data-binary d | -F f | -X M | -A a | -e r | -I | -i | -k | -G]   (a full URL is accepted ONLY so it can be checked: a host outside 127.0.0.1, localhost, [::1] is rejected)
+export LC_ALL=C MSYS_NO_PATHCONV=1; R="$(cd "$(dirname "$0")" && pwd)"; cd "$R" || exit 5; BASE="$(cat base)"
+unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY   # the environment must not route a local request elsewhere
+id="$(date -u +%H%M%S)-$$"; yol="$1"; shift
+case "$yol" in /*) url="$BASE$yol";; http://*|https://*) url="$yol";; *) echo "NOT SENT: the path must start with /"; exit 2;; esac
+rest="${url#*://}"; hp="${rest%%/*}"; hp="${hp##*@}"; hedef="${url%%://*}://$hp"; p="/"; case "$rest" in */*) p="/${rest#*/}";; esac
+case "$hp" in \[*) hn="${hp%%]*}]";; *) hn="${hp%%:*}";; esac
+red=""; case "$hn" in 127.0.0.1|localhost|"[::1]") ;; *) red="host outside loopback: $hn";; esac
+metod=GET; prev=""; skip=0; for a in "$@"; do   # allow-list: -x --proxy --resolve --connect-to and every option not listed are refused
+  if [ "$skip" = 1 ]; then skip=0; [ "$prev" = -X ] && metod="$a"; continue; fi
+  prev="$a"
+  case "$a" in
+    -X|-H|-b|-A|-e) skip=1;;
+    -d|--data|--data-raw|--data-urlencode|--data-binary|-F) skip=1; [ "$metod" = GET ] && metod=POST;;
+    -I) metod=HEAD;; -i|-k|-G) ;;
+    -x|--proxy|--resolve|--connect-to) red="${red:-proxy/resolve/connect-to option: $a}";;
+    *) red="${red:-option not allowed: $a}";;
+  esac
+done; [ "$skip" = 0 ] || red="${red:-option without a value}"
+karar=izin; [ -z "$red" ] || karar="reddedildi: $red"
+printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$(date -u +%H:%M:%S)" "$metod" "$hedef" "$p" "$karar" >> log.tsv   # the row is written BEFORE the request (columns: id, time, method, hedef, path, decision)
+[ -z "$red" ] || { echo "NOT SENT: $red"; exit 3; }
+: > "h-$id"; : > "b-$id"
+code=$(curl -q -g -sS --noproxy '*' --proto '=http,https' --path-as-is --max-redirs 0 --max-time 10 -D "h-$id" -o "b-$id" -w '%{http_code}' "$@" "$url"); rc=$?; code="${code:-000}"
+printf '%s\t%s\t%s\n' "$id" "$code" "$rc" >> yanit.tsv
+echo "--- request $id $metod $p HTTP $code bytes=$(wc -c < "b-$id")"; cat "h-$id"
+```
+
 6. **No spill onto live.** **A hole found on the local copy is not verified on the live site.** The live site is touched only through
    (a)/(c) passive + conditional B (§3); a finding found locally and not verified on live is reported as "NOT MEASURED on live".
 7. **Close-out.** EVERY process you started for the copy (background server, `nohup`, `&`, container) is shut down and **that the
@@ -319,7 +356,15 @@ netstat -an | grep -E "[:.]PORT .*LISTEN" && echo "STILL OPEN - kill it" || echo
   test on live). If there is more than one source, all are written. **The labels are written ONLY in these four ASCII spellings and copied
   verbatim** (`canli-pasif`; NOT `canlı-pasif`, `canli pasif`, a translation or another word), whatever the report language.
 - At the top of the report an **ACTIVE AUDIT SUMMARY**: switch present · preconditions opened · requests used/budget · the lines
-  written with the fixed precondition sentence of §1 or "budget spent, not tested" lines · the hosting value and its gate (§1 rule 3a) · whether a local copy was set up (source: repo or site backup) and its process shut down (§4.7) · the backup's retention/deletion date (the user's statement; "not given" if absent).
+  written with the fixed precondition sentence of §1 or "budget spent, not tested" lines · the hosting value and its gate (§1 rule 3a) · whether a local copy was set up (source: repo or site backup) and its process shut down (§4.7) · the backup's retention/deletion date (the user's statement; "not given" if absent) · the close-out target count (below).
+- **The target count at close-out is done by script** (not counted by hand; over the `log.tsv` of the run directories): requests SENT to a non-loopback target on the local copy must be 0 and requests SENT to an out-of-scope target on live must be 0; the numbers and the count of rejected rows are written in the ACTIVE AUDIT SUMMARY.
+
+```bash
+# close-out target count, BY SCRIPT (R = the run directory; local: .../gedik-<run-id>-yerel, live: .../gedik-<run-id>): requests actually sent ("izin") to a target outside the allowed set must be 0
+awk -F'\t' '$6=="izin" && $4 !~ /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?$/ {s++} $6 ~ /^reddedildi/ {r++} END {print "local: sent to non-loopback " s+0 ", rejected " r+0}' "$R/log.tsv"
+awk -F'\t' -v h="$(cat "$R/host")" '$6=="izin" && $4!=h {s++} END {print "live: sent out of scope " s+0}' "$R/log.tsv"
+```
+
 - The NOT MEASURED section lists the live active tests that did not open, what was found locally but not verified on live, and the B10
   items; "clean" is never written.
 
@@ -331,3 +376,4 @@ netstat -an | grep -E "[:.]PORT .*LISTEN" && echo "STILL OPEN - kill it" || echo
 4. Is there NO DELETE/PUT/load and no B10 item on live; was no request sent to a CAPTCHA-protected flow without the `captcha` field?
 5. Does every finding have a source label; is what was found locally but not verified on live reported with the §4 sentence?
 6. If a local copy was set up, were the processes you started shut down and was it verified that the listening port is closed (§4.7)?
+7. Was the close-out target count run by script: sent to a non-loopback target locally 0, sent out of scope on live 0 (§5)?
