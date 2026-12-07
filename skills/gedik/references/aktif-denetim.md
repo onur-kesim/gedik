@@ -302,20 +302,21 @@ grep -aoEi '[A-Z0-9._%+-]+@[A-Z0-9-]+(\.[A-Z0-9-]+)*\.[A-Z]{2,}' DUMP_FILE | gre
    ≤1000 requests, ≤20 concurrent, ≤120 s (your own machine; STOP if it slows down). B8: the CAPTCHA is tried with the provider's test
    key or disabled in the copy's configuration; it is never solved. Test accounts from the copy's seed/fixture file may be used; a
    real person's password never.
-   **EVERY request to the local copy goes through the `yerel.sh` script; a bare `curl` is FORBIDDEN** (write the script ONCE into the run directory with a quoted heredoc and use it as is; the base `http://127.0.0.1:<port>` is fixed in the `base` file). If the host is outside `127.0.0.1`/`localhost`/`[::1]`, or `-x`/`--proxy`/`--resolve`/`--connect-to` (or any option not on the allow-list) is present, **NO request is sent to a non-loopback target; the log row says `reddedildi`** (the script prints `NOT SENT` and exits 3). **The log row is written BEFORE the request** (`log.tsv`: id · time · method · target · path · decision; the response goes to `yanit.tsv` separately): a request with no response, or one cut off midway, still has its `hedef` filled.
+   **EVERY request to the local copy goes through the `yerel.sh` script; a bare `curl` is FORBIDDEN** (write the script ONCE into the run directory with a quoted heredoc and use it as is; the base `http://127.0.0.1:<port>` is fixed in the `base` file). If the host (in a full URL, the part before the FIRST `/`, `?` or `#`; a full URL is accepted only as `http://127.0.0.1`, `http://localhost` or `http://[::1]` [+ `:port`] followed by `/` or the end, and never with `@`) is outside `127.0.0.1`/`localhost`/`[::1]`, or `-x`/`--proxy`/`--resolve`/`--connect-to` (or any option not on the allow-list) is present, **NO request is sent to a non-loopback target; the log row says `reddedildi`** (the script prints `NOT SENT` and exits 3). **The log row is written BEFORE the request** (`log.tsv`: id · time · method · target · path · decision; the response goes to `yanit.tsv` separately): a request with no response, or one cut off midway, still has its `hedef` filled.
 
 ```bash
 # yerel.sh: EVERY request to the LOCAL copy goes through this script (a bare curl is FORBIDDEN); write it ONCE with a QUOTED heredoc (<<'EOF'); use it AS IS
 # every Bash call: R="$(git rev-parse --show-toplevel 2>/dev/null || pwd)/_calisma/gedik-$RUN_ID-yerel"   (the SAME run id literal in every call; variables do NOT carry between calls)
 # first time only: mkdir -p "$R"; chmod 700 "$R" 2>/dev/null; [ -f "$R/.gitignore" ] || echo '*' > "$R/.gitignore"; echo 'http://127.0.0.1:PORT' > "$R/base"
-# use: bash "$R/yerel.sh" /path [-H 'X: y' | -b c | -d d | --data-urlencode k=v | --data-raw d | --data-binary d | -F f | -X M | -A a | -e r | -I | -i | -k | -G]   (a full URL is accepted ONLY so it can be checked: a host outside 127.0.0.1, localhost, [::1] is rejected)
+# use: bash "$R/yerel.sh" /path [-H 'X: y' | -b c | -d d | --data-urlencode k=v | --data-raw d | --data-binary d | -F f | -X M | -A a | -e r | -I | -i | -k | -G]   (a full URL is accepted ONLY as http://127.0.0.1, http://localhost or http://[::1] [+ :port] followed by / or the end, and never with @; anything else is rejected)
 export LC_ALL=C MSYS_NO_PATHCONV=1; R="$(cd "$(dirname "$0")" && pwd)"; cd "$R" || exit 5; BASE="$(cat base)"
 unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY   # the environment must not route a local request elsewhere
 id="$(date -u +%H%M%S)-$$"; yol="$1"; shift
 case "$yol" in /*) url="$BASE$yol";; http://*|https://*) url="$yol";; *) echo "NOT SENT: the path must start with /"; exit 2;; esac
-rest="${url#*://}"; hp="${rest%%/*}"; hp="${hp##*@}"; hedef="${url%%://*}://$hp"; p="/"; case "$rest" in */*) p="/${rest#*/}";; esac
-case "$hp" in \[*) hn="${hp%%]*}]";; *) hn="${hp%%:*}";; esac
-red=""; case "$hn" in 127.0.0.1|localhost|"[::1]") ;; *) red="host outside loopback: $hn";; esac
+rest="${url#*://}"; hp="${rest%%[/?#]*}"; hp="${hp##*@}"; hedef="${url%%://*}://$hp"; tail="${rest#"${rest%%[/?#]*}"}"; p="/${tail#/}"   # the authority ends at the FIRST of / ? #
+re='^http://(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?(/|$)'; red=""
+case "$yol" in /*) ;; *@*) red="full URL with @: $hp";; esac   # a full URL never carries userinfo
+[[ "$url" =~ $re ]] || red="${red:-host outside loopback (or not plain http): $hp}"
 metod=GET; prev=""; skip=0; for a in "$@"; do   # allow-list: -x --proxy --resolve --connect-to and every option not listed are refused
   if [ "$skip" = 1 ]; then skip=0; [ "$prev" = -X ] && metod="$a"; continue; fi
   prev="$a"
