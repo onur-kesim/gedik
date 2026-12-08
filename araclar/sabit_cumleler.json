@@ -864,6 +864,18 @@
       "dosya": "references/kanit-ve-rapor.md",
       "tr": "`<araclar-yolu>`, kurulu eklentinin kökündeki `araclar/` klasörüdür",
       "en": "`<araclar-path>` is the `araclar/` folder at the root of the installed plugin"
+    },
+    {
+      "id": "pasif-aile",
+      "dosya": "references/pasif-denetim.md",
+      "tr": "`text/javascript`, `application/javascript` ve `application/x-javascript` TEK ailedir (`javascript`)",
+      "en": "`text/javascript`, `application/javascript` and `application/x-javascript` are ONE family (`javascript`)"
+    },
+    {
+      "id": "aktif-aile",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "`text/javascript`, `application/javascript` ve `application/x-javascript` TEK ailedir (`javascript`)",
+      "en": "`text/javascript`, `application/javascript` and `application/x-javascript` are ONE family (`javascript`)"
     }
   ]
 }

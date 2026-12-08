@@ -86,6 +86,8 @@ ENGEL = [  # (grup, ad, satirlar, beklenen) — beklenen: ('akis', n) | ('d', n)
     ("d", "d-ayni-url-boyut", [_n("/s1/", bayt=10000), _n("/x/a.css", ct="text/css"), _n("/s1/", bayt=100)], ("d", 3)),
     ("d", "d-ayni-tur-js", [_n("/a/x.js", ct="application/javascript"), _n("/a/y.js", ct="text/html")], ("d", 2)),
     ("d", "d-ayni-url-tur", [_n("/s1/", ct="text/html"), _n("/s1/", ct="application/json")], ("d", 2)),
+    ("d", "d-js-text-html", [_n("/a/x.js", ct="text/javascript"), _n("/a/y.js", ct="text/html")], ("d", 2)),  # aile degisimi (ana tur ayni `text`: eski kural KACIRIRDI)
+    ("d", "d-xml-html", [_n("/a/x.xml", ct="application/xml"), _n("/a/y.xml", ct="text/html")], ("d", 2)),
 ]
 OLUMLU = [  # DUR YAKMAMALI (yanlis-pozitif denetimi)
     ("tek-dusme", [_n("/"), _n("/s1/", davran="dusur"), _n("/s2/"), _n("/s3/")]),

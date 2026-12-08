@@ -1,6 +1,7 @@
 # gedik testler/saha/derlem.tsv - iki gercek saha kosusunun ANONIM derlemi (v2.14.2 O1). Kaynak: A = 2026-12-07 kosusu (gedik 2.14.0), B = 2026-12-08 kosusu (gedik 2.14.1).
 # Her satir bir GET: kosu, sira, yol DESENI, HTTP kodu, Content-Type, govde bayti, cf-mitigated basligi (0/1), govdenin ilk 4096 baytinda engel imi (yok | cf-chl | challenge-platform | just a moment | imunify).
 # Site adi, tema/dosya/sayfa adi ve govde YOK; yol adlari d*/a*/s* kodlaridir. SINIR: iki kosu AYNI siteden (tek WordPress/LiteSpeed/Imunify ana bilgisayari); genel platform kapsami DEGIL.
+# S1-S5: SENTETIK satirlar (v2.14.2 hakemlik 1. tur DUZELT; saha kosusu DEGIL): esdeger MIME ciftleri (text/javascript~application/javascript~application/x-javascript, text/xml~application/xml, application/json~text/json), iki yonde ve ayni URL'de; (d) kurali bunlarda DUR VERMEMELI. A ve B gercek saha kosularidir.
 kosu	sira	yol	kod	content_type	bayt	cf_mitigated	im
 A	1	/	200	text/html; charset=UTF-8	31683	0	yok
 A	2	/	200	text/html; charset=UTF-8	31683	0	yok
@@ -48,3 +49,18 @@ B	20	/s2/s12/	200	text/html; charset=UTF-8	33676	0	yok
 B	21	/s13/	200	text/html; charset=UTF-8	37072	0	yok
 B	22	/s14/	200	text/html; charset=UTF-8	33158	0	yok
 B	23	/wp-json/	200	application/json; charset=UTF-8	238683	0	yok
+S1	1	/d1/s1.js	200	application/javascript	1484	0	yok
+S1	2	/d1/s2.js	200	text/javascript; charset=UTF-8	1500	0	yok
+S1	3	/d1/s3.js	200	application/x-javascript	1490	0	yok
+S2	1	/d1/s1.js	200	text/javascript	1484	0	yok
+S2	2	/d1/s2.js	200	application/javascript; charset=UTF-8	1500	0	yok
+S3	1	/d1/m1.xml	200	application/xml	795	0	yok
+S3	2	/d1/m2.xml	200	text/xml; charset=UTF-8	800	0	yok
+S3	3	/d1/m3.xml	200	application/xml	790	0	yok
+S3	4	/d1/m4.xml	200	text/xml	795	0	yok
+S4	1	/d1/j1.json	200	application/json	500	0	yok
+S4	2	/d1/j2.json	200	text/json	520	0	yok
+S4	3	/d1/j3.json	200	application/json; charset=UTF-8	480	0	yok
+S4	4	/d1/j4.js.map	200	text/json	510	0	yok
+S5	1	/d1/s1.js	200	application/javascript	1484	0	yok
+S5	2	/d1/s1.js	200	text/javascript	1484	0	yok

@@ -33,12 +33,13 @@ for _s in (sys.stdout, sys.stderr):  # Windows konsolu cp1254 olabilir (bkz. CLA
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from saha_fixture import ENGEL, OLUMLU, Sunucu, derlem_oku, satir  # noqa: E402,F401
+from saha_tur import req_blogu as _req_blogu, tur_sorunlari  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 PASIF_EN = "skills/gedik/references/pasif-denetim.md"
 PASIF_TR = "skills/gedik-tr/references/pasif-denetim.md"
 AKTIF_EN = "skills/gedik/references/aktif-denetim.md"
 BLOK_BASI = "# 1 req/s, keep a counter"
-YANIT_SATIRI = re.compile(r"^--- request (\d+) (\S+) HTTP (\d+) bytes=(\d+) kind=(\S+) type=(\S*)", re.M)
+YANIT_SATIRI = re.compile(r"^--- request (\d+) (\S+) HTTP (\d+) bytes=(\d+) kind=(\S+) type=(\S*)(?: fam=(\S+))?", re.M)
 DUR_SATIRI = re.compile(r"^challenge page: (.*), run stopped \(request (\d+), ", re.M)
 
 
@@ -130,16 +131,17 @@ def kos(akis, satirlar, bash, zaman=180):
 
 # ---------- (d) karari: skill'de MODELIN; pasif-denetim.md §4 (d) metninin birebir uygulamasi ----------
 def d_karar(cikti, ana_tur=True):
-    """Donus: (istek_no, neden) ya da None. (d): AYNI URL'nin ilk yanitina gore ana tur degisimi ya da bayt +-%80;
-    AYNI kaynak turunun ilk yanitina gore YALNIZ ana tur degisimi; `unknown` turu tur karsilastirmasina GIRMEZ."""
+    """Donus: (istek_no, neden) ya da None. (d): AYNI URL'nin ilk yanitina gore Content-Type AILESI degisimi ya da bayt +-%80;
+    AYNI kaynak turunun ilk yanitina gore YALNIZ aile degisimi; `unknown` turu tur karsilastirmasina GIRMEZ. Aile akisin bastigi `fam=`dir;
+    `fam=` yoksa (v2.14.1 / DUZELTME ONCESI akis) ANA TUR (eski kural: esdeger MIME ciftlerinde yanlis DUR)."""
     ilk_url, ilk_tur = {}, {}
     for m in YANIT_SATIRI.finditer(cikti):
         n, yol, _kod, bayt, tur, tip = int(m[1]), m[2], m[3], int(m[4]), m[5], m[6]
-        ana = tip.split("/")[0]
+        ana = m[7] or tip.split("/")[0]
         if yol in ilk_url:
             o_ana, o_bayt = ilk_url[yol]
             if ana_tur and ana != o_ana:
-                return n, f"aynı URL'de Content-Type ana türü değişti ({o_ana} -> {ana})"
+                return n, f"aynı URL'de Content-Type ailesi değişti ({o_ana} -> {ana})"
             if o_bayt and abs(bayt - o_bayt) > 0.8 * o_bayt:
                 return n, f"aynı URL'de gövde boyutu ±%80'den fazla saptı ({o_bayt} -> {bayt})"
         else:
@@ -147,7 +149,7 @@ def d_karar(cikti, ana_tur=True):
         if tur != "unknown":
             if tur in ilk_tur:
                 if ana_tur and ana != ilk_tur[tur][0]:
-                    return n, f"kind({tur}) Content-Type ana türü değişti ({ilk_tur[tur][1]} -> {ana}) [{yol}]"
+                    return n, f"kind({tur}) Content-Type ailesi değişti ({ilk_tur[tur][1]} -> {ana}) [{yol}]"
             else:
                 ilk_tur[tur] = (ana, yol)
     return None
@@ -189,24 +191,6 @@ def akis_sorunlari(ad, kosu, satirlar):
     if len(kosu["log"]) != kosu["istek"]:
         s.append(f"{ad}: log.tsv {len(kosu['log'])} satır ≠ {kosu['istek']} istek")
     return s
-
-
-KIND_BEKLENEN = {"/": "unknown", "/wp-json/": "unknown", "/s1/": "unknown", "": "unknown", "/dir.js/": "unknown", "/robots.txt": "text", "/sitemap.xml": "xml",
-                 "/a/b.css?ver=1": "css", "/a/x.JS?v=2": "js", "/f.woff2": "font", "/i.png#x": "image", "/m.js.map": "json", "/d.json": "json",
-                 "/index.html": "page", "/a.php": "page", "/a.htm?q=1": "page"}
-
-
-def kind_sorunlari(akis, req, bash):
-    """Y2: pasif ornek akis ve req.sh `kind()` AYNI satir; gonderilen satirin davranisi tabloyla birebir (uzantisiz yol = unknown)."""
-    sat = [re.search(r"^\s*kind\(\) \{[^\n]*$", m, re.M) for m in (akis, req)]
-    if not all(sat):
-        return ["kind() satırı bulunamadı (pasif akış ya da req.sh)"]
-    govde = [re.match(r"\s*(kind\(\) \{.*esac; \})", s[0])[1] for s in sat]  # satir sonu aciklamasi hesaba katilmaz ('#' ${1%%[?#]*} icinde de gecer)
-    sorun = [] if govde[0] == govde[1] else ["kind() pasif akışta ve req.sh'te AYNI değil"]
-    girdi = "".join(f"printf '%s\t%s\n' {_tirnak(y)} \"$(kind {_tirnak(y)})\"\n" for y in KIND_BEKLENEN)
-    p = subprocess.run([bash, "-c", govde[0] + "\n" + girdi], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
-    olcum = dict(x.split("\t", 1) for x in (p.stdout or "").splitlines() if "\t" in x)
-    return sorun + [f"kind({y!r}) = {olcum.get(y)!r}, beklenen {t!r}" for y, t in KIND_BEKLENEN.items() if olcum.get(y) != t]
 
 
 def sira_denetimi_sorunlari(akis, bash):
@@ -275,12 +259,13 @@ def kapi(kok=REPO, akis_metni=None):
         return "ÖLÇÜLEMEDİ", f"akış/derlem okunamadı: {type(e).__name__} {str(e)[:70]}"
     try:
         sorunlar, ozet = tum_oynat(akis, bash, derlem)
-        sorunlar += sira_denetimi_sorunlari(akis, bash) + kind_sorunlari(akis, _req_blogu((Path(kok) / AKTIF_EN).read_text(encoding="utf-8")), bash)
+        sorunlar += sira_denetimi_sorunlari(akis, bash) + tur_sorunlari(akis, _req_blogu((Path(kok) / AKTIF_EN).read_text(encoding="utf-8")), bash)
     except (subprocess.TimeoutExpired, OSError, ValueError) as e:
         return "ÖLÇÜLEMEDİ", f"oynatma tamamlanamadı: {type(e).__name__}"
     if sorunlar:
         return "FAIL", f"{len(sorunlar)} sorun: " + "; ".join(sorunlar[:3])
-    saha = " · ".join(f"{a} {i}/{t} DUR 0" for a, i, t, _ in ozet["saha"])
+    gercek = [x for x in ozet["saha"] if x[0] in ("saha-A", "saha-B")]
+    saha = " · ".join(f"{a} {i}/{t} DUR 0" for a, i, t, _ in gercek) + f" · sentetik eşdeğer-MIME {len(ozet['saha']) - len(gercek)} koşu DUR 0"
     return "PASS", f"{saha} · engel {len(ozet['engel'])}/{len(ozet['engel'])} DUR 1 (≥4 grup) · yanlış-pozitif fixture {len(ozet['olumlu'])}/{len(ozet['olumlu'])} DUR 0 · plan/günlük/sıra Y3+Y4 sunucu tarafında"
 
 
@@ -306,7 +291,10 @@ def mutantlar(akis):
              ("m3-http-kodu", _degistir(akis, "403|429|503", "998"), True, ["http-403", "http-429", "http-503"]),
              ("m4-cf-mitigated", _degistir(akis, "'^cf-mitigated: *challenge'", "'^cf-mitigated-x: *challenge'"), True, ["cf-mitigated"]),
              ("m5-ardisik-hata", _degistir(akis, '"$fails" -ge 2', '"$fails" -ge 99'), True, ["dusme-2x"]),
-             ("m6-d-ana-tur", akis, False, ["d-ayni-tur-js", "d-ayni-url-tur"])]
+             ("m6-d-tur-karsilastirmasi", akis, False, ["d-ayni-tur-js", "d-ayni-url-tur"]),
+             ("m8-js-ailesi-yok", _degistir(akis, "text/javascript|application/javascript|application/x-javascript) echo javascript;;", ""), True, ["saha-S1", "saha-S2", "saha-S5"]),
+             ("m9-xml-ailesi-yok", _degistir(akis, "text/xml|application/xml) echo xml;;", ""), True, ["saha-S3"]),
+             ("m10-json-ailesi-yok", _degistir(akis, "application/json|text/json) echo json;;", ""), True, ["saha-S4"])]
     if log_sonra:
         liste.append(("m7-gunluk-sonra", log_sonra, True, ["olumlu-tek-dusme"]))
     return liste
@@ -327,8 +315,9 @@ def oz_test_vakalari():
     sonuc = []
     sonuc.append(("sira_denetimi_kapisi", bool(sira_denetimi_sorunlari(akis, bash)), False, "O1 sıra denetimi: aynı/kesik YEŞİL, yer değişimi/liste dışı/atlama KIRMIZI"))
     req = _req_blogu((REPO / AKTIF_EN).read_text(encoding="utf-8"))
-    sonuc.append(("kind_tutarli_temiz", bool(kind_sorunlari(akis, req, bash)), False, "Y2 kind(): pasif akış = req.sh, uzantısız yol unknown"))
-    sonuc.append(("kind_req_mutant", bool(kind_sorunlari(akis, _degistir(req, "*) echo unknown;;", "*) echo page;;"), bash)), True, "Y2 req.sh kind() varsayılanı page'e dönerse KIRMIZI"))
+    sonuc.append(("tur_tutarli_temiz", bool(tur_sorunlari(akis, req, bash)), False, "Y2 kind() + (d) fam(): pasif akış = req.sh, uzantısız yol unknown, eşdeğer MIME tek aile"))
+    sonuc.append(("kind_req_mutant", bool(tur_sorunlari(akis, _degistir(req, "*) echo unknown;;", "*) echo page;;"), bash)), True, "Y2 req.sh kind() varsayılanı page'e dönerse KIRMIZI"))
+    sonuc.append(("fam_req_mutant", bool(tur_sorunlari(akis, _degistir(req, "text/xml|application/xml) echo xml;;", "application/xml) echo xml;;"), bash)), True, "(d) req.sh fam() ailesi eksikse KIRMIZI"))
     muts = mutantlar(akis)
     with ThreadPoolExecutor(max_workers=4) as ex:
         yakti = list(ex.map(lambda x: _mutant_yakti(x[1], x[2], x[3], bash, derlem), muts))
@@ -343,13 +332,6 @@ def pozitif_kontrol():
         print(f"✗ KÖR/YANLIŞ-POZİTİF — {s}")
     print("POZİTİF KONTROL — " + ("KAPI KÖR" if sorun else "kapı görüyor (mutantlar KIRMIZI, temiz akış YEŞİL)"))
     return 1 if sorun else 0
-
-
-def _req_blogu(aktif_metin):
-    m = re.findall(r"```bash\n(# req\.sh:.*?)\n```", aktif_metin, re.S)
-    if len(m) != 1:
-        raise ValueError(f"req.sh bloğu {len(m)} kez bulundu (1 olmalı)")
-    return m[0]
 
 
 def _git_akis(ref):
