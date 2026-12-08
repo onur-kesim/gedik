@@ -167,9 +167,7 @@ canlı sistem satırı **sabit cümledir ve aynen kopyalanır, yeniden yazılmaz
 yazılır. Rapor dosyaları kullanıcının belirttiği çıktı klasörüne (yoksa oturumun çıktı/scratch
 klasörüne) yazılır; hedef projenin kaynak ağacına yazılmaz (SKILL.md §6). **JSON, raporun `.md` dosyasıyla AYNI dizine yazılır;
 rapor yalnız satır içi veriliyorsa JSON kullanıcının çıktı klasörüne yazılır ve raporun İLK SATIRI JSON'un TAM YOLUNU verir**
-(yoksa `bulgu_kapisi.py` varsayılan aramada dosyayı bulamaz). Dizin yazılamıyorsa JSON başka yere yazılır ve ilk satır yine tam yolu verir. Şema ve doğrulayıcı
-eklentinin kökündeki `araclar/` klasöründedir (`<eklenti-kökü>/araclar/`; skill klasörünün iki
-üst dizini): şema `bulgu-semasi.json`, doğrulayıcı kapı `bulgu_kapisi.py`
+(yoksa `bulgu_kapisi.py` varsayılan aramada dosyayı bulamaz). Dizin yazılamıyorsa JSON başka yere yazılır ve ilk satır yine tam yolu verir. **`<araclar-yolu>`, kurulu eklentinin kökündeki `araclar/` klasörüdür** (`.claude-plugin/` ve `skills/`'i taşıyan dizin; skill klasörünün iki üst dizini; Release zip'inde ve claude.ai yüklemesinde `skills/`'in yanındadır): şema `bulgu-semasi.json`, doğrulayıcı kapı `bulgu_kapisi.py`
 (`python -B <araclar-yolu>/bulgu_kapisi.py --dosya gedik-bulgular.json`). Şemaya uymayan dosya
 teslim edilmez. Araç ya da Python ulaşılamıyorsa alan sözlüğünü elle uygula ve teslim
 mesajına "JSON şema doğrulamasından geçirilemedi (ÖLÇÜLMEDİ)" yaz. SARIF ya da CI/Action

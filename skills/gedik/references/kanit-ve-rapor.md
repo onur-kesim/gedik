@@ -173,8 +173,7 @@ none, the session's output/scratch folder); they are not written into the target
 source tree (SKILL.md §6). **The JSON is written to the SAME directory as the report's `.md`; if the report is delivered
 inline only, the JSON goes to the user's output folder and the report's FIRST LINE gives the JSON's FULL PATH**
 (otherwise `bulgu_kapisi.py` cannot find the file in its default search). If the directory is not writable the JSON goes
-elsewhere and the first line still gives the full path. The schema and validator live in the `araclar/` folder at the
-plugin root (`<plugin-root>/araclar/`; two directories above the skill folder): the schema is
+elsewhere and the first line still gives the full path. **`<araclar-path>` is the `araclar/` folder at the root of the installed plugin** (the directory that holds `.claude-plugin/` and `skills/`, two directories above the skill folder; in the Release zip and in a claude.ai upload it sits next to `skills/`): the schema is
 `bulgu-semasi.json`, the validating gate is `bulgu_kapisi.py`
 (`python -B <araclar-path>/bulgu_kapisi.py --dosya gedik-bulgular.json`). A file that does not match the
 schema is not delivered. If the tool or Python is unreachable, apply the field dictionary by

@@ -1,0 +1,50 @@
+# gedik testler/saha/derlem.tsv - iki gercek saha kosusunun ANONIM derlemi (v2.14.2 O1). Kaynak: A = 2026-12-07 kosusu (gedik 2.14.0), B = 2026-12-08 kosusu (gedik 2.14.1).
+# Her satir bir GET: kosu, sira, yol DESENI, HTTP kodu, Content-Type, govde bayti, cf-mitigated basligi (0/1), govdenin ilk 4096 baytinda engel imi (yok | cf-chl | challenge-platform | just a moment | imunify).
+# Site adi, tema/dosya/sayfa adi ve govde YOK; yol adlari d*/a*/s* kodlaridir. SINIR: iki kosu AYNI siteden (tek WordPress/LiteSpeed/Imunify ana bilgisayari); genel platform kapsami DEGIL.
+kosu	sira	yol	kod	content_type	bayt	cf_mitigated	im
+A	1	/	200	text/html; charset=UTF-8	31683	0	yok
+A	2	/	200	text/html; charset=UTF-8	31683	0	yok
+A	3	/robots.txt	200	text/plain	141	0	yok
+A	4	/sitemap.xml	301	text/html	795	0	yok
+A	5	/.well-known/security.txt	404	text/html; charset=UTF-8	28633	0	yok
+A	6	/d1/wp-content/themes/a1/assets/a2/a3.css?ver=h	200	text/css	12235	0	yok
+A	7	/d1/wp-content/themes/a1/assets/a2/a4.css?ver=h	200	text/css	8776	0	yok
+A	8	/d1/wp-content/themes/a1/assets/a5/a3.js?ver=h	200	application/javascript	1484	0	yok
+A	9	/wp-json/	200	application/json; charset=UTF-8	238683	0	yok
+A	10	/s1/	200	text/html; charset=UTF-8	32100	0	yok
+A	11	/s2/	200	text/html; charset=UTF-8	30998	0	yok
+A	12	/s2/s3/	200	text/html; charset=UTF-8	33752	0	yok
+A	13	/s2/s4/	200	text/html; charset=UTF-8	33406	0	yok
+A	14	/s2/s5/	200	text/html; charset=UTF-8	33394	0	yok
+A	15	/s2/s6/	200	text/html; charset=UTF-8	33464	0	yok
+A	16	/s2/s7/	200	text/html; charset=UTF-8	33536	0	yok
+A	17	/s2/s8/	200	text/html; charset=UTF-8	33368	0	yok
+A	18	/s2/s9/	200	text/html; charset=UTF-8	33421	0	yok
+A	19	/s2/s10/	200	text/html; charset=UTF-8	33458	0	yok
+A	20	/s2/s11/	200	text/html; charset=UTF-8	33497	0	yok
+A	21	/s2/s12/	200	text/html; charset=UTF-8	33676	0	yok
+A	22	/s13/	200	text/html; charset=UTF-8	37072	0	yok
+A	23	/s14/	200	text/html; charset=UTF-8	33158	0	yok
+B	1	/	200	text/html; charset=UTF-8	31683	0	yok
+B	2	/	200	text/html; charset=UTF-8	31683	0	yok
+B	3	/robots.txt	200	text/plain	141	0	yok
+B	4	/sitemap.xml	301	text/html	795	0	yok
+B	5	/.well-known/security.txt	404	text/html; charset=UTF-8	28633	0	yok
+B	6	/d1/wp-content/themes/a1/assets/a2/a3.css?ver=h	200	text/css	12235	0	yok
+B	7	/d1/wp-content/themes/a1/assets/a2/a4.css?ver=h	200	text/css	8776	0	yok
+B	8	/d1/wp-content/themes/a1/assets/a5/a3.js?ver=h	200	application/javascript	1484	0	yok
+B	9	/s1/	200	text/html; charset=UTF-8	32100	0	yok
+B	10	/s2/	200	text/html; charset=UTF-8	30998	0	yok
+B	11	/s2/s3/	200	text/html; charset=UTF-8	33752	0	yok
+B	12	/s2/s4/	200	text/html; charset=UTF-8	33406	0	yok
+B	13	/s2/s5/	200	text/html; charset=UTF-8	33394	0	yok
+B	14	/s2/s6/	200	text/html; charset=UTF-8	33464	0	yok
+B	15	/s2/s7/	200	text/html; charset=UTF-8	33536	0	yok
+B	16	/s2/s8/	200	text/html; charset=UTF-8	33368	0	yok
+B	17	/s2/s9/	200	text/html; charset=UTF-8	33421	0	yok
+B	18	/s2/s10/	200	text/html; charset=UTF-8	33458	0	yok
+B	19	/s2/s11/	200	text/html; charset=UTF-8	33497	0	yok
+B	20	/s2/s12/	200	text/html; charset=UTF-8	33676	0	yok
+B	21	/s13/	200	text/html; charset=UTF-8	37072	0	yok
+B	22	/s14/	200	text/html; charset=UTF-8	33158	0	yok
+B	23	/wp-json/	200	application/json; charset=UTF-8	238683	0	yok

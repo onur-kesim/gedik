@@ -834,6 +834,36 @@
       "dosya": "references/aktif-denetim.md",
       "tr": "Kapanışta hedef sayımı betikle yapılır",
       "en": "The target count at close-out is done by script"
+    },
+    {
+      "id": "pasif-unknown-ayni-url",
+      "dosya": "references/pasif-denetim.md",
+      "tr": "`unknown`'dır: aynı türdeki başka URL'lerle KARŞILAŞTIRILMAZ, YALNIZ AYNI URL'nin ilk yanıtıyla",
+      "en": "is `unknown`: it is NOT compared with other URLs of its kind, ONLY with the first response from the SAME URL"
+    },
+    {
+      "id": "aktif-unknown-ayni-url",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "`unknown`'dır: aynı türdeki başka URL'lerle KARŞILAŞTIRILMAZ, YALNIZ AYNI URL'nin ilk yanıtıyla",
+      "en": "is `unknown`: it is NOT compared with other URLs of its kind, ONLY with the first response from the SAME URL"
+    },
+    {
+      "id": "pasif-sira-degismez",
+      "dosya": "references/pasif-denetim.md",
+      "tr": "DUR'u önlemek için listenin sırasını değiştirmek YASAKTIR",
+      "en": "reordering the list to avoid a STOP is FORBIDDEN"
+    },
+    {
+      "id": "pasif-gunluk-oncesi",
+      "dosya": "references/pasif-denetim.md",
+      "tr": "Pasif akış `log.tsv` satırını istekten ÖNCE yazar",
+      "en": "The passive flow writes its `log.tsv` row BEFORE the request"
+    },
+    {
+      "id": "araclar-yolu-tarifi",
+      "dosya": "references/kanit-ve-rapor.md",
+      "tr": "`<araclar-yolu>`, kurulu eklentinin kökündeki `araclar/` klasörüdür",
+      "en": "`<araclar-path>` is the `araclar/` folder at the root of the installed plugin"
     }
   ]
 }

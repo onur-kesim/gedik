@@ -159,7 +159,7 @@ tarayıcı yoksa "güncel yamalı sürümle karşılaştırma ÖLÇÜLMEDİ" yaz
 
 **Rapor bloğu (v2.8.0).** PHP bulgusu serbest metin değil, `SKILL.md` ŞERİT B'deki SABİT ALANLI bloktur (`### PHP çalışma zamanı`). Mekanik kapı `php_kapisi.py` her alanı `php_olc` ölçümüyle birebir karşılaştırır: T2 PHP, sürüm+`dosya:satır` (gerçek kaynak; büyük/küçük harf dahil), yama düzeyi, EOL, composer audit (sayı ya da ölçülemedi+sebep ya da uygulanmaz), imaj taraması biçimi. Kapının DOĞRULAYAMADIĞI: (1) sayıların (composer N, tarayıcı N) gerçekliği; (2) `ÖLÇÜLEMEDİ (<sebep>)` / `UYGULANMAZ (<sebep>)` sebep metninin içeriği (yalnız ≥ 3 karakter); (3) serbest metnin tamamı — yalnız `PHP x.y … dosya:satır` kalıbı denetlenir (kaynaksız sürüm, "Dockerfile satır 2", `php` sözcüksüz satır, kısıt sözcüğü geçen satır kaçar; tarayıcı sözcüğü geçen satırda yalnız sürüm muaftır, `dosya:satır` gerçek olmalı; blok dışı alan-etiketli satırlar da bu kalıba girer ama alan DEĞERİ çelişkisi — ör. bölge dışı `EOL: DESTEKLENEN` — denetlenmez). Blok bölgesi: başlıktan ilk boş satıra kadar; bölgenin TÜM satırlarında "temiz/güvenli/risk yok" yasak; altındaki "Notlar:" alan sayılmaz; `T2 PHP` kanıtı hedefte var olan ve en az bir PHP imza dosyası içeren dosya/dizin listesi olmalı.
 
-İsteğe bağlı mekanik denetim: `python -B <araclar-yolu>/php_kapisi.py --hedef <dizin> --rapor <rapor.md>`.
+İsteğe bağlı mekanik denetim: `python -B <araclar-yolu>/php_kapisi.py --hedef <dizin> --rapor <rapor.md>` (`<araclar-yolu>`: `kanit-ve-rapor.md` §4.1).
 ---
 
 ## 3. Sırrın YANLIŞ KATMANDA kullanımı

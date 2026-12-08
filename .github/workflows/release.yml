@@ -3,6 +3,7 @@
 # İdempotent: aynı etikete iş akışı tekrar koşarsa (ya da Release elle/aynı anda açıldıysa) create düşmez, notlar güncellenir; zip --clobber ile yeniden yüklenir.
 # v2.14.1 (Y1a): claude.ai'ye yüklemeye hazır gedik-<sürüm>.zip da Release'e eklenir. Zip `git archive` ile üretilir (yalnız eklenti kökleri: .claude-plugin skills LICENSE README.md;
 # _calisma ve .github GİRMEZ) ve Release açılmadan ÖNCE araclar/dagitim_kapisi.py ile denetlenir: sürüm = etiket, açıklama sınırları 500/1024, yasak üye yok. Kırmızıysa Release açılmaz.
+# v2.14.2 (O2/Y1): zip'e skill'in çalıştırdığı araclar/ + bağımlılık kapanışı da girer; kapı zip'i yalıtılmış dizine açıp araçları çalıştırır (--tam: php_kapisi pozitif kontrolü dahil, ~45 sn).
 name: surum
 
 on:
@@ -33,7 +34,7 @@ jobs:
       - name: claude.ai yükleme zip'i üret ve denetle (sürüm = etiket; açıklama ≤500/1024; _calisma/.github yok)
         run: |
           V="${GITHUB_REF_NAME#v}"
-          python3 -B araclar/dagitim_kapisi.py --zip-uret HEAD "gedik-$V.zip" --beklenen "$V"
+          python3 -B araclar/dagitim_kapisi.py --zip-uret HEAD "gedik-$V.zip" --beklenen "$V" --tam
 
       - name: GitHub Release oluştur ya da güncelle (idempotent)
         env:

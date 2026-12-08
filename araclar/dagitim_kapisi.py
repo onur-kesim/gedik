@@ -1,23 +1,30 @@
 #!/usr/bin/env python3
-"""dagitim_kapisi.py — dagitim ve iz kapisi (v2.14.1). Bes sey:
+"""dagitim_kapisi.py — dagitim ve iz kapisi (v2.14.2). Alti sey:
   1. claude.ai yukleme sinirlari: eklenti aciklamasi <=500, her SKILL.md `description` <=1024 karakter
      (O40 olcumu: v2.14.0 zip'i 533/1111/1109 ile REDDEDILDI; Cowork'un olctugu uc sinir, baska kural bilinmiyor).
   2. Surum esitligi: plugin.json = marketplace.json = SKILL.md TR+EN baslik (vX.Y.Z); SKILL.md'de kilitli rapor satiri.
   3. README x2'de "yuklenen kopya kendiliginden guncellenmez" kurulum cumlesi.
   4. Iz: skills/** icinde python cagrilari `-B`; mktemp / TMPDIR / /tmp/ yok (calisma dizini = projenin _calisma/gedik-<id>/).
-  5. Release zip'i: git archive (yalniz eklenti kokleri; _calisma ve .github GIRMEZ) + ayni denetim.
+  5. Release zip'i: git archive (eklenti kokleri + skill'in cagirdigi araclar/ KAPANISI; _calisma ve .github GIRMEZ) + ayni denetim.
+  6. PAKET BUTUNLUGU (v2.14.2 O2): skill metninin andigi her yol (`araclar/*.py|json`, `<araclar-yolu>/...`, `references/*.md`) zip'te VAR; araclarin
+     bagimliliklari (import edilen yerel modul, kodun actigi sema dosyasi) dahil; fazladan araclar/ uyesi YOK; zip yalitilmis dizine acilip araclar CALISIR
+     (bulgu_kapisi.py --pozitif-kontrol; --tam ile php_kapisi.py --pozitif-kontrol da). `try: import x / except ImportError` istege baglidir (zorunlu sayilmaz).
 Kullanim (depo kokunde):
   python -B araclar/dagitim_kapisi.py                           depoyu denetler (0 PASS, 1 FAIL, 2 olculemedi)
   python -B araclar/dagitim_kapisi.py --pozitif-kontrol         kor kapi oz-testi (bozuk girdi KIRMIZI yakmali)
   python -B araclar/dagitim_kapisi.py --zip-uret REF CIKTI.zip --beklenen X.Y.Z    zip uretir + denetler
-  python -B araclar/dagitim_kapisi.py --zip-denetle CIKTI.zip --beklenen X.Y.Z     var olan zip'i denetler
-Yalniz standart kutuphane; diskte yalniz --zip-uret CIKTI dosyasini yazar.
+  python -B araclar/dagitim_kapisi.py --zip-denetle CIKTI.zip --beklenen X.Y.Z     var olan zip'i denetler (+ yalitilmis dizinde araclari calistirir; --tam: php pozitif kontrolu de, ~45 sn)
+Yalniz standart kutuphane; diskte yalniz --zip-uret CIKTI dosyasini ve _calisma/zip-*/ gecici dizinini (bitince silinir) yazar.
 """
+import ast
 import io
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -27,9 +34,10 @@ for _s in (sys.stdout, sys.stderr):  # Windows konsolu cp1254 olabilir (bkz. CLA
     except (AttributeError, ValueError):
         pass
 
+from paket_butunlugu import (ARACLAR_KOK, ZIP_KOKLER, _git, anilan_araclar, araclar_kapanisi, butunluk_vakalari, repo_araclar_adlari,  # noqa: E402
+                             skill_metinleri, uye_calistir_ihlalleri, uyeler_calisma_agacindan, zip_butunluk_ihlalleri)
 REPO = Path(__file__).resolve().parent.parent
 SINIR_PLUGIN, SINIR_SKILL = 500, 1024
-ZIP_KOKLER = (".claude-plugin", "skills", "LICENSE", "README.md")  # v2.14.0 yuklemesinde claude.ai'nin KABUL ETTIGI uye kumesi
 YASAK_UYE = ("_calisma", ".github")
 PLUGIN, MARKET = ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json"
 SKILL_EN, SKILL_TR = "skills/gedik/SKILL.md", "skills/gedik-tr/SKILL.md"
@@ -124,26 +132,43 @@ def zip_uye_ihlalleri(adlar):
         ilk = n.split("/")[0]
         if ilk in YASAK_UYE:
             ihlal.append(f"yasak üye: {n}")
-        elif ilk not in ZIP_KOKLER:
+        elif ilk not in ZIP_KOKLER + (ARACLAR_KOK,):
             ihlal.append(f"beklenmeyen üye (sarmalayıcı dizin mi?): {n}")
     return ihlal
 
 
-def zip_ihlalleri(kaynak, beklenen):
-    """kaynak: zip yolu ya da dosya benzeri. Donus: ihlal listesi (bos = temiz)."""
+def zip_ihlalleri(kaynak, beklenen, calistir=False, tam=False):
+    """kaynak: zip yolu ya da dosya benzeri. Donus: ihlal listesi (bos = temiz). calistir: acilmis zip'te araclari da calistirir."""
     with zipfile.ZipFile(kaynak) as z:
         adlar = z.namelist()
-        metin = {n: z.read(n).decode("utf-8") for n in (PLUGIN, MARKET, SKILL_EN, SKILL_TR) if n in adlar}
+        uyeler = {n: z.read(n) for n in adlar if not n.endswith("/")}
+    metin = {n: uyeler[n].decode("utf-8") for n in (PLUGIN, MARKET, SKILL_EN, SKILL_TR) if n in uyeler}
     eksik = [n for n in (PLUGIN, MARKET, SKILL_EN, SKILL_TR) if n not in metin]
     if eksik:
         return zip_uye_ihlalleri(adlar) + [f"zip'te yok: {n}" for n in eksik]
-    return zip_uye_ihlalleri(adlar) + manifest_ihlalleri(metin, beklenen)[0]
+    ihlal = zip_uye_ihlalleri(adlar) + manifest_ihlalleri(metin, beklenen)[0]
+    ihlal += zip_butunluk_ihlalleri(uyeler, repo_araclar_adlari(REPO))
+    if calistir:
+        ihlal += uye_calistir_ihlalleri(uyeler, tam)
+    return ihlal
 
 
 def zip_uret(ref, cikti, kok=REPO):
+    """git archive: ZIP_KOKLER + skill'in andigi araclar/ KAPANISI (kapanis ref'in KENDI icerigindeki metinlerden hesaplanir)."""
     # core.autocrlf=false: Windows'ta (autocrlf=true) `git archive` uyeleri CRLF yazar; CI (Linux) LF yazar. Zip her yerde ayni olsun (D4 ilk tur, 2026-12-07).
-    p = subprocess.run(["git", "-c", "core.autocrlf=false", "archive", "--format=zip", "-o", str(cikti), ref, "--", *ZIP_KOKLER], cwd=kok,
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    taban = _git(["archive", "--format=zip", ref, "--", *ZIP_KOKLER], kok, binary=True)
+    if taban.returncode:
+        return taban.returncode, (taban.stderr or b"").decode("utf-8", "replace").strip()
+    with zipfile.ZipFile(io.BytesIO(taban.stdout)) as z:
+        uyeler = {n: z.read(n) for n in z.namelist() if not n.endswith("/")}
+    ls = _git(["ls-tree", "--name-only", ref, f"{ARACLAR_KOK}/"], kok)
+    repo_a = {x.split("/", 1)[1] for x in ls.stdout.split() if "/" in x}
+
+    def oku(yol):
+        p = _git(["show", f"{ref}:{yol}"], kok, binary=True)
+        return p.stdout if p.returncode == 0 else None
+    gor, _eksik = araclar_kapanisi(anilan_araclar(skill_metinleri(uyeler)), oku, repo_a)
+    p = _git(["archive", "--format=zip", "-o", str(cikti), ref, "--", *ZIP_KOKLER, *[f"{ARACLAR_KOK}/{g}" for g in sorted(gor)]], kok)
     return p.returncode, (p.stderr or "").strip()
 
 
@@ -156,6 +181,8 @@ def repo_ihlalleri(kok):
     ihlal, surum = manifest_ihlalleri(m)
     skill = {y: m[y] for y in RAPOR_SATIRI}
     ihlal += rapor_ve_readme_ihlalleri(skill, {y: _oku(kok, y) for y in README_CUMLE})
+    uyeler, repo_a = uyeler_calisma_agacindan(kok)  # O2: calisma agacinin zip uye kumesi
+    ihlal += zip_butunluk_ihlalleri(uyeler, repo_a) + uye_calistir_ihlalleri(uyeler)
     dosyalar = {p.relative_to(kok).as_posix(): p.read_text(encoding="utf-8", errors="replace")
                 for p in sorted(Path(kok, "skills").rglob("*.md"))}
     return ihlal + iz_ihlalleri(dosyalar), surum, len(dosyalar)
@@ -165,11 +192,11 @@ def kapi(kok):
     """kapilar.py zinciri icin: (PASS | FAIL | ÖLÇÜLEMEDİ, kanit)."""
     try:
         ihlal, surum, adet = repo_ihlalleri(kok)
-    except OSError as e:
-        return "ÖLÇÜLEMEDİ", f"dosya okunamadı: {type(e).__name__}"
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return "ÖLÇÜLEMEDİ", f"dosya okunamadı / araç çalıştırılamadı: {type(e).__name__}"
     if ihlal:
         return "FAIL", f"{len(ihlal)} ihlal: " + "; ".join(ihlal[:3])
-    return "PASS", f"sürüm {next(iter(set(surum.values())))} dört yerde eşit · açıklama ≤{SINIR_PLUGIN}/{SINIR_SKILL} · {adet} skill dosyasında iz 0"
+    return "PASS", f"sürüm {next(iter(set(surum.values())))} dört yerde eşit · açıklama ≤{SINIR_PLUGIN}/{SINIR_SKILL} · {adet} skill dosyasında iz 0 · zip bütünlüğü (araç kapanışı + references) + açılmış dizinde araçlar çalışır"
 
 
 # ---------- kor kapi oz-testi (D1) ----------
@@ -211,7 +238,7 @@ def oz_test_vakalari():
     zip_ok = {PLUGIN: m[PLUGIN], MARKET: m[MARKET], SKILL_EN: m[SKILL_EN], SKILL_TR: m[SKILL_TR], "LICENSE": "x"}
     zip_bozuk = [{**zip_ok, "_calisma/x.md": "y"}, {**zip_ok, ".github/w.yml": "y"}, {"gedik-9/" + n: v for n, v in zip_ok.items()},
                  {**zip_ok, PLUGIN: json.dumps({"version": "9.9.8", "description": "p"})}]
-    return [("bozuk_aciklama_surum", all(manifest_ihlalleri(b)[0] for b in bozuk), True, "H1 açıklama 501/1025 ve sürüm ayrımı: KIRMIZI"),
+    return butunluk_vakalari() + [("bozuk_aciklama_surum", all(manifest_ihlalleri(b)[0] for b in bozuk), True, "H1 açıklama 501/1025 ve sürüm ayrımı: KIRMIZI"),
             ("temiz_aciklama_sinir", bool(manifest_ihlalleri(m, "9.9.9")[0]), False, "H1 yanlış-pozitif: tam 500/1024 + eşit sürüm temiz"),
             ("bozuk_rapor_readme", all(bozuk_rapor + bozuk_readme), True, "H1 rapor satırı / README cümlesi silinince KIRMIZI"),
             ("temiz_rapor_readme", bool(rapor_ve_readme_ihlalleri(skill_tam, readme_tam)), False, "H1 yanlış-pozitif"),
@@ -256,8 +283,8 @@ def zip_komutu(argv):
         if rc:
             print(f"ÖLÇÜLEMEDİ — git archive başarısız (çıkış {rc}): {hata[:120]}")
             return 2
-    ihlal = zip_ihlalleri(yol, beklenen)
-    print(f"zip {yol}: {'FAIL — ' + str(len(ihlal)) + ' ihlal' if ihlal else 'PASS — sürüm ' + beklenen + ', _calisma/.github yok, açıklama sınırları sağlandı'}")
+    ihlal = zip_ihlalleri(yol, beklenen, calistir=True, tam="--tam" in argv)
+    print(f"zip {yol}: {'FAIL — ' + str(len(ihlal)) + ' ihlal' if ihlal else 'PASS — sürüm ' + beklenen + ', _calisma/.github yok, açıklama sınırları sağlandı, araç kapanışı + references tam, açılmış dizinde araçlar çalışıyor'}")
     for i in ihlal:
         print("  " + i)
     return 1 if ihlal else 0

@@ -345,8 +345,10 @@ def _kapi_yolu_sorunlari(sema):
             import kapilar  # gec ice aktarma: kapilar.py bu modulu ice aktarir, dongu olmaz
             zincir = [(ad, sonuc) for ad, sonuc, _ in kapilar.kapilari_kos(t, {})]
         except ImportError:
-            zincir = []
-    return [ad for ad, sonuc, beklenen in vakalar if sonuc != beklenen] + ([] if ('bulgu şeması', 'FAIL') in zincir else ['zincir_bagli_degil'])
+            # v2.14.2 (O2): kapilar.py skill paketine (Release zip'i) GIRMEZ; dosya YOKSA zincir denetimi yapilamaz (paketli baglam) ve kor sayilmaz.
+            # Dosya VARSA (depo) aktarma hatasi hala 'zincir_bagli_degil'dir: depodaki kapi kor kalmaz.
+            zincir = None if not os.path.exists(os.path.join(ARACLAR, 'kapilar.py')) else []
+    return [ad for ad, sonuc, beklenen in vakalar if sonuc != beklenen] + ([] if zincir is None or ('bulgu şeması', 'FAIL') in zincir else ['zincir_bagli_degil'])
 
 
 def oz_test_vakalari():

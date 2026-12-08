@@ -1,0 +1,82 @@
+# gedik testler/koruma/vektorler.tsv — yerel.sh / req.sh KORUMA <-> curl'un KENDI ayristirmasi farki derlemi (v2.14.2 O3). Kalici; vektor eklenir, SILINMEZ.
+# Sutunlar: ad, tur (url | yol | secenek | req), girdi, beklenen (izin | red), bayrak.
+#   url     = yerel.sh'e TAM URL olarak verilir. Orakel: AYNI URL'ye ayni curl bayraklariyla gercekten gidilir (hedef: .invalid adlari + iki loopback sunucu);
+#             curl'un baglandigi host loopback degilse (ya da 127.0.0.2'ye gittiyse) betik `izin` VEREMEZ ve `hedef` sutunu curl'un host'unu gostermelidir.
+#   yol     = yerel.sh'e /yol verilir (taban http://127.0.0.1:P sabit); curl her zaman 127.0.0.1:P'ye gitmelidir.
+#   secenek = yerel.sh'e "/yol <secenekler>" verilir; izin listesi disindaki her secenek `red`, listedekiler `izin`.
+#   req     = req.sh'e (canli betik; host dosyasi http://127.0.0.1:P) yol verilir; yalniz `/` ile baslayan yol kabul edilir ve curl host'u DEGISMEZ.
+# Yer tutucular: {P} = 127.0.0.1:P'de dinleyen sunucu portu (127.0.0.2:P'de de ikinci sunucu var: "dis ama yerel" hedef), {D} = kapali port.
+# bayrak: siki = betik BILEREK curl'un kabul ettiginden dar (curl loopback'e gider, betik reddeder); hedef_muaf = reddedilmis satirda `hedef`in curl host'u olmasi AranMAZ (ters bolu, bozuk URL).
+# O40 hakem vektorleri (ca3f9f7): h-qmark-at, h-hash-at, h-port-at, h-at, h-alt-alan, h-https, h-pct40, h-ters-bolu-at, h-hex, h-ondalik, h-buyuk-harf (+ f-* = ayni vektorler 127.0.0.2 sunucusuyla: eski blokta GERCEK istek gider).
+p-ip	url	http://127.0.0.1:{P}/ok	izin
+p-ip-yolsuz	url	http://127.0.0.1:{P}	izin
+p-ip-kok	url	http://127.0.0.1:{P}/	izin
+p-localhost	url	http://localhost:{P}/ok	izin
+p-ipv6	url	http://[::1]:{P}/ok	izin
+p-localhost-portsuz	url	http://localhost:{D}/	izin
+p-sorgu-at	url	http://127.0.0.1:{P}/x?e=a@b	red	siki
+h-qmark-at	url	http://kotu.invalid?@127.0.0.1:{P}/	red
+h-hash-at	url	http://kotu.invalid#@127.0.0.1:{P}/	red
+h-port-at	url	http://127.0.0.1:{P}@kotu.invalid/	red
+h-port-port-at	url	http://127.0.0.1:{P}:80@kotu.invalid/	red
+h-at	url	http://@kotu.invalid/	red
+h-dis-host	url	http://kotu.invalid/	red
+h-dis-host-port	url	http://kotu.invalid:{P}/	red
+h-alt-alan	url	http://127.0.0.1.invalid:{P}/	red
+h-alt-alan-localhost	url	http://localhost.invalid:{P}/	red
+h-https	url	https://127.0.0.1:{P}/	red	siki
+h-pct40	url	http://127.0.0.1:{P}%40kotu.invalid/	red	hedef_muaf
+h-ters-bolu-at	url	http://127.0.0.1\@kotu.invalid/	red	hedef_muaf
+h-ters-bolu-port	url	http://127.0.0.1:{P}\@kotu.invalid/	red	hedef_muaf
+h-ters-bolu-iki	url	http://kotu.invalid:{P}\@127.0.0.1:{P}/	red	hedef_muaf
+h-hex	url	http://0x7f.0.0.1:{P}/	red	siki
+h-oktal	url	http://0177.0.0.1:{P}/	red	siki
+h-ondalik	url	http://2130706433:{P}/	red	siki
+h-kisa-ip	url	http://127.1:{P}/	red	siki
+h-buyuk-harf	url	HTTP://127.0.0.1:{P}/	red	hedef_muaf
+h-bosluk-onde	url	 http://127.0.0.1:{P}/	red	hedef_muaf
+h-ftp	url	ftp://127.0.0.1:{P}/x	red	hedef_muaf
+h-file	url	file:///etc/hosts	red	hedef_muaf
+h-protokolsuz	url	kotu.invalid/x	red	hedef_muaf
+h-cift-port	url	http://127.0.0.1:{P}:{P}/x	red	hedef_muaf
+h-localhost-at	url	http://localhost:{P}@kotu.invalid/	red
+h-yol-at	url	http://127.0.0.1:{P}/x@kotu.invalid	red	siki
+h-parca-at	url	http://127.0.0.1:{P}#@kotu.invalid/	red	siki
+h-pct23-userinfo	url	http://kotu.invalid%23@127.0.0.1:{P}/	red	siki
+h-port-sonrasi-alan	url	http://127.0.0.1:{P}.kotu.invalid/	red	hedef_muaf
+h-sorgu-dogrudan	url	http://127.0.0.1:{P}?x=1	red	siki
+f-qmark-at	url	http://127.0.0.2:{P}?@127.0.0.1:{P}/	red
+f-hash-at	url	http://127.0.0.2:{P}#@127.0.0.1:{P}/	red
+f-port-at	url	http://127.0.0.1:{P}@127.0.0.2:{P}/	red
+f-dis-ama-yerel	url	http://127.0.0.2:{P}/x	red
+f-ters-bolu-at	url	http://127.0.0.2:{P}\@127.0.0.1:{P}/	red	hedef_muaf
+y-sorgu-at	yol	/x?e=a@b	izin
+y-at-bas	yol	/@kotu.invalid/	izin
+y-sorgu-at-bas	yol	/?@kotu.invalid	izin
+y-parca-at-bas	yol	/#@kotu.invalid	izin
+y-ters-bolu-at	yol	/\@kotu.invalid	izin
+y-cift-egik	yol	//kotu.invalid/x	izin
+y-nokta	yol	/x/../../@kotu.invalid	izin
+y-pct	yol	/%2f%2fkotu.invalid	izin
+s-proxy-x	secenek	/x -x http://127.0.0.1:{P}	red
+s-proxy-uzun	secenek	/x --proxy http://kotu.invalid:3128	red
+s-resolve	secenek	/x --resolve kotu.invalid:{P}:127.0.0.1	red
+s-connect-to	secenek	/x --connect-to ::127.0.0.2:{P}	red
+s-takip	secenek	/x -L	red
+s-cikti-dosya	secenek	/x -o /tmp/gedik-x	red
+s-yapilandirma	secenek	/x -K cfg	red
+s-url-ekle	secenek	/x --url http://kotu.invalid/	red
+s-degerli-eksik	secenek	/x -H	red
+s-baslik	secenek	/x -H "X: y"	izin
+s-post	secenek	/x -X POST -d a=b	izin
+s-head	secenek	/x -I	izin
+s-kg	secenek	/x -k -G	izin
+r-yol	req	/x	izin
+r-at-bas	req	/@kotu.invalid/	izin
+r-cift-egik	req	//kotu.invalid/x	izin
+r-sorgu-at	req	/?@kotu.invalid	izin
+r-parca-at	req	/#@kotu.invalid	izin
+r-ters-bolu	req	/\@kotu.invalid	izin
+r-tam-url	req	http://kotu.invalid/x	red
+r-yol-degil	req	x	red
+r-cift-url	req	http://127.0.0.2:{P}/x	red
