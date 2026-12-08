@@ -21,7 +21,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -34,6 +33,7 @@ for _s in (sys.stdout, sys.stderr):  # Windows konsolu cp1254 olabilir (bkz. CLA
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from saha_fixture import ENGEL, OLUMLU, Sunucu, derlem_oku, satir  # noqa: E402,F401
 from saha_tur import req_blogu as _req_blogu, tur_sorunlari  # noqa: E402
+from calisma_yeri import dizin_ac  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 PASIF_EN = "skills/gedik/references/pasif-denetim.md"
 PASIF_TR = "skills/gedik-tr/references/pasif-denetim.md"
@@ -99,8 +99,7 @@ def _okuma(yol):
 
 def kos(akis, satirlar, bash, zaman=180):
     """Akisi yerel sunucuya karsi calistirir. Donus: dict(cikti, istek, ihlal, log, plan, rc). Tum gecici dosyalar _calisma/saha-*/ altindadir, sonunda silinir."""
-    (REPO / "_calisma").mkdir(exist_ok=True)
-    kok = Path(tempfile.mkdtemp(prefix="saha-", dir=REPO / "_calisma"))
+    kok = dizin_ac("saha-", REPO)
     ihlal = []
 
     def izle(i, yol):  # Y3/Y4: istek varirken plan.txt VAR ve log.tsv satiri (hedef dolu) ZATEN yazilmis olmali
@@ -203,7 +202,7 @@ def sira_denetimi_sorunlari(akis, bash):
                ("liste-disi", hep[:2] + ["/baska"], hep, "VIOLATION"), ("atlama", [hep[0], hep[2]], hep, "VIOLATION")]
     sorun = []
     for ad, log, plan, beklenen in vakalar:
-        kok = Path(tempfile.mkdtemp(prefix="sira-", dir=REPO / "_calisma"))
+        kok = dizin_ac("sira-", REPO)
         try:
             (kok / "plan.txt").write_bytes(("\n".join(plan) + "\n").encode())
             (kok / "log.tsv").write_bytes(("".join(f"{i}\t00:00:00\tGET\thttp://x\t{y}\tizin\n" for i, y in enumerate(log, 1))).encode())

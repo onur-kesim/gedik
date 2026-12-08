@@ -17,8 +17,9 @@ import json
 import os
 import re
 import sys
-import tempfile
 from collections import Counter
+
+from calisma_yeri import gecici_dizin
 
 DOSYA_ADI = 'gedik-bulgular.json'
 ARACLAR = os.path.dirname(os.path.abspath(__file__))
@@ -321,7 +322,7 @@ def _dogrulayici_sorunlari(sema):
 
 def _kapi_yolu_sorunlari(sema):
     """kapi()/main() sozlesmesi + kapilar zincirine baglanti: dosya yok → ATLANDI; acik yol yok → FAIL; bozuk/derin/yinelenen-anahtar → FAIL; BOM'lu temiz → PASS."""
-    with tempfile.TemporaryDirectory() as t:
+    with gecici_dizin('bulgu-') as t:
         def yaz(ad, metin):
             with open(os.path.join(t, ad), 'w', encoding='utf-8') as f:
                 f.write(metin)

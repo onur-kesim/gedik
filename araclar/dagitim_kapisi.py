@@ -34,8 +34,9 @@ for _s in (sys.stdout, sys.stderr):  # Windows konsolu cp1254 olabilir (bkz. CLA
     except (AttributeError, ValueError):
         pass
 
-from paket_butunlugu import (ARACLAR_KOK, ZIP_KOKLER, _git, anilan_araclar, araclar_kapanisi, butunluk_vakalari, repo_araclar_adlari,  # noqa: E402
-                             skill_metinleri, uye_calistir_ihlalleri, uyeler_calisma_agacindan, zip_butunluk_ihlalleri)
+import surum_kapisi  # noqa: E402
+from paket_butunlugu import (ARACLAR_KOK, ZIP_KOKLER, _git, anilan_araclar, araclar_kapanisi, butunluk_vakalari, gecici_dizin_sorunlari,  # noqa: E402
+                             repo_araclar_adlari, skill_metinleri, uye_calistir_ihlalleri, uyeler_calisma_agacindan, zip_butunluk_ihlalleri)
 REPO = Path(__file__).resolve().parent.parent
 SINIR_PLUGIN, SINIR_SKILL = 500, 1024
 YASAK_UYE = ("_calisma", ".github")
@@ -183,6 +184,8 @@ def repo_ihlalleri(kok):
     ihlal += rapor_ve_readme_ihlalleri(skill, {y: _oku(kok, y) for y in README_CUMLE})
     uyeler, repo_a = uyeler_calisma_agacindan(kok)  # O2: calisma agacinin zip uye kumesi
     ihlal += zip_butunluk_ihlalleri(uyeler, repo_a) + uye_calistir_ihlalleri(uyeler)
+    ihlal += surum_kapisi.workflow_sorunlari(_oku(kok, ".github/workflows/release.yml"), _oku(kok, ".github/workflows/ci.yml"))  # v2.14.3 Y2: Release kirmizi CI ile acilamaz
+    ihlal += gecici_dizin_sorunlari({p.relative_to(kok).as_posix(): p.read_text(encoding="utf-8", errors="replace") for p in sorted(Path(kok, "araclar").glob("*.py"))})  # v2.14.3 Y1/Y3
     dosyalar = {p.relative_to(kok).as_posix(): p.read_text(encoding="utf-8", errors="replace")
                 for p in sorted(Path(kok, "skills").rglob("*.md"))}
     return ihlal + iz_ihlalleri(dosyalar), surum, len(dosyalar)
@@ -238,7 +241,7 @@ def oz_test_vakalari():
     zip_ok = {PLUGIN: m[PLUGIN], MARKET: m[MARKET], SKILL_EN: m[SKILL_EN], SKILL_TR: m[SKILL_TR], "LICENSE": "x"}
     zip_bozuk = [{**zip_ok, "_calisma/x.md": "y"}, {**zip_ok, ".github/w.yml": "y"}, {"gedik-9/" + n: v for n, v in zip_ok.items()},
                  {**zip_ok, PLUGIN: json.dumps({"version": "9.9.8", "description": "p"})}]
-    return butunluk_vakalari() + [("bozuk_aciklama_surum", all(manifest_ihlalleri(b)[0] for b in bozuk), True, "H1 açıklama 501/1025 ve sürüm ayrımı: KIRMIZI"),
+    return butunluk_vakalari() + surum_kapisi.oz_test_vakalari() + [("bozuk_aciklama_surum", all(manifest_ihlalleri(b)[0] for b in bozuk), True, "H1 açıklama 501/1025 ve sürüm ayrımı: KIRMIZI"),
             ("temiz_aciklama_sinir", bool(manifest_ihlalleri(m, "9.9.9")[0]), False, "H1 yanlış-pozitif: tam 500/1024 + eşit sürüm temiz"),
             ("bozuk_rapor_readme", all(bozuk_rapor + bozuk_readme), True, "H1 rapor satırı / README cümlesi silinince KIRMIZI"),
             ("temiz_rapor_readme", bool(rapor_ve_readme_ihlalleri(skill_tam, readme_tam)), False, "H1 yanlış-pozitif"),

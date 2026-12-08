@@ -17,7 +17,6 @@ import shutil
 import socket
 import subprocess
 import sys
-import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -30,6 +29,7 @@ for _s in (sys.stdout, sys.stderr):  # Windows konsolu cp1254 olabilir (bkz. CLA
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import saha_oynat  # noqa: E402  (bash_bul)
+from calisma_yeri import dizin_ac  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 AKTIF_EN, AKTIF_TR = "skills/gedik/references/aktif-denetim.md", "skills/gedik-tr/references/aktif-denetim.md"
@@ -134,8 +134,7 @@ def _satirlar(yol):
 
 def betik_kos(bash, ad, betik, argv, dosyalar, sayaclar, zaman=60):
     """Betigi kendi gecici dizininde calistirir. Donus: dict(rc, cikti, satir (son log.tsv satiri ya da None), a, b)."""
-    (REPO / "_calisma").mkdir(exist_ok=True)
-    kok = Path(tempfile.mkdtemp(prefix="koruma-", dir=REPO / "_calisma"))
+    kok = dizin_ac("koruma-", REPO)
     a, b = sayaclar
     try:
         (kok / ad).write_bytes(betik.encode("utf-8") + b"\n")

@@ -384,7 +384,7 @@ tut; güvenilmeyen bir depoda gedik'i koşmadan önce o deponun `.claude/`, `.mc
 
 İngilizce ana sürüm: [`skills/gedik/`](skills/gedik/) · [README.md](README.md)
 
-**Geliştirme komutları** (`proje.toml` ile aynı): test `python araclar/kapilar.py --pozitif-kontrol` · lint `python -m py_compile araclar/kapilar.py araclar/ceviri_kapisi.py araclar/bulgu_kapisi.py araclar/ic_ad_kapisi.py araclar/dagitim_kapisi.py araclar/php_olc.py araclar/php_kapisi.py araclar/php_oz_test.py araclar/php_oz_duzelt.py araclar/php_oz_blok.py araclar/php_oz_sabit.py araclar/php_oz_denetim.py araclar/php_oz_denetci.py araclar/php_oz_gerileme.py araclar/saha_oynat.py araclar/saha_fixture.py araclar/koruma_kapisi.py araclar/paket_butunlugu.py araclar/saha_tur.py`
+**Geliştirme komutları** (`proje.toml` ile aynı): test `python araclar/kapilar.py --pozitif-kontrol` · lint `python -m py_compile araclar/kapilar.py araclar/ceviri_kapisi.py araclar/bulgu_kapisi.py araclar/ic_ad_kapisi.py araclar/dagitim_kapisi.py araclar/php_olc.py araclar/php_kapisi.py araclar/php_oz_test.py araclar/php_oz_duzelt.py araclar/php_oz_blok.py araclar/php_oz_sabit.py araclar/php_oz_denetim.py araclar/php_oz_denetci.py araclar/php_oz_gerileme.py araclar/saha_oynat.py araclar/saha_fixture.py araclar/koruma_kapisi.py araclar/paket_butunlugu.py araclar/saha_tur.py araclar/calisma_yeri.py araclar/surum_kapisi.py`
 
 ## Sınırlar
 

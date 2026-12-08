@@ -9,8 +9,9 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
+
+from calisma_yeri import dizin_ac
 
 REPO = Path(__file__).resolve().parent.parent
 ZIP_KOKLER = (".claude-plugin", "skills", "LICENSE", "README.md")  # v2.14.0 yuklemesinde claude.ai'nin KABUL ETTIGI uye kumesi (+ araclar kapanisi)
@@ -19,6 +20,8 @@ ARACLAR_ANMA = re.compile(r"(?:<araclar-(?:yolu|path)>|\baraclar)/([A-Za-z0-9_][
 REFS_ANMA = re.compile(r"\breferences/([A-Za-z0-9_.-]+\.md)")
 SKILL_DIZINLERI = ("skills/gedik/", "skills/gedik-tr/")
 STDLIB = getattr(sys, "stdlib_module_names", frozenset())
+HAM_GECICI = frozenset({"mkdtemp", "mkstemp", "TemporaryDirectory", "NamedTemporaryFile", "SpooledTemporaryFile", "gettempdir", "gettempdirb"})
+GECICI_ISTISNA = ("araclar/calisma_yeri.py", "araclar/php_oz_")  # yardimcinin kendisi + ADLI istisna: php_oz_* (v2.14.3 Y3 kapsami disi; olculdu, DURUM'da yazili)
 
 
 def _import_hatasi_yakalar(h):
@@ -127,8 +130,7 @@ def uye_calistir_ihlalleri(uyeler, tam=False):
     """Uye kumesini yalitilmis (_calisma/zip-*/) bos dizine yazar ve orada araclari CALISTIRIR: bulgu_kapisi pozitif kontrolu, php_kapisi (tam: pozitif kontrol)."""
     if f"{ARACLAR_KOK}/bulgu_kapisi.py" not in uyeler:
         return ["zip'te araclar/bulgu_kapisi.py yok (araç çalıştırılamaz)"]
-    (REPO / "_calisma").mkdir(exist_ok=True)
-    kok = Path(tempfile.mkdtemp(prefix="zip-", dir=REPO / "_calisma"))
+    kok = dizin_ac("zip-", REPO)
     ihlal = []
     try:
         for n, b in uyeler.items():
@@ -170,6 +172,20 @@ def _butunluk_uyeleri():
 _BUTUNLUK_REPO = {"php_kapisi.py", "php_olc.py", "bulgu_kapisi.py", "bulgu-semasi.json", "kapilar.py"}  # gedik-bulgular.json depoda YOK: cikis adi, bagimlilik degil
 
 
+def gecici_dizin_sorunlari(dosyalar):
+    """D1-c: araclar/*.py icinde ham gecici-dizin cagrisi (mkdtemp/TemporaryDirectory/...) yalniz yardimcida ve adli istisnada; baska yer calisma_yeri kullanir (AST: yorum/metin sayilmaz)."""
+    sorun = []
+    for yol, metin in sorted(dosyalar.items()):
+        if yol.startswith(GECICI_ISTISNA):
+            continue
+        for n in ast.walk(ast.parse(metin)):
+            f = n.func if isinstance(n, ast.Call) else None
+            ad = f.attr if isinstance(f, ast.Attribute) else (f.id if isinstance(f, ast.Name) else None)
+            if ad in HAM_GECICI:
+                sorun.append(f"{yol}:{n.lineno} ham {ad}() — gecici dizin yalniz araclar/calisma_yeri.py uzerinden (sistem gecici dizini yasak)")
+    return sorun
+
+
 def butunluk_vakalari():
     """O2 kor kapi: temiz paket YESIL; her eksik/fazla uye KIRMIZI (v2.14.1 zip'i: araclar/ yok)."""
     t = _butunluk_uyeleri()
@@ -177,5 +193,10 @@ def butunluk_vakalari():
     bozuk = [eksik("araclar/bulgu-semasi.json"), eksik("araclar/php_olc.py"), eksik("araclar/php_kapisi.py"), eksik("araclar/bulgu_kapisi.py"),
              eksik("skills/gedik/references/a.md"), eksik("skills/gedik-tr/references/a.md"), {**t, "araclar/kapilar.py": b"X = 1\n"},
              {k: v for k, v in t.items() if not k.startswith("araclar/")}]
-    return [("bozuk_butunluk", all(zip_butunluk_ihlalleri(b, _BUTUNLUK_REPO) for b in bozuk), True, "O2 zip bütünlüğü: eksik araç/bağımlılık/şema/references ya da fazladan üye KIRMIZI"),
+    ham = ["import tempfile\nx = tempfile.mkdtemp(dir='a')\n", "from tempfile import TemporaryDirectory\nwith TemporaryDirectory() as t:\n    pass\n",
+           "import tempfile\ntempfile.NamedTemporaryFile()\n", "import tempfile\ny = tempfile.gettempdir()\n", "import tempfile\ntempfile.mkstemp()\n"]
+    temiz = "import calisma_yeri\n\"\"\"mkdtemp( yalniz metin\"\"\"\n# TemporaryDirectory() yorum\nd = calisma_yeri.dizin_ac('x-')\n"
+    return [("bozuk_gecici", all(gecici_dizin_sorunlari({"araclar/x.py": h}) for h in ham), True, "D1-c ham mkdtemp/TemporaryDirectory/NamedTemporaryFile/gettempdir/mkstemp KIRMIZI"),
+            ("temiz_gecici", bool(gecici_dizin_sorunlari({"araclar/x.py": temiz, "araclar/calisma_yeri.py": ham[0], "araclar/php_oz_x.py": ham[1]})), False, "D1-c yanlış-pozitif: yardımcı kullanımı, yorum/metin, yardımcının kendisi, adlı istisna temiz"),
+            ("bozuk_butunluk", all(zip_butunluk_ihlalleri(b, _BUTUNLUK_REPO) for b in bozuk), True, "O2 zip bütünlüğü: eksik araç/bağımlılık/şema/references ya da fazladan üye KIRMIZI"),
             ("temiz_butunluk", bool(zip_butunluk_ihlalleri(t, _BUTUNLUK_REPO)), False, "O2 yanlış-pozitif: tam paket (istege bağlı import, çıktı adı json) YEŞİL")]

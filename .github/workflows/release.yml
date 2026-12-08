@@ -3,6 +3,8 @@
 # İdempotent: aynı etikete iş akışı tekrar koşarsa (ya da Release elle/aynı anda açıldıysa) create düşmez, notlar güncellenir; zip --clobber ile yeniden yüklenir.
 # v2.14.1 (Y1a): claude.ai'ye yüklemeye hazır gedik-<sürüm>.zip da Release'e eklenir. Zip `git archive` ile üretilir (yalnız eklenti kökleri: .claude-plugin skills LICENSE README.md;
 # _calisma ve .github GİRMEZ) ve Release açılmadan ÖNCE araclar/dagitim_kapisi.py ile denetlenir: sürüm = etiket, açıklama sınırları 500/1024, yasak üye yok. Kırmızıysa Release açılmaz.
+# v2.14.3 (Y2): Release YALNIZ aynı commit'te `kapilar` (Linux) yeşilken açılır (v2.14.2'de kırmızı CI ile açılmıştı): `araclar/surum_kapisi.py` check-runs'ı okur, bitmesini bekler;
+# kırmızı ya da ölçülemedi (kayıt yok/süre doldu) → iş kırmızı biter, Release AÇILMAZ. Kapı adımı `gh release create`'ten önce olmalı (araclar/dagitim_kapisi.py denetler).
 # v2.14.2 (O2/Y1): zip'e skill'in çalıştırdığı araclar/ + bağımlılık kapanışı da girer; kapı zip'i yalıtılmış dizine açıp araçları çalıştırır (--tam: php_kapisi pozitif kontrolü dahil, ~45 sn).
 name: surum
 
@@ -12,13 +14,20 @@ on:
 
 permissions:
   contents: write
+  checks: read              # surum_kapisi.py: GITHUB_TOKEN ile check-runs okuma
 
 jobs:
   surum:
     name: surum
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+
+      - name: kapılar yeşil mi? (aynı commit'te kapilar Linux; yeşil değilse Release açılmaz)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B araclar/surum_kapisi.py --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" --bekle 2400
 
       - name: CHANGELOG'dan bu sürümün bölümünü al
         run: |
