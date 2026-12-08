@@ -26,6 +26,20 @@ ve yama önerisiyle gelir.
   kesilmesi — artık **Cyber Verification Program onaylı hesaplar için** çözüldü (onay sonrası
   3/3 teslim; onaysız ~2/6 teslim). Genel "X'ten daha iyi" iddiası yok: tespit üstünlüğü gerçek,
   teslim üstünlüğü hesaba bağlı.
+- **v2.14.2 (tekrar önleyici kapılar + ikinci gerçek site düzeltmeleri) yalnız yerel fixture'da ölçüldü** (2026-12-08;
+  mekanik kontroller, model koşusu yok). Neden: iki günde 8 kusur çıktı, üç sınıf iki kez ısırdı; testler her düzeltmenin
+  kendi tarifinden yazılmıştı, gerçek veriden ve gerçek platformdan değil (`/wp-json/` yanlış DUR'u ilk saha günlüğünde
+  zaten vardı). Yeni CI kapıları, her biri önce v2.14.1'i kırmızı yaktığı gösterilerek: **saha yeniden oynatma** (iki gerçek
+  koşunun anonim derlemi, 46 yanıt, + sentetik eşdeğer-MIME satırları: yanlış DUR 0, engel sayfaları 14/14 DUR),
+  **paket bütünlüğü** (skill'in andığı her dosya Release zip'inde; zip artık `araclar/` taşıyor ve araçlar açılmış zip'ten
+  çalışıyor), **koruma ↔ curl** (72 vektör: betiğin host kararı curl'ün kendi ayrıştırmasıyla aynı, 0 kaçış). Düzeltildi:
+  uzantısız yollar (`/wp-json/`) `unknown` sayılır ve yalnız aynı URL ile karşılaştırılır; istek listesi koşudan önce
+  sabitlenir, DUR'dan kaçmak için sıra değiştirmek yasak; pasif günlükte `hedef` sütunu var; Content-Type aileyle
+  karşılaştırılır (`text/javascript` = `application/javascript`, `text/xml` = `application/xml`, `application/json` =
+  `text/json`), bu da `.js` adresinin `text/html`'e dönmesini yakalar.
+  ⚠️ **Bu sürümde HAYIR:** derlem TEK siteden; listede olmayan eşdeğer türler (`text/x-javascript`, `application/ecmascript`,
+  `+xml`) hâlâ yanlış DUR verebilir; GitHub CI, claude.ai'nin `araclar/` içeren zip'i kabulü, saha tekrarı ve modelin yeni
+  kuralları uygulaması henüz ölçülmedi.
 - **v2.14.1 (ilk gerçek site koşusundan düzeltmeler) yalnız yerel fixture'da ölçüldü** (2026-12-07; mekanik kontroller,
   model koşusu yok). Kaynak: gedik 2.14.0 olarak bildirilen tek gerçek denetim (o makinede claude.ai'ye yüklü kopya hâlâ 2.4'tü; koşunun
   hangi metinle yürüdüğü ÖLÇÜLEMEDİ; paylaşımlı barındırmada bir WordPress sitesi; canlıda 23

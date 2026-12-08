@@ -26,6 +26,20 @@ a suggested patch. ("gedik" is Turkish for *a breach in a fortress wall.*)
   targets — is now resolved **for Cyber-Verification-Program-approved accounts** (3/3 delivered
   after approval; ~2/6 delivered without). No general "better than X" claim is made: the detection edge
   is real, the delivery edge is account-dependent.
+- **v2.14.2 (repeat-prevention gates + second real-site fixes) is measured only on local fixtures** (2026-12-08; mechanical
+  checks, no model runs). Why: in two days 8 defects surfaced, three classes bit twice; the tests had been written from each
+  fix's own description, not from real data or the real platform (the `/wp-json/` false STOP was already in the first field
+  log). New CI gates, each first shown to turn v2.14.1 red: **field replay** (an anonymous corpus of two real runs, 46
+  responses, plus synthetic equivalent-MIME rows: false STOP 0, block pages 14/14 STOP), **package integrity** (every file the
+  skill names is in the release zip; the zip now ships `araclar/` and its tools run from the unpacked zip), **guard vs. curl**
+  (72 vectors: the script's host decision equals curl's own parse, 0 escapes). Fixed: extensionless paths (`/wp-json/`) are
+  `unknown` and compared only with the same URL; the request list is fixed before the run and reordering to dodge a STOP is
+  forbidden; the passive log has a `hedef` column; Content-Type is compared by family (`text/javascript` =
+  `application/javascript`, `text/xml` = `application/xml`, `application/json` = `text/json`), which also catches a `.js`
+  URL turning into `text/html`.
+  ⚠️ **Not in this release:** the corpus comes from ONE site; unlisted equivalent types (`text/x-javascript`,
+  `application/ecmascript`, `+xml`) may still give a false STOP; CI on GitHub, claude.ai accepting a zip that contains
+  `araclar/`, a field re-run and whether the model follows the new rules are not measured yet.
 - **v2.14.1 (fixes from a first real-site run) is measured only on local fixtures** (2026-12-07; mechanical checks, no
   model runs). Source: one real audit reported as gedik 2.14.0 (the claude.ai-uploaded copy on that machine was still 2.4, so which
   text governed the run is NOT MEASURED; a WordPress site on shared hosting; live 23 GETs, 0 active;
