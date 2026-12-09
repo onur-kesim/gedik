@@ -337,6 +337,91 @@ kill "$SERVER_PID" 2>/dev/null; sleep 1
 netstat -an | grep -E "[:.]PORT .*LISTEN" && echo "STILL OPEN - kill it" || echo "closed"
 ```
 
+### 4b. OLAY İZİ kipi (kullanıcı "hacklendi / shell bulundu / ele geçirildi" der ya da olaydan sonra site yedeği verir)
+
+Amaç: kalıcılığın NEREDE durduğunu ve yalnız sunucu tarafı kanıt varsa saldırganın NASIL girdiğini bulmak. **Salt-okuma: gedik temizlemez, silmez, onarmaz; raporlar.** Kip, sahibin verdiği dosyalar üzerinde koşar (site yedeği, açılmış `wp-content`, SQL dump, erişim günlüğü, crontab); **canlı siteye istek GİTMEZ, bu yüzden §1 kapıları işlemez; §0 kapsam kilidi yine geçerlidir (dosyalar sahibin kendisinin olmalı, madde 4a'daki gibi).** **Hiçbir dosya gövdesi ve hiçbir veritabanı değeri ne rapora ne `_calisma/`'ya basılır ya da yazılır: rapora en çok yol, seçenek adı, sayı ya da satır numarası girer**. **Bu kipte SABİT CVE ya da sürüm-aralığı tablosu tutulmaz** (`kod-inceleme-guvenlik.md` §2.1): adı konmuş bir olay (örneğin wp2shell: kimlik doğrulamasız REST toplu uç noktasının shell yerleştirmek için kötüye kullanılması) sınıfın yalnız ÖRNEĞİDİR; kurulu sürümün etkilenen aralıkta olup olmadığı **üreticinin advisory'sinden doğrulanır**, ezberden yazılmaz. Bulgular `kaynak-kod` kaynak etiketini taşır.
+
+1. **Girdiler.** Sahibin ne verdiği neyin ölçüleceğini belirler; **eksik girdi KENDİ denetimini sebebiyle `ÖLÇÜLEMEDİ` yapar, asla "bulunamadı" yazılmaz** (betik bunu kendisi yapar). Site yedeğinden madde 4a'nın aldıklarını ARTI `wp-content/mu-plugins`'i al; `wp-content/uploads`'tan YALNIZ adı `.php`, `.phtml`, `.phar`, `.pht` ya da `.php<rakam>` ile biten üyeleri çıkar (denetim çalışsın diye boş bir `uploads/` oluştur), başka hiçbir şeyi değil (madde 4a: uploads kişisel veri taşıyabilir). **SQL dump YÜKLENMEZ; yalnız-sayım okunur (ad ve sayı, asla değer). Madde 3'ün kişisel veri taraması dump'ın YÜKLENİP YÜKLENEMEYECEĞİNE karar verir, bu yalnız-sayım okumayı yönetmez; okuma yalnız kullanıcı o dump'ın olay izini istediği için yapılır.** Sistem crontab'ı (`CRON`) site yedeğinin içinde yoktur: yoksa c-crontab denetimi `ÖLÇÜLEMEDİ` olur ve sahibinden barındırma panelindeki cron listesi istenir.
+2. **Dört katman, her biri kendi satırında.** Betik her denetim için bir satır basar (`FOUND` / `NONE` / `NOT_MEASURED` + sebep) ve bir `LAYER a|b|c|d` özeti; Türkçe raporda etiketler `BULUNDU` / `YOK` / `ÖLÇÜLEMEDİ — sebep` olur. (a) dosya: çekirdek dosyalar tam sürümün resmî sağlama listesine karşı (listeyi sen ya da sahibi indirirsin, herkese açık bir dosyadır; sürüm `wp-includes/version.php`'dedir), `uploads/` altında yürütülebilir PHP, eklenti başlığı olmayan eklenti klasörleri (sahte ya da yabancı), olay tarihinden beri değişen PHP; (b) `mu-plugins/`: envanter, başlığı olmayan ya da yürütme/gizleme çağrısı içeren dosyalar; (c) zamanlanmış iş: hiçbir PHP dosyasının kaydetmediği WP-cron kancaları (dump'ın `cron` seçeneğinden) ve sistem crontab satırları (yalnız satır numarası); (d) veritabanı: uzun base64 blobu ya da kod çağrısı taşıyan ad/değer satırları ve yönetici sayısı, sahibin beklediği sayıya karşı (`EXPECTED_ADMINS`). **İsabet, bir insanın okuyacağı bir SİNYALDİR, hüküm değildir** (geri yükleme ya da güncelleme de dosyaları değiştirir; kaldırılmış bir eklenti yetim kanca bırakabilir).
+
+```bash
+# olay-izi.sh: READ-ONLY incident trace over the files the owner handed over; one line per check; it NEVER prints a file body or a database value (paths, option names, counts only)
+# set before running (same Bash call): ROOT=<WordPress root, holds wp-content/>; optional: CHECKSUMS=<official 'md5  relative/path' list of the exact core version> SINCE=<incident date YYYY-MM-DD> DUMP=<plain-text SQL dump> EXPECTED_ADMINS=<number> CRON=<system crontab text>
+W="$ROOT/wp-content"; RES=""
+[ -d "$W" ] || { for L in a b c d; do echo "LAYER $L: NOT_MEASURED wp-content not found under ROOT"; done; exit 0; }
+SUSP='eval[[:space:]]*\(|base64_decode[[:space:]]*\(|gzinflate[[:space:]]*\(|str_rot13[[:space:]]*\(|assert[[:space:]]*\(|create_function[[:space:]]*\(|(system|shell_exec|passthru|popen|proc_open)[[:space:]]*\('
+r() { echo "$1: $2"; RES="$RES$1: $2
+"; }
+nm() { r "$1" "NOT_MEASURED $2"; }
+yn() { if [ "$2" -gt 0 ]; then r "$1" "FOUND $2 $3"; else r "$1" NONE; fi; }
+# (a) files: core checksums, executable PHP under uploads, plugin folders without a header, PHP changed since the incident date
+if [ -r "${CHECKSUMS:-}" ] && [ -d "$ROOT/wp-includes" ]; then
+  C=$(cd "$ROOT" && md5sum -c "$CHECKSUMS" 2>/dev/null); nCORE=$(printf '%s\n' "$C" | grep -c ': FAILED$')
+  yn a-core "$nCORE" "core file(s) differ from the official list ($(printf '%s\n' "$C" | grep -c 'FAILED open or read') missing)"
+else nm a-core "no checksum list for the exact core version, or wp-includes missing"; fi
+if [ -d "$W/uploads" ]; then nUP=0
+  while IFS= read -r f; do
+    if [ "$(wc -c < "$f")" -le 64 ] && grep -qs 'Silence is golden' "$f"; then continue; fi
+    nUP=$((nUP+1)); [ "$nUP" -le 5 ] && echo "  uploads: ${f#"$ROOT"/}"
+  done < <(find "$W/uploads" -type f \( -iname '*.php' -o -iname '*.phtml' -o -iname '*.phar' -o -iname '*.pht' -o -iname '*.php[0-9]' \) 2>/dev/null)
+  yn a-uploads "$nUP" "executable PHP file(s) under uploads (a 'Silence is golden' stub is not counted)"
+else nm a-uploads "uploads directory not provided (extract only the PHP-like members of uploads)"; fi
+if [ -d "$W/plugins" ]; then nPL=0
+  for d in "$W"/plugins/*/; do
+    [ -d "$d" ] || continue
+    grep -qs 'Plugin Name:' "$d"*.php || { nPL=$((nPL+1)); [ "$nPL" -le 5 ] && echo "  plugin folder without a plugin header: ${d#"$ROOT"/}"; }
+  done
+  yn a-plugins "$nPL" "plugin folder(s) with no file carrying a plugin header (fake or foreign)"
+else nm a-plugins "plugins directory not provided"; fi
+if [ -n "${SINCE:-}" ]; then
+  nREC=$(find "$ROOT" -type f -name '*.php' -newermt "$SINCE" 2>/dev/null | wc -l | tr -d ' ')
+  find "$ROOT" -type f -name '*.php' -newermt "$SINCE" 2>/dev/null | head -5 | sed "s|^$ROOT/|  recent: |"
+  yn a-recent "$nREC" "PHP file(s) modified since $SINCE (a restore or an update does this too: review the list)"
+else nm a-recent "incident date not given (SINCE=YYYY-MM-DD)"; fi
+# (b) mu-plugins: inventory; flag files with no plugin header or with execution/obfuscation calls
+if [ -d "$W/mu-plugins" ]; then nMU=0; tMU=0
+  while IFS= read -r f; do
+    tMU=$((tMU+1))
+    if ! grep -qs 'Plugin Name:' "$f" || grep -qsE "$SUSP" "$f"; then nMU=$((nMU+1)); [ "$nMU" -le 5 ] && echo "  mu-plugin: ${f#"$ROOT"/}"; fi
+  done < <(find "$W/mu-plugins" -type f -name '*.php' 2>/dev/null)
+  yn b-mu "$nMU" "of $tMU mu-plugin file(s) have no plugin header or call execution/obfuscation functions"
+else r b-mu "NONE (no mu-plugins directory)"; fi
+# (c) scheduled jobs: WP-cron hooks that no PHP file registers (from the dump) and system crontab lines (line numbers only)
+if [ -r "${DUMP:-}" ] && [ -d "$ROOT/wp-includes" ]; then nWC=0
+  while IFS= read -r h; do
+    [ -n "$h" ] || continue
+    grep -rqsF --include='*.php' -- "$h" "$ROOT" || { nWC=$((nWC+1)); [ "$nWC" -le 5 ] && echo "  cron hook that no PHP file registers: $h"; }
+  done < <(grep -aE "'cron','a:" "$DUMP" | grep -aoE 's:[0-9]+:"[A-Za-z0-9_.:/-]+";a:[0-9]+:\{s:32:"' | sed -E 's/^s:[0-9]+:"([^"]+)".*/\1/' | sort -u)
+  yn c-wpcron "$nWC" "scheduled hook(s) in the cron option that no PHP file registers"
+else nm c-wpcron "needs the plain-text SQL dump and the core files (wp-includes)"; fi
+if [ -r "${CRON:-}" ]; then
+  CTL=$(grep -nE '(curl|wget)[^|]*\|[[:space:]]*(sh|bash|php|python[0-9.]*|perl)([[:space:]]|$)|base64[[:space:]]+(-d|--decode)|/dev/tcp/|nc[[:space:]]+-[ec]|(php|sh|bash|python[0-9.]*|perl)[^#]*(wp-content/(uploads|cache)|/t[m]p/|/dev/shm/)' "$CRON" | grep -vE '^[0-9]+:[[:space:]]*#' | cut -d: -f1)
+  nCT=$(printf '%s\n' "$CTL" | grep -c .); printf '%s\n' "$CTL" | grep . | head -5 | sed 's/^/  crontab line /'
+  yn c-crontab "$nCT" "crontab line(s) that pipe a download into an interpreter, decode base64, open a socket or run code from uploads/tmp (line numbers only)"
+else nm c-crontab "system crontab not provided (it is not inside a site backup: ask the owner for the hosting panel's cron list)"; fi
+# (d) database: name/value rows holding long base64 or code calls (names only), administrator count against the expected number
+if [ -r "${DUMP:-}" ]; then
+  NAMES=$( { grep -aoE "'[A-Za-z0-9_.-]+','[A-Za-z0-9+/=]+'" "$DUMP" | awk 'length($0)>300'; grep -aoE "'[A-Za-z0-9_.-]+','[^']*'" "$DUMP" | grep -aE "(eval|base64_decode|gzinflate)\\("; } | sed -E "s/^'([A-Za-z0-9_.-]+)'.*/\1/" | sort -u )
+  nOPT=$(printf '%s\n' "$NAMES" | grep -c .); printf '%s\n' "$NAMES" | grep . | head -5 | sed 's/^/  name\/value row: /'
+  yn d-options "$nOPT" "database name/value row(s) holding a long base64 blob or an eval/base64_decode/gzinflate call (names only, values are never printed)"
+  nADMtot=$(grep -aoE "capabilities','a:[0-9]+:\{s:13:\"administrator\"" "$DUMP" | wc -l | tr -d ' ')
+  case "${EXPECTED_ADMINS:-}" in
+    ''|*[!0-9]*) nm d-admins "expected administrator count not given (the dump holds $nADMtot); set EXPECTED_ADMINS" ;;
+    *) nADM=$((nADMtot - EXPECTED_ADMINS)); [ "$nADM" -lt 0 ] && nADM=0
+       yn d-admins "$nADM" "administrator account(s) beyond the expected $EXPECTED_ADMINS ($nADMtot in the dump)" ;;
+  esac
+  [ -n "${SINCE:-}" ] && echo "  users registered since $SINCE: $(grep -a "INSERT INTO \`[A-Za-z0-9_]*users\` " "$DUMP" | grep -aoE "'[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8}'" | tr -d "'" | awk -v s="$SINCE" '$1>=s' | wc -l | tr -d ' ')"
+else nm d-options "needs the plain-text SQL dump"; nm d-admins "needs the plain-text SQL dump"; fi
+for L in a b c d; do
+  v=$(printf '%s' "$RES" | grep "^$L-" | cut -d' ' -f2 | sort -u | tr '\n' ' ')
+  case "$v" in *FOUND*) s=FOUND ;; *NOT_MEASURED*) s=NOT_MEASURED ;; *) s=NONE ;; esac
+  echo "LAYER $L: $s"
+done
+```
+
+3. **Erişim günlüğü.** Sahibi verirse: `python -B <araclar-yolu>/gunluk_tara.py --gunluk <günlük> [--json <dosya>]` desenleri sayar (REST toplu uç noktası, 207 durumuyla; boş ya da araç kullanıcı-aracısı; `uploads/` içine POST; yabancı `.php`'ye POST; `?px=` türü kısa parametreli GET), ilk ve son zamanı, kaynak IP sayısını ve satır numaralarını verir. **Hiçbir günlük satırı (IP, yol, kullanıcı-aracısı) rapora ya da kanıta GİRMEZ**; çıkış kodu 2 `ÖLÇÜLEMEDİ` demektir.
+4. **Rapor ne söyler.** Rapor, olay SONRASI alınmış bir yedeğe dönmek kalıcılığı geri getirebilir der: sahibi hangi geri dönüş noktasının ilk izden önce olduğunu bilmelidir. Rapor, dört katmanın HEPSİNDE temizlenmedikçe shell geri dönebilir der (dosyalar, `mu-plugins`, zamanlanmış işler, veritabanı): katman başına kalanı listele; temizliği gedik yapmaz. Kural: giriş yolu YALNIZ sunucu tarafı kanıtla yazılır; kanıt yoksa `giriş yolu: ÖLÇÜLEMEDİ — TAHMİN: <sınıf>` yazılır ve neyin kesin kılacağı (erişim günlüğü, crontab, dump) söylenir.
+
 ---
 
 ## 5. Rapor etiketleri ve kapanış kontrolü

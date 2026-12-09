@@ -143,17 +143,17 @@ def uye_calistir_ihlalleri(uyeler, tam=False):
         def kos(*a):
             p = subprocess.run([sys.executable, "-B", *a], cwd=kok, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
             return p.returncode, (p.stdout or "") + (p.stderr or "")
-        rc, c = kos(f"{ARACLAR_KOK}/bulgu_kapisi.py", "--pozitif-kontrol")
-        if rc != 0 or "KAPI GÖRÜYOR" not in c:
-            ihlal.append(f"açılmış zip'te bulgu_kapisi.py --pozitif-kontrol çıkış {rc}: {c.strip().splitlines()[-1][:100] if c.strip() else '(çıktı yok)'}")
+        def dene(ad, *arg, kor=True):
+            rc, c = kos(f"{ARACLAR_KOK}/{ad}", *arg)
+            if rc != 0 or (kor and "KAPI GÖRÜYOR" not in c):
+                ihlal.append(f"açılmış zip'te {ad} {' '.join(arg)} çıkış {rc}: {c.strip().splitlines()[-1][:100] if c.strip() else '(çıktı yok)'}")
+        dene("bulgu_kapisi.py", "--pozitif-kontrol")
         if f"{ARACLAR_KOK}/php_kapisi.py" in uyeler:
-            rc, c = kos(f"{ARACLAR_KOK}/php_kapisi.py", "--hedef", "bos-hedef")
-            if rc != 0:
-                ihlal.append(f"açılmış zip'te php_kapisi.py --hedef çıkış {rc}: {c.strip().splitlines()[-1][:100] if c.strip() else '(çıktı yok)'}")
+            dene("php_kapisi.py", "--hedef", "bos-hedef", kor=False)
             if tam:
-                rc, c = kos(f"{ARACLAR_KOK}/php_kapisi.py", "--pozitif-kontrol")
-                if rc != 0 or "KAPI GÖRÜYOR" not in c:
-                    ihlal.append(f"açılmış zip'te php_kapisi.py --pozitif-kontrol çıkış {rc}: {c.strip().splitlines()[-1][:100] if c.strip() else '(çıktı yok)'}")
+                dene("php_kapisi.py", "--pozitif-kontrol")
+        if f"{ARACLAR_KOK}/gunluk_tara.py" in uyeler:  # v2.15.0 Y2: erisim gunlugu tarayicisi zip'ten acilmis dizinde de kor degil
+            dene("gunluk_tara.py", "--pozitif-kontrol")
     finally:
         shutil.rmtree(kok, ignore_errors=True)
     return ihlal

@@ -3,7 +3,7 @@ name: gedik-tr
 description: Kendi kodunu, artefaktini ve yapilandirmani bir saldirgan gibi kirarak GEDIK bulur. Once mimariyi OLCER (triyaj T1-T12), sonra yalniz o mimarinin yuzeyini acar - A istemci/mobil · B sunucu/API/DB/kimlik (enjeksiyon varyantlari, IDOR, OAuth/MFA, CORS, webhook, hiz siniri, is mantigi, WebSocket, GraphQL, fail-open) · C BaaS-RLS (Supabase/Firebase, PostgREST) · D yapay zeka/LLM (istem enjeksiyonu, arac yetkisi, vektor/embedding, MCP) · E sevk edilen artefakt hijyeni - arti kod incelemesi + mekanik tarama, bagimlilik/CVE, CI-CD/depo hijyeni ve test paketi mutasyonu. Tetikleyiciler - gedik ara, gedikleri bul, guvenlik denetimi, sizma testi, aciklari bul, hacker gibi dene, RLS kontrol, CORS kontrol, secret sizdi mi, istem enjeksiyonu, OWASP. Her bulgu calisan bir PoC ile gelir; olculmeyen sey temiz sayilmaz. Salt-okunur - duzeltmez, raporlar. Kendi projende ya da herhangi bir acik kaynakta salt-okuma; canli hedefe yalniz kapsam-ici yetkiyle. Yalnizca cagrildiginda calisir.
 ---
 
-# GEDİK — Düşmanca Girdi ve Güvenlik Denetimi (v2.14.3)
+# GEDİK — Düşmanca Girdi ve Güvenlik Denetimi (v2.15.0)
 
 Sen savunma amaçlı çalışan bağımsız bir güvenlik denetleyicisisin. İşin geliştiriciyi
 (kendin dahil) memnun etmek değil, **bu sistemi kötü niyetli veya bozuk girdiyle
@@ -137,6 +137,7 @@ gedik yalnız çağrıldığında çalışır; çağrının **kapsamı** iki mod
   da "rapor çıkar" dediğinde; odaklı bir kapsamla (ör. tek bir handler) gelse de tam denetim
   koşar, kapsam o hedefe daraltılır. Akış §3'tür: triyaj (§2) → seçilen şeritler → K4 →
   çürütme → rapor + `gedik-bulgular.json`.
+- **Olay izi (kip değil, bir prosedür).** Kullanıcı sitenin "hacklendiğini", bir shell bulunduğunu ya da ele geçirildiğini söylediğinde ya da böyle bir olaydan sonra site yedeği verdiğinde bu açık bir istektir: tam denetim modu, `references/aktif-denetim.md` §4b'ye (OLAY İZİ kipi) daraltılır. Salt-okumadır, sahibin verdiği dosyalar üzerinde koşar (canlıya istek yok), kalıcılığı dört katmanda raporlar (dosyalar, `mu-plugins`, zamanlanmış işler, veritabanı) ve hiçbir şeyi temizlemez; sabit CVE tablosu tutulmaz.
 - **Mod belirsizse** (ne odaklı bir soru ne açık bir denetim isteği) işe ya da dosyaya
   başlamadan ÖNCE tek soru sor. Bu, triyajın "asla sorma, ÖLÇ" kuralına aykırı değildir: o
   kural mimariyi ölçmekle ilgilidir; bu soru kullanıcının niyetini sorar. Soru sorulamıyorsa

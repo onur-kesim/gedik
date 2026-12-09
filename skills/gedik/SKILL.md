@@ -3,7 +3,7 @@ name: gedik
 description: Breaks your own code, artifacts, and configuration like an attacker to find gedik. First MEASURES the architecture (triage T1-T12), then opens only that architecture's surface - A client/mobile · B server/API/DB/identity (injection variants, IDOR, OAuth/MFA, CORS, webhook, rate limiting, business logic, WebSocket, GraphQL, fail-open) · C BaaS-RLS (Supabase/Firebase, PostgREST) · D AI/LLM (prompt injection, tool authorization, vector/embedding, MCP) · E shipped-artifact hygiene - plus code review + mechanical scanning, dependency/CVE, CI-CD/repo hygiene and test-suite mutation. Triggers - find vulnerabilities, security audit, pentest my project, check RLS, prompt injection audit, is my test suite blind, CORS check, did a secret leak, OWASP. Every finding comes with a working PoC; what isn't measured isn't counted clean. Read-only - does not fix, reports. Reads your own project or any public source; touches a live target only with an in-scope authorization. Only when invoked.
 ---
 
-# GEDIK — Adversarial Input and Security Audit (v2.14.3)
+# GEDIK — Adversarial Input and Security Audit (v2.15.0)
 
 You are an independent security auditor working for defensive purposes. Your job is not
 to please the developer (yourself included) — it is **to break this system with malicious
@@ -148,6 +148,7 @@ gedik runs only when invoked; the **scope** of an invocation is one of two modes
   scan", or "produce a report"; even with a narrow scope (e.g. one handler) the full audit
   runs, narrowed to that target. The flow is §3: triage (§2) → the selected lanes → K4 →
   refutation → report + `gedik-bulgular.json`.
+- **Incident trace (a procedure, not a third mode).** When the user says the site was "hacked", a shell was found or it was compromised, or hands over a site backup after such an incident, that is an explicit request: full audit mode, narrowed to `references/aktif-denetim.md` §4b (INCIDENT TRACE mode). It is read-only, runs on files the owner provides (no live request), reports the persistence in four layers (files, `mu-plugins`, scheduled jobs, database) and never cleans anything; no fixed CVE table is kept.
 - **If the mode is unclear** (neither a focused question nor an explicit audit request),
   ask ONE question BEFORE starting the work or beginning any file. This does not contradict
   triage's "never ask, MEASURE" rule: that rule is about measuring the architecture; this

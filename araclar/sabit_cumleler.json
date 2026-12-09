@@ -876,6 +876,24 @@
       "dosya": "references/aktif-denetim.md",
       "tr": "`text/javascript`, `application/javascript` ve `application/x-javascript` TEK ailedir (`javascript`)",
       "en": "`text/javascript`, `application/javascript` and `application/x-javascript` are ONE family (`javascript`)"
+    },
+    {
+      "id": "olay-yedek-geri-getirir",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "olay SONRASI alınmış bir yedeğe dönmek kalıcılığı geri getirebilir",
+      "en": "restoring a backup taken AFTER the incident can bring the persistence back"
+    },
+    {
+      "id": "olay-dort-katman",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "dört katmanın HEPSİNDE temizlenmedikçe shell geri dönebilir",
+      "en": "the shell can return unless the cleanup is done in ALL four layers"
+    },
+    {
+      "id": "olay-giris-yolu",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "giriş yolu YALNIZ sunucu tarafı kanıtla yazılır; kanıt yoksa `giriş yolu: ÖLÇÜLEMEDİ — TAHMİN: <sınıf>` yazılır",
+      "en": "the entry path is written ONLY from server-side evidence; without it write `entry path: NOT MEASURED — GUESS: <class>`"
     }
   ]
 }
