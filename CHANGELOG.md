@@ -8,9 +8,9 @@ kendi 0.x geçmişi — KUR öncesi, aşağıda — ile karıştırılmaz).
 ### Belgeler
 - **Benchmark güncellemesi (2026-10-01).** README×2: Hedef 1 (NodeGoat) tespit 17/17, yanlış pozitif 0; rapor teslimi Cyber Verification Program onaylı hesapta 3/3, onaysız 2/6 (nedensellik kanıtsız, n=3). Bu satır 2.6.0 dönemine aittir.
 
-## [2.14.3] — 2026-12-08 (yerel; etiket YOK, ilk push etiketsiz `main` — Onur "push et" derse)
+## [2.14.3] — 2026-12-09 (`main` push'landı `3d6e9ef`; etiket hakemlikten sonra)
 ### Bu sürümde HAYIR / NOT delivered (ilk ekran: Release gövdesi bu bölümden gelir)
-- **CI yeşili (Linux + Windows + kor-kapi) ÖLÇÜLEMEDİ** (etiketsiz push Onur'da; DILIM D4 `gh run list` ile ölçer): temiz klonda yalnız bu makinede (Windows, Git Bash, Python 3.12) `kapilar.py` rc=0 görüldü; Linux koşusu yok. v2.14.2 tam bu boşlukta kırmızı çıktı.
+- **CI yeşili ÖLÇÜLDÜ (2026-12-09, B2: önceki satır "ÖLÇÜLEMEDİ" idi):** etiketsiz `main` push'u `c43c828..3d6e9ef` sonrası `3d6e9ef` check-runs: `kapilar` (Linux) success 17:10:59Z, `kapilar-windows` success 17:12:59Z, `kor-kapi` success 17:10:44Z; Cowork bağımsız temiz klon (Linux, Python 3.13) `kapilar.py` rc=0, Y1 mutantı rc=1. Release kapısı yalnız Linux'u bekler: kırmızı Windows Release'i durdurmaz (tasarım; Y2 kapsamı).
 - **Release kapısının GERÇEK bir etiket koşusunda davranışı ÖLÇÜLEMEDİ** (bu dilimde etiket atılmaz): karar fixture + 5 mutant + canlı GitHub verisiyle ölçüldü (kırmızı commit KIRMIZI, yeşil commit YEŞİL, GitHub'da olmayan SHA ÖLÇÜLEMEDİ); `release.yml`'in kendisi bir etiket push'unda koşmadı; bekleme süresi/zaman aşımı ve `GITHUB_TOKEN`'ın `checks: read` ile check-runs'ı okuması gerçekte denenmedi (yerelde kullanıcı belirteci). Kapı YALNIZ `kapilar` Linux işine bakar (DILIM kararı): `kapilar-windows` ve `kor-kapi` kırmızı olsa da Release açılır.
 - **claude.ai'nin 13 dosyalı `araclar/` zip'ini kabulü ÖLÇÜLMEDİ:** zip bir dosya büyüdü (`calisma_yeri.py`); 12 dosyalısı v2.14.2'de kabul edildi (Cowork ölçümü).
 - **`php_oz_*` hâlâ sistem geçici dizinine yazar** (kapsam dışı, adlı istisna): `php_kapisi.py --pozitif-kontrol` 2533 `gettempdir` çağrısı kaydetti; normal yol `php_kapisi.py --hedef <dizin>` 0 kayıt. `bulgu_kapisi.py` (Y3) 0.

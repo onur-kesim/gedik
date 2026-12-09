@@ -26,6 +26,18 @@ a suggested patch. ("gedik" is Turkish for *a breach in a fortress wall.*)
   targets — is now resolved **for Cyber-Verification-Program-approved accounts** (3/3 delivered
   after approval; ~2/6 delivered without). No general "better than X" claim is made: the detection edge
   is real, the delivery edge is account-dependent.
+- **v2.14.3 (fix for the red CI of v2.14.2; releases now wait for green) is measured** (2026-12-09). v2.14.2 shipped with
+  red CI: a self-test assumed the git-ignored `_calisma/` folder existed, which is true on the author's machine and false
+  on a clean checkout, and the release workflow published anyway. Fixed: one helper creates the work folder (clean clone:
+  gates exit 0; removing the fix turns them red again); the release job now opens a Release only when the `kapilar` (Linux)
+  check is green on the same commit; `bulgu_kapisi.py` no longer writes to the system temp folder. Measured: GitHub CI on
+  the release commit `3d6e9ef` green on Linux, Windows and the blind-gate check; an independent clean clone on Linux
+  (Python 3.13) exits 0. v2.14.2's own record stands: its CI was red, its zip was accepted by claude.ai and its field re-run
+  passed.
+  ⚠️ **Not in this release:** the release gate has not yet run on a real tag (measured on fixtures, 5 mutants and live
+  GitHub data); it waits for Linux only, a red Windows check does not block a release; the `php_oz_*` self-tests still
+  write to the system temp folder (named exception); claude.ai accepting the 13-file `araclar/` zip is not measured yet;
+  the skill text did not change, so model behaviour and field results carry over from v2.14.2 unmeasured.
 - **v2.14.2 (repeat-prevention gates + second real-site fixes) is measured only on local fixtures** (2026-12-08; mechanical
   checks, no model runs). Why: in two days 8 defects surfaced, three classes bit twice; the tests had been written from each
   fix's own description, not from real data or the real platform (the `/wp-json/` false STOP was already in the first field

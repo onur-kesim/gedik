@@ -26,6 +26,17 @@ ve yama önerisiyle gelir.
   kesilmesi — artık **Cyber Verification Program onaylı hesaplar için** çözüldü (onay sonrası
   3/3 teslim; onaysız ~2/6 teslim). Genel "X'ten daha iyi" iddiası yok: tespit üstünlüğü gerçek,
   teslim üstünlüğü hesaba bağlı.
+- **v2.14.3 (v2.14.2'nin kırmızı CI düzeltmesi; yayın artık yeşili bekler) ölçüldü** (2026-12-09). v2.14.2 kırmızı CI ile
+  çıktı: bir öz-test git'e girmeyen `_calisma/` klasörünün var olduğunu varsayıyordu; yazarın makinesinde doğru, temiz
+  checkout'ta yanlış. Release iş akışı yine de yayımladı. Düzeltildi: çalışma klasörünü tek bir yardımcı oluşturur (temiz
+  klonda kapılar 0 ile biter; düzeltme geri alınınca yine kırmızı); Release ancak aynı commit'te `kapilar` (Linux) yeşilse
+  açılır; `bulgu_kapisi.py` artık sistem geçici dizinine yazmaz. Ölçüldü: yayın commit'i `3d6e9ef` için GitHub CI Linux,
+  Windows ve kör-kapı kontrolünde yeşil; bağımsız temiz klon (Linux, Python 3.13) 0 ile bitti. v2.14.2'nin kendi kaydı
+  geçerli: CI'ı kırmızıydı, zip'i claude.ai'ce kabul edildi, saha tekrarı geçti.
+  ⚠️ **Bu sürümde HAYIR:** Release kapısı henüz gerçek bir etikette koşmadı (fixture, 5 mutant ve canlı GitHub verisiyle
+  ölçüldü); yalnız Linux'u bekler, kırmızı Windows Release'i durdurmaz; `php_oz_*` öz-testleri hâlâ sistem geçici dizinine
+  yazar (adlı istisna); claude.ai'nin 13 dosyalı `araclar/` zip'ini kabulü henüz ölçülmedi; skill metni değişmedi, model
+  davranışı ve saha sonuçları v2.14.2'den ölçülmeden taşınır.
 - **v2.14.2 (tekrar önleyici kapılar + ikinci gerçek site düzeltmeleri) yalnız yerel fixture'da ölçüldü** (2026-12-08;
   mekanik kontroller, model koşusu yok). Neden: iki günde 8 kusur çıktı, üç sınıf iki kez ısırdı; testler her düzeltmenin
   kendi tarifinden yazılmıştı, gerçek veriden ve gerçek platformdan değil (`/wp-json/` yanlış DUR'u ilk saha günlüğünde
