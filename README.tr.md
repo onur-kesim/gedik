@@ -26,6 +26,20 @@ ve yama önerisiyle gelir.
   kesilmesi — artık **Cyber Verification Program onaylı hesaplar için** çözüldü (onay sonrası
   3/3 teslim; onaysız ~2/6 teslim). Genel "X'ten daha iyi" iddiası yok: tespit üstünlüğü gerçek,
   teslim üstünlüğü hesaba bağlı.
+- **v2.15.0 (ele geçirilmiş WordPress için olay izi) yalnız sahte fixture'larla ölçüldü** (2026-12-09; mekanik kontroller,
+  model koşusu yok). Neden: gerçek bir hacklenmiş sitede gedik'in pasif koşusu saldırganın nasıl girdiğini söyleyemedi; o
+  kanıt sunucuda durur. Yeni: olay izi kipi (kullanıcı "hacklendi" der ya da olay sonrası yedek verirse) kalıcılığın
+  saklandığı dört katmana bakar (dosya, `mu-plugins`, zamanlanmış iş, veritabanı) ve her katmana BULUNDU / YOK / ÖLÇÜLEMEDİ
+  yazar; salt-okuma, yalnız ad ve sayı basar. `araclar/gunluk_tara.py` erişim günlüğünde REST toplu çağrıları (+207), araç
+  User-Agent'larını, `uploads/`'a POST'ları ve kısa parametreli GET'leri sayar; çıktı sayı ve satır numarasıdır, ham satır
+  asla. Üç yeni kilitli cümle: olay sonrası yedeğe dönmek kalıcılığı geri getirebilir; dört katmanın hepsi temizlenmedikçe
+  shell geri dönebilir; giriş yolu yalnız sunucu kanıtıyla yazılır. Sabit CVE tablosu yok: adı bilinen kampanya (wp2shell)
+  örnektir, sürüm aralığı üreticinin advisory'sinden gelir. Ölçüldü: `b967dc0` için GitHub CI yeşil (Linux, Windows,
+  kör-kapı); bağımsız temiz klon (Linux) 0 ile bitti.
+  ⚠️ **Bu sürümde HAYIR:** gerçek bir ele geçirilmiş sitede henüz koşmadı (yanlış-pozitif / yanlış-negatif oranı
+  bilinmiyor; isabetler sinyaldir, hüküm değil); sistem crontab'ı site yedeğinin içinde yoktur; araç User-Agent listesi
+  sabit, özel bir UA (ör. `wp2shell/1.0`) bu desenle işaretlenmez; yalnız düz `mysqldump` ve common/combined günlük
+  kapsanır; claude.ai'nin 14 dosyalı `araclar/` zip'ini kabulü henüz ölçülmedi.
 - **v2.14.3 (v2.14.2'nin kırmızı CI düzeltmesi; yayın artık yeşili bekler) ölçüldü** (2026-12-09). v2.14.2 kırmızı CI ile
   çıktı: bir öz-test git'e girmeyen `_calisma/` klasörünün var olduğunu varsayıyordu; yazarın makinesinde doğru, temiz
   checkout'ta yanlış. Release iş akışı yine de yayımladı. Düzeltildi: çalışma klasörünü tek bir yardımcı oluşturur (temiz

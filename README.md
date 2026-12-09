@@ -26,6 +26,20 @@ a suggested patch. ("gedik" is Turkish for *a breach in a fortress wall.*)
   targets — is now resolved **for Cyber-Verification-Program-approved accounts** (3/3 delivered
   after approval; ~2/6 delivered without). No general "better than X" claim is made: the detection edge
   is real, the delivery edge is account-dependent.
+- **v2.15.0 (incident trace for a compromised WordPress) is measured only on synthetic fixtures** (2026-12-09; mechanical
+  checks, no model runs). Why: on a real hacked site gedik's passive run could not say how the attacker got in; that
+  evidence lives on the server. New: an incident-trace mode (when the user says the site was hacked, or hands over a
+  post-incident backup) checks four layers where persistence hides (files, `mu-plugins`, scheduled jobs, database) and
+  writes FOUND / NONE / NOT MEASURED per layer, read-only, printing names and counts only; `araclar/gunluk_tara.py` scans an
+  access log for REST batch calls (+207), tool user-agents, POSTs into `uploads/` and short-parameter GETs, and outputs
+  counts and line numbers, never the raw line. Three new locked sentences: restoring a post-incident backup can bring
+  persistence back; a shell can return unless all four layers are cleaned; the entry path is written only from server
+  evidence. No fixed CVE table: a named campaign (wp2shell) is an example, version ranges come from the vendor advisory.
+  Measured: GitHub CI green on `b967dc0` (Linux, Windows, blind-gate); an independent clean clone (Linux) exits 0.
+  ⚠️ **Not in this release:** no run on a real compromised site yet (false-positive / false-negative rate unknown; hits
+  are signals, not verdicts); the system crontab is never inside a site backup; the tool user-agent list is fixed, so a
+  custom one (e.g. `wp2shell/1.0`) is not flagged by that pattern; only plain `mysqldump` and common/combined logs are
+  covered; claude.ai accepting the 14-file `araclar/` zip is not measured yet.
 - **v2.14.3 (fix for the red CI of v2.14.2; releases now wait for green) is measured** (2026-12-09). v2.14.2 shipped with
   red CI: a self-test assumed the git-ignored `_calisma/` folder existed, which is true on the author's machine and false
   on a clean checkout, and the release workflow published anyway. Fixed: one helper creates the work folder (clean clone:
