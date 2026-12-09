@@ -34,10 +34,12 @@ a suggested patch. ("gedik" is Turkish for *a breach in a fortress wall.*)
   the release commit `3d6e9ef` green on Linux, Windows and the blind-gate check; an independent clean clone on Linux
   (Python 3.13) exits 0. v2.14.2's own record stands: its CI was red, its zip was accepted by claude.ai and its field re-run
   passed.
-  ⚠️ **Not in this release:** the release gate has not yet run on a real tag (measured on fixtures, 5 mutants and live
-  GitHub data); it waits for Linux only, a red Windows check does not block a release; the `php_oz_*` self-tests still
-  write to the system temp folder (named exception); claude.ai accepting the 13-file `araclar/` zip is not measured yet;
-  the skill text did not change, so model behaviour and field results carry over from v2.14.2 unmeasured.
+  Also measured on the real `v2.14.3` tag: the Release was published only after the Linux check turned green, and
+  claude.ai accepted the 13-file `araclar/` zip (the synced copy equals the Release zip).
+  ⚠️ **Not in this release:** a real tag on a RED commit has only been simulated (fixtures, 5 mutants); the gate waits
+  for Linux only, a red Windows check does not block a release; the `php_oz_*` self-tests still write to the system
+  temp folder (named exception); the skill text did not change, so model behaviour and field results carry over from
+  v2.14.2 unmeasured.
 - **v2.14.2 (repeat-prevention gates + second real-site fixes) is measured only on local fixtures** (2026-12-08; mechanical
   checks, no model runs). Why: in two days 8 defects surfaced, three classes bit twice; the tests had been written from each
   fix's own description, not from real data or the real platform (the `/wp-json/` false STOP was already in the first field
