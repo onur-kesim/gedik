@@ -96,7 +96,7 @@ Sayaç: GitHub yıldız/fork sayısı (`gh api repos/onur-kesim/gedik --jq '{sta
 - [x] ürün deseni ve sayaç yazıldı
 - [x] profil seçildi (yazilim), bloğu eklendi; profilin KUR ekleri Dilim 1/2 PR'ında kapanacak
 - [x] araç haritası çıkarıldı
-- [ ] README iskeleti: NE TESLİM EDİLMEDİ ilk başlık — Dilim 1+2 tamamlanınca (İş emri §3)
+- [x] README iskeleti: NE TESLİM EDİLMEDİ ilk başlık (2026-12-12 ölçüldü: README.md ve README.tr.md ilk H2)
 ### ARAÇ HARİTASI (çıkarıldı: 2026-09-29 · kurulu/değil burada yazılmaz, aşamaya girince ölçülür)
 | Aşama | İhtiyaç | Araç | Yoksa |
 |---|---|---|---|
