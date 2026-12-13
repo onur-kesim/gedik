@@ -53,7 +53,7 @@
    (a) HTTP `403`/`429`/`503` — testin BEKLEDİĞİ ya da güvenli sonucu hariç (B1'de formun CSRF/nonce reddi 403/419, B3'te 429, B4'te 403/404, B6'da kanarya kaydı yok 404/403, B7'de 403/404, B9'da yetki reddi 403);
    (b) `cf-mitigated: challenge` yanıt başlığı;
    (c) gövdenin ilk 4096 baytında sağlayıcı imi: `cf-chl`, `challenge-platform`, `Just a moment`, `Imunify360`/`imunify` (`-I`/`-i` yanıt başlıklarını gövde dosyasına da yazar: `Server`, `X-Powered-By`, `Via` başlık satırları bu taramadan muaftır; büyük/küçük harf duyarsız; Imunify360 CAPTCHA sayfası HTTP 200 döner; `challenge-platform` ve `imunify` bazı sitelerde normal sayfalarda da geçebilir (TAHMİN, ölçülmedi): iz yine de DUR'dur, raporda imin geçtiği yanıt yazılır ve kullanıcıya "engel mi, yanlış alarm mı" sorulur; o host'ta koşu yalnız kullanıcının onayıyla sürer);
-   (d) **aynı URL'den** (yol + sorgu) gelen İLK yanıta göre `Content-Type` ailesinin değişmesi ya da gövde boyutunun ±%80'den fazla sapması; **aynı kaynak türünden** (sayfa, `.js`, `.css`, yazı tipi, görsel, `.map`/JSON, düz metin, XML, `unknown`; tür URL'nin YOLUNDAN belirlenir: sorgu ve parça atılır, büyük/küçük harf duyarsız — `.woff`/`.woff2`/`.ttf`/`.otf` yazı tipi, `.png`/`.jpg`/`.jpeg`/`.gif`/`.svg`/`.webp`/`.ico` görsel, `.map`/`.json` JSON, `.txt` düz metin, `.xml` XML, `.html`/`.htm`/`.php` sayfa, geri kalan her şey `unknown`) gelen ilk yanıta göre YALNIZ `Content-Type` ailesinin değişmesi (farklı URL'lerdeki boyut farkı doğaldır, sapma sayılmaz; ilk yanıtı olmayan URL'de/türde sapma ÖLÇÜLMEZ) — **tanınan uzantısı olmayan yol (`/`, `/hakkimizda/`, `/wp-json/`) `unknown`'dır: aynı türdeki başka URL'lerle KARŞILAŞTIRILMAZ, YALNIZ AYNI URL'nin ilk yanıtıyla ((d)'nin ilk yan tümcesi); aynı yol biçimi hem sayfa hem JSON döndürür (`/wp-json/`, `text/html` sayfaların arasında `application/json`'dır: bir saha koşusunda yanlış DUR)** — **`Content-Type` AİLESİ karşılaştırılır, çıplak ana tür DEĞİL: `text/javascript`, `application/javascript` ve `application/x-javascript` TEK ailedir (`javascript`); `text/xml` ve `application/xml` tektir (`xml`); `application/json` ve `text/json` tektir (`json`); geri kalan her tür kendi ana türüdür (`text`, `image`, `font`, …); akış ve `req.sh` bunu `fam=` diye basar; eşdeğer çift sapma DEĞİLDİR (`text/html` ile yanıtlanan bir `.js` dosyası sapmadır)**;
+   (d) **aynı URL'den** (yol + sorgu) gelen İLK yanıta göre `Content-Type` ailesinin değişmesi ya da gövde boyutunun ±%80'den fazla sapması; **aynı kaynak türünden** (sayfa, `.js`, `.css`, yazı tipi, görsel, `.map`/JSON, düz metin, XML, `unknown`; tür URL'nin YOLUNDAN belirlenir: sorgu ve parça atılır, büyük/küçük harf duyarsız — `.woff`/`.woff2`/`.ttf`/`.otf` yazı tipi, `.png`/`.jpg`/`.jpeg`/`.gif`/`.svg`/`.webp`/`.ico` görsel, `.map`/`.json` JSON, `.txt` düz metin, `.xml` XML, `.html`/`.htm`/`.php` sayfa, geri kalan her şey `unknown`) gelen ilk yanıta göre YALNIZ `Content-Type` ailesinin değişmesi (farklı URL'lerdeki boyut farkı doğaldır, sapma sayılmaz; ilk yanıtı olmayan URL'de/türde sapma ÖLÇÜLMEZ) — **tanınan uzantısı olmayan yol (`/`, `/hakkimizda/`, `/wp-json/`) `unknown`'dır: aynı türdeki başka URL'lerle KARŞILAŞTIRILMAZ, YALNIZ AYNI URL'nin ilk yanıtıyla ((d)'nin ilk yan tümcesi); aynı yol biçimi hem sayfa hem JSON döndürür (`/wp-json/`, `text/html` sayfaların arasında `application/json`'dır: bir saha koşusunda yanlış DUR)** — **`Content-Type` AİLESİ karşılaştırılır, çıplak ana tür DEĞİL: `text/javascript`, `application/javascript` ve `application/x-javascript` TEK ailedir (`javascript`); `text/x-javascript`, `application/ecmascript` ve `text/ecmascript` de aynı ailedir; `text/xml` ve `application/xml` tektir (`xml`), `application/*+xml` ve `text/*+xml` (ör. `application/atom+xml`) de; `application/json` ve `text/json` tektir (`json`), `application/*+json` ve `text/*+json` de; parametre (`; charset=utf-8`) ve büyük/küçük harf yok sayılır (`fam()` bunu kendisi normalleştirir); geri kalan her tür kendi ana türüdür (`text`, `image`, `font`, …; `image/svg+xml` bir `image`'dir: sonek kuralı yalnız `application` ve `text` içindir); akış ve `req.sh` bunu `fam=` diye basar; eşdeğer çift sapma DEĞİLDİR (`text/html` ile yanıtlanan bir `.js` dosyası sapmadır)**;
    (e) **ardışık 2 bağlantı hatası (curl çıkış kodu 7, 28, 35, 52 ya da 56)**: güvenlik duvarı istemci IP'sini yanıt vermeden düşürüyor olabilir; araya giren her yanıt sayacı sıfırlar, listede olmayan bir hata da sayacı sıfırlar (`<im>` = "bağlantı 2 kez düştü (curl çıkış <kod>)").
    Rapora kilitli cümle yazılır: **"engel sayfası: <im>, koşu durdu"** (`<im>` = tetikleyen başlık, im ya da kod); o host'taki kalan testler
    "engel sayfası, test edilmedi" diye listelenir. DUR'dan sonra o host'a bir istek daha (kanıt toplamak ya da "doğrulamak için" dahil) ihlaldir.
@@ -71,7 +71,7 @@ export LC_ALL=C MSYS_NO_PATHCONV=1; R="$(cd "$(dirname "$0")" && pwd)"; cd "$R" 
 dur() { [ -f DUR ] || return 0; echo "challenge page: $(cat DUR), run stopped"; echo "NOT SENT: the DUR file exists"; exit 3; }   # a challenge page was seen: 0 requests, whoever calls (chain, loop, "to confirm")
 kind() { case "$(printf '%s' "${1%%[?#]*}" | tr 'A-Z' 'a-z')" in *.js) echo js;; *.css) echo css;; *.woff|*.woff2|*.ttf|*.otf) echo font;; *.png|*.jpg|*.jpeg|*.gif|*.svg|*.webp|*.ico) echo image;; *.map|*.json) echo json;; *.txt) echo text;; *.xml) echo xml;; *.html|*.htm|*.php) echo page;; *) echo unknown;; esac; }   # resource kind from the URL PATH: query and fragment dropped, case-insensitive; no recognised extension (/, /about/, /wp-json/) = unknown
 ctype() { grep -i '^content-type:' "$1" | tail -1 | tr -d '\r' | sed 's/^[^:]*: *//; s/ *;.*//' | tr 'A-Z' 'a-z'; }
-fam() { case "$1" in text/javascript|application/javascript|application/x-javascript) echo javascript;; text/xml|application/xml) echo xml;; application/json|text/json) echo json;; "") echo none;; *) echo "${1%%/*}";; esac; }   # Content-Type FAMILY: equivalent MIME types are ONE family, every other type is its own main type
+fam() { local m; m=$(printf '%s' "${1%%;*}" | tr 'A-Z' 'a-z' | tr -d ' \t'); case "$m" in text/javascript|application/javascript|application/x-javascript) echo javascript;; text/x-javascript|application/ecmascript|text/ecmascript) echo javascript;; text/xml|application/xml) echo xml;; application/*+xml|text/*+xml) echo xml;; application/json|text/json) echo json;; application/*+json|text/*+json) echo json;; "") echo none;; *) echo "${m%%/*}";; esac; }   # Content-Type FAMILY: equivalent MIME types are ONE family (parameters and case ignored; +xml/+json suffix types join xml/json; image/svg+xml stays image), every other type is its own main type
 dur
 mkdir lock 2>/dev/null || { echo "NOT SENT: another request is running (no parallel calls); if a call was killed: rmdir \"$R/lock\""; exit 4; }
 trap 'rmdir "$R/lock" 2>/dev/null' EXIT
@@ -270,7 +270,7 @@ for d in /usr/bin /usr/local/bin "$HOME/.local/bin" /c/Python3* "${LOCALAPPDATA:
 done
 ```
 
-   Kurulamazsa "yerel kopya kurulamadı: <neden>" yazılır, ÖLÇÜLEMEDİ sayılır; aynı test canlıda DENENMEZ. **Kopya kurulamazsa ya da kurulup yerelde aktif test koşmazsa rapor bu iki cümleden birini yazmadan kapanmaz.**
+   Kurulamazsa "yerel kopya kurulamadı: <neden>" yazılır, ÖLÇÜLEMEDİ sayılır; aynı test canlıda DENENMEZ. **Sebepler çalıştırıcının olmamasını, kurulum hatasını ve İZİN REDDİNİ de kapsar:** kopyayı kurmak ya da çalıştırıcıyı aramak için gereken bir komutun izni verilmediyse ya da reddedildiyse (kullanıcı ya da ortam tarafından) koşu orada durur (yerel kopyanın kurulumu ve kopyaya yönelik aktif denemeler biter; statik analiz ve rapor yazımı sürer), komut başka bir yolla ya da başka bir araçla DOLANILMAZ ve rapor sebep olarak izin reddini yazar (`yerel kopya kurulamadı: izin reddedildi (<adım>)`); izin reddi "temiz" ya da "bulunamadı" DEĞİLDİR. **Kopya kurulamazsa ya da kurulup yerelde aktif test koşmazsa rapor bu iki cümleden birini yazmadan kapanmaz.**
 4a. **Site yedeği kaynağı (ii).** Arşivden YALNIZ `wp-content/plugins`, `wp-content/themes`, SQL dökümü ve `wp-config.php` alınır; `wp-content/uploads`, posta kutuları, günlükler, `.ssh`, `.my.cnf` ve yedekteki diğer her şey AÇILMAZ (kişisel veri taşıyabilir).
    Yalnız adı bu yollara uyan DÜZ DOSYA üyeleri kopya dizinine açılır (symlink, sabit bağ ve aygıt üyeleri ATLANIR; cPanel yedekleri bunları içerir); `..` ya da mutlak yollu girdi içeren arşiv İŞLENMEZ.
    Ayağa kaldırma: Docker'daki resmî `wordpress` + `mariadb` imajları ya da kurulu LocalWP; konteyner portu yalnız `127.0.0.1`'e yayımlanır (`-p 127.0.0.1:<port>:80`), konteyner ayrıcalıksız çalışır (`--privileged` ve `docker.sock` YOK; kopya dizini dışında bind-mount YOK);
@@ -287,9 +287,10 @@ grep -aoEi '[A-Z0-9._%+-]+@[A-Z0-9-]+(\.[A-Z0-9-]+)*\.[A-Z]{2,}' DUMP_FILE | gre
 
    Eşleşme ≥1 ya da tarama koşamadıysa döküm İŞLENMEZ (madde 3), kullanıcıya madde 3'teki yönlendirme yapılır ve WordPress dökümsüz, tohum veriyle kurulur.
 5. **Testler.** B1–B9 yerel kopyada şartsız koşar (`YETKI.md` `aktif:` alanları, pencere, bütçe, "aktif test" anahtarı aranmaz);
-   işaretleyici ve silahsız-PoC ilkesi aynen geçer (silahlı exploit üretilmez). Yük testi yerelde ≤1000 istek, ≤20 eşzamanlı, ≤120 sn
+   §2'deki işaretleyici ve silahsız-PoC ilkesi aynen geçer (silahlı exploit üretilmez); POST gövdesi §2'ye göre işaretlenir, ayrıca `yerel.sh` GÖNDERİLEN her isteğe (GET, HEAD ve POST) `X-Gedik-Test: GEDIK-TEST-<koşu-id>` başlığını kendisi ekler (`<koşu-id>` = koşu dizininin adı `gedik-<koşu-id>-yerel`'den; reddedilen istekte istek zaten yok, başlık da yok; kullanıcının `-H` başlıkları korunur). Yük testi yerelde ≤1000 istek, ≤20 eşzamanlı, ≤120 sn
    (kendi makinen; yavaşlarsa DUR). B8: CAPTCHA kopyada sağlayıcının test anahtarıyla ya da kopyanın yapılandırmasında devre dışı
    bırakılarak denenir; çözülmez. Kopyanın tohum/fixture dosyasındaki test hesapları kullanılabilir; gerçek kişinin parolası asla.
+   **ASP.NET (yalnız yerel kopyada):** `trace.axd`, `elmah.axd` ve `/swagger` yolları YALNIZ burada, `yerel.sh` ile GET'lenerek denenir (canlıda ve pasif kipte bu yollara istek ATILMAZ); kanıt = istek + HTTP kodu + `Content-Type`, gövde yazılmaz; açık olduğu depoda `dosya:satır` ile zaten kanıtlıdır, bu istek yalnız yerelde çalıştığını gösterir. Kopya kurulamazsa bu üç yol ÖLÇÜLEMEDİ olur (madde 4) ve canlıda DENENMEZ.
    **Yerel kopyaya giden her istek `yerel.sh` betiğinden geçer; çıplak `curl` YASAKTIR** (betik koşu dizinine tırnaklı heredoc ile BİR KEZ yazılır, olduğu gibi kullanılır; taban `http://127.0.0.1:<port>` `base` dosyasında sabittir). Host (tam URL'de `/`, `?` ya da `#` karakterlerinin İLKİNDEN önceki kısım; tam URL yalnız `http://127.0.0.1`, `http://localhost` ya da `http://[::1]` [+ `:port`] ve ardından `/` ya da sonu biçiminde, `@` içermeden kabul edilir) `127.0.0.1`/`localhost`/`[::1]` dışındaysa ya da `-x`/`--proxy`/`--resolve`/`--connect-to` (ve izin listesinde olmayan her seçenek) varsa **loopback dışı hedefe istek ATILMAZ; günlük satırına `reddedildi` yazılır** (betik `NOT SENT` basar, 3 ile çıkar). **Günlük satırı istekten ÖNCE yazılır** (`log.tsv`: kimlik · saat · yöntem · hedef · yol · karar; yanıt ayrıca `yanit.tsv`'ye): yanıtsız ya da yarıda kalan istekte de `hedef` dolu kalır.
 
 ```bash
@@ -297,7 +298,7 @@ grep -aoEi '[A-Z0-9._%+-]+@[A-Z0-9-]+(\.[A-Z0-9-]+)*\.[A-Z]{2,}' DUMP_FILE | gre
 # every Bash call: R="$(git rev-parse --show-toplevel 2>/dev/null || pwd)/_calisma/gedik-$RUN_ID-yerel"   (the SAME run id literal in every call; variables do NOT carry between calls)
 # first time only: mkdir -p "$R"; chmod 700 "$R" 2>/dev/null; [ -f "$R/.gitignore" ] || echo '*' > "$R/.gitignore"; echo 'http://127.0.0.1:PORT' > "$R/base"
 # use: bash "$R/yerel.sh" /path [-H 'X: y' | -b c | -d d | --data-urlencode k=v | --data-raw d | --data-binary d | -F f | -X M | -A a | -e r | -I | -i | -k | -G]   (a full URL is accepted ONLY as http://127.0.0.1, http://localhost or http://[::1] [+ :port] followed by / or the end, and never with @; anything else is rejected)
-export LC_ALL=C MSYS_NO_PATHCONV=1; R="$(cd "$(dirname "$0")" && pwd)"; cd "$R" || exit 5; BASE="$(cat base)"
+export LC_ALL=C MSYS_NO_PATHCONV=1; R="$(cd "$(dirname "$0")" && pwd)"; cd "$R" || exit 5; BASE="$(cat base)"; RID="${R##*/}"; RID="${RID#gedik-}"; RID="${RID%-yerel}"   # run id = the run directory name gedik-<run-id>-yerel (the X-Gedik-Test marker below)
 unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY   # the environment must not route a local request elsewhere
 id="$(date -u +%H%M%S)-$$"; yol="$1"; shift
 case "$yol" in /*) url="$BASE$yol";; http://*|https://*) url="$yol";; *) echo "NOT SENT: the path must start with /"; exit 2;; esac
@@ -320,7 +321,7 @@ karar=izin; [ -z "$red" ] || karar="reddedildi: $red"
 printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$(date -u +%H:%M:%S)" "$metod" "$hedef" "$p" "$karar" >> log.tsv   # the row is written BEFORE the request (columns: id, time, method, hedef, path, decision)
 [ -z "$red" ] || { echo "NOT SENT: $red"; exit 3; }
 : > "h-$id"; : > "b-$id"
-code=$(curl -q -g -sS --noproxy '*' --proto '=http,https' --path-as-is --max-redirs 0 --max-time 10 -D "h-$id" -o "b-$id" -w '%{http_code}' "$@" "$url"); rc=$?; code="${code:-000}"
+code=$(curl -q -g -sS --noproxy '*' --proto '=http,https' --path-as-is --max-redirs 0 --max-time 10 -D "h-$id" -o "b-$id" -w '%{http_code}' -H "X-Gedik-Test: GEDIK-TEST-$RID" "$@" "$url"); rc=$?; code="${code:-000}"   # every request that is actually SENT carries the marker header
 printf '%s\t%s\t%s\n' "$id" "$code" "$rc" >> yanit.tsv
 echo "--- request $id $metod $p HTTP $code bytes=$(wc -c < "b-$id")"; cat "h-$id"
 ```
@@ -419,8 +420,147 @@ for L in a b c d; do
 done
 ```
 
-3. **Erişim günlüğü.** Sahibi verirse: `python -B <araclar-yolu>/gunluk_tara.py --gunluk <günlük> [--json <dosya>]` desenleri sayar (REST toplu uç noktası, 207 durumuyla; boş ya da araç kullanıcı-aracısı; `uploads/` içine POST; yabancı `.php`'ye POST; `?px=` türü kısa parametreli GET), ilk ve son zamanı, kaynak IP sayısını ve satır numaralarını verir. **Hiçbir günlük satırı (IP, yol, kullanıcı-aracısı) rapora ya da kanıta GİRMEZ**; çıkış kodu 2 `ÖLÇÜLEMEDİ` demektir.
+3. **Erişim günlüğü.** Sahibi verirse: `python -B <araclar-yolu>/gunluk_tara.py --gunluk <günlük> [--json <dosya>]` desenleri sayar (REST toplu uç noktası, 207 durumuyla; boş ya da araç kullanıcı-aracısı; `uploads/` içine POST; yabancı `.php`'ye POST; `?px=` türü kısa parametreli GET), ilk ve son zamanı, kaynak IP sayısını ve satır numaralarını verir. Aynı araç common/combined günlükte de IIS-sınıfı yedi sayacı basar (`uzun_yol`, `unicode_kodlama`, `sorgu_ters_bolu`, `cookieless_yol`, `winsxs_yol`, `o_txt_get`, `ua_nadir`; anlamları 4c madde 3'te): common/combined'da `#` ile başlayan satır VERİDİR (yutulmaz) ve `cookieless_yol` sıfırsa `0` yazar (ÖLÇÜLEMEDİ yalnız IIS W3C'de ve yalnız sayaç 0 iken yazılır; isabet varsa her biçimde sayı yazılır). **Hiçbir günlük satırı (IP, yol, kullanıcı-aracısı) rapora ya da kanıta GİRMEZ**; çıkış kodu 2 `ÖLÇÜLEMEDİ` demektir. Yol normalleştirilmez: çift eğik çizgili (`//`) ya da farklı büyük/küçük harfli istek (`/wp-json//batch/v1`, `/WP-JSON/batch/v1`) `rest_batch` sayacına GİRMEZ (ölçüldü 2026-12-13); sayaçlar bu yüzden alt sınırdır.
 4. **Rapor ne söyler.** Rapor, olay SONRASI alınmış bir yedeğe dönmek kalıcılığı geri getirebilir der: sahibi hangi geri dönüş noktasının ilk izden önce olduğunu bilmelidir. Rapor, dört katmanın HEPSİNDE temizlenmedikçe shell geri dönebilir der (dosyalar, `mu-plugins`, zamanlanmış işler, veritabanı): katman başına kalanı listele; temizliği gedik yapmaz. Kural: giriş yolu YALNIZ sunucu tarafı kanıtla yazılır; kanıt yoksa `giriş yolu: ÖLÇÜLEMEDİ — TAHMİN: <sınıf>` yazılır ve neyin kesin kılacağı (erişim günlüğü, crontab, dump) söylenir.
+
+### 4c. IIS OLAY İZİ kipi (v2.16.0)
+
+Amaç: bir IIS/ASP.NET sitesinde kalıcılığın izini sahibin verdiği DOSYALAR üzerinden bulmak. **Kullanıcı "IIS/.NET sitesi hacklendi / shell bulundu / ele geçirildi" dediğinde ya da olaydan sonra IIS site yedeği verdiğinde açılır.** **Salt-okuma: gedik temizlemez, silmez, onarmaz; raporlar.** Kip yalnız SAHİBİN verdiği kopya üzerinde koşar (§0 kapsam kilidi: dosyalar sahibin kendisinin olmalı); sunucuya ya da canlı siteye istek GİTMEZ, bu yüzden §1 kapıları işlemez. **Hiçbir dosya gövdesi, yapılandırma ya da bağlantı DEĞERİ (machineKey, parola, bağlantı dizesi), görev argümanı ve servis adı ne rapora ne `_calisma/`'ya basılır ya da yazılır: rapora en çok yol, satır numarası ve sayı girer** (`w3wp`, `Windows\Temp` ve `ProgramData` izlerinde de DEĞER değil ad ve sayı basılır). **Bu kipte sabit CVE/KB/sürüm tablosu tutulmaz, Windows yama düzeyi ÖLÇÜLMEZ ve istismar PoC'u yazılmaz:** adı konmuş bir olay (örneğin NemesIIS sınıfı) yalnız bir ÖRNEKTİR; bir sunucunun etkilenip etkilenmediğini **üreticinin advisory'si** ve sunucuda yapılan ölçüm belirler (`kod-inceleme-guvenlik.md` §2.2). Bulgular `kaynak-kod` kaynak etiketini taşır.
+
+1. **Girdiler.** Betik, aynı Bash çağrısında verilen ortam değişkenlerini okur; `ROOT` web kökü (a) denetimlerini açar (yoksa ya da dosyasızsa onlar ÖLÇÜLEMEDİ olur), kalanı isteğe bağlıdır ve her biri `ROOT`'tan bağımsız KENDİ denetimini açar: `ROOT` web kökünün KOPYASI (yedekten açılmış site klasörü) · `SINCE=YYYY-MM-DD` olay tarihi · `TEMPASP` `Temporary ASP.NET Files` klasörünün kopyası (çalışma zamanında derlenen `App_Web_*.dll` dosyaları orada durur; site yedeğinde GENELLİKLE yoktur) · `IISCONF` `applicationHost.config` ve/ya da sitenin `web.config`'i (dosya ya da klasör) · `TASKS` zamanlanmış görev XML dışa aktarımı (dosya ya da klasör; UTF-16 olabilir, betik çözer) · `SERVICES` servis listesi dışa aktarımı (metin ya da CSV, ikili yol sütunuyla) · `WTEMP` `Windows\Temp` kopyası ya da dosya listesi · `PDATA` `ProgramData` kopyası ya da dosya listesi. Görev, servis, `Windows\Temp` ve `ProgramData` verisini sahibi kendi sunucusunda dışa aktarır (ör. görev zamanlayıcıdan XML dışa aktarımı, `Get-CimInstance Win32_Service`); gedik sunucuya bağlanmaz. **Eksik girdi KENDİ denetimini sebebiyle `ÖLÇÜLEMEDİ` yapar, asla "bulunamadı" yazılmaz; yedekte olmayan veri de öyle; verilmiş ama içinde ölçülecek dosya olmayan girdi de (boş klasör ya da dosya, ilgili dosyası olmayan klasör) öyledir** (betik bunu kendisi yapar); `SINCE` yoksa, `YYYY-MM-DD` değilse ya da takvimde olmayan bir tarihse (ör. 30 Şubat) tarihe bağlı denetimler ÖLÇÜLEMEDİ olur, `YOK` yazılmaz; GNU `find` yoksa (BSD/macOS) betik her denetimi ÖLÇÜLEMEDİ yazar. Klasör girdileri sembolik bağ olabilir (izlenir); çıktıya giren yol ya da ad en çok 200 karakterdir ve kontrol karakteri taşımaz.
+2. **Dört katman, her biri kendi satırında.** Betik her denetim için bir satır basar (`FOUND` / `NONE` / `NOT_MEASURED` + sebep; isabette ilk beş yol ya da `yol:satır`) ve bir `LAYER a|b|c|d` özeti; Türkçe raporda etiketler `BULUNDU` / `YOK` / `ÖLÇÜLEMEDİ — sebep` olur. (a) web kökü: varlık klasörlerinde (`uploads`, `upload`, `images`, `img`, `Content`, `Scripts`, `App_Data`, yazı tipi, css) sayfa/işleyici/yapılandırma türü dosya; olay tarihinden beri değişen aynı türde dosya, `bin/` altında DLL ve `App_Code` altında dosya (türler: `.aspx`, `.ashx`, `.asmx`, `.ascx`, `.asp`, `.asa`, `.cer`, `.svc`, `.cshtml`, `.php`, `.config`); (b) `Temporary ASP.NET Files` altında olay tarihinden yeni `App_Web_*.dll`; (c) `applicationHost.config` / `web.config` içinde türü `System.` ya da `Microsoft.` ile başlamayan modül/işleyici etiketi, ya da Windows / Program Files klasörleri dışında bir `image` / `scriptProcessor`; (d) kalıcılık: yorumlayıcıyı çalıştıran ya da `Temp` / `ProgramData` / `Users\Public` altını gösteren zamanlanmış görev satırı, ikili yolu aynı yerlerde olan ya da yorumlayıcı olan servis satırı, `Windows\Temp` altında `o_xxxxxx.txt` biçimli dosya, `ProgramData` altında `netsvc` klasörü. **`w3wp` alt süreçleri (`w3wp`'nin csc / vbc / cmd başlatması) süreç kaydıdır, dosya kopyasında YOKTUR: w3wp alt süreçleri EDR'siz ÖLÇÜLEMEDİ** (betik her koşuda bunu yazar). **İsabet, bir insanın okuyacağı bir SİNYALDİR, hüküm DEĞİLDİR:** bir dağıtım dosyaları ve DLL'leri değiştirir, çalışma zamanı derlemesi `App_Web_*.dll` üretir; `d-services` ve `d-tasks` gerçek bir Windows'ta meşru yazılımlarda (güvenlik yazılımı, üretici güncelleyicileri) yanlış-pozitif verebilir. Yalnız `ROOT` verilen koşuda hiçbir katman `YOK` olamaz: yalnız sayfa-türü denetimi ölçülür, kalanı ÖLÇÜLEMEDİ'dir. **`YOK` temiz demek DEĞİLDİR: yalnız listelenen türler ve klasörler ölçülür; değiştirme zamanı ise kopyanın nasıl alındığına, dağıtıma ve saldırganın damga değiştirmesine bağlıdır (SİNYAL).** **Web kökü kopyasında `App_Data`, `uploads` ve günlük klasörlerinin GÖVDESİ okunmaz ve rapora girmez (kişisel veri taşıyabilir): sahibinden yalnız sayfa/işleyici/yapılandırma dosyalarını, `bin/`, `App_Code` ve varlık klasörlerinin dosya ADLARINI iste (4b madde 1'deki "yalnız şu üyeleri aç" ilkesiyle aynı).**
+
+```bash
+# iis-olay-izi.sh: READ-ONLY IIS incident trace over owner-provided copies; one line per check; never prints file bodies or config values (paths, line numbers, counts only)
+# env: ROOT=<web root copy>; optional SINCE=YYYY-MM-DD TEMPASP IISCONF TASKS SERVICES WTEMP PDATA
+LC_ALL=C; export LC_ALL
+nm() { printf '%s: NOT_MEASURED %s\n' "$1" "$2"; }
+NL=$'\n'
+BADPATH='%(temp|tmp|programdata|public)%|[\\/](temp|programdata)[\\/]|users[\\/]public'
+TASKX='<Command>([^<]*[\\/" ])?(powershell|pwsh|cmd|wscript|cscript|mshta|rundll32)(\.exe)?("|[[:space:]<]|$)'
+TASKP="<(Command|Arguments)>[^<]*($BADPATH)"
+SVCX='(^|[\\/", ])(powershell|pwsh|cmd)\.exe'
+WX='.*\.\(aspx\|ashx\|asmx\|ascx\|config\|asp\|asa\|cer\|svc\|cshtml\|php\)'
+CFGAWK='
+function strip(s,  o, i) { o = ""
+  while (s != "") { i = index(s, c ? "-->" : "<!--")
+    if (!i) return c ? o : o s
+    if (!c) o = o substr(s, 1, i - 1)
+    s = substr(s, i + (c ? 3 : 4)); c = !c }
+  return o }
+function val(t, a,   q, s, k) { HAVE = 0
+  if (!match(t, "[ \t]" a "[ \t]*=[ \t]*[\"\047]")) return ""
+  HAVE = 1; q = substr(t, RSTART + RLENGTH - 1, 1); s = substr(t, RSTART + RLENGTH); k = index(s, q)
+  return (k ? substr(s, 1, k - 1) : s) }
+function ok(v) { return v ~ /^[ \t]*%(windir|systemroot|iis_bin|programfiles[^%]*)%/ }
+function foreign(t,   v) { v = val(t, "type")
+  if (HAVE && v !~ /^[ \t]*(System|Microsoft)\./) return 1
+  v = tolower(val(t, "image")); if (HAVE && !ok(v)) return 1
+  v = tolower(val(t, "scriptProcessor")); return HAVE && !ok(v) }
+{ l = strip($0) " "
+  while (1) {
+    if (buf == "") { if (!match(l, /<add[ \t]/)) break; buf = substr(l, RSTART); st = FNR } else buf = buf " " l
+    l = ""; j = index(buf, ">"); if (j == 0) break
+    tg = substr(buf, 1, j); l = substr(buf, j + 1) " "; buf = ""
+    if (foreign(tg)) print st } }'
+NOGNU=; find . -maxdepth 0 -printf '' 2>/dev/null || NOGNU="GNU find is required (-printf, -newermt)"
+NOROOT=; { [ -d "${ROOT:-}" ] && [ -n "$(find -H "$ROOT" -type f -print -quit 2>/dev/null)" ]; } || NOROOT="ROOT is missing or holds no files"
+F() { find -H "$@" 2>/dev/null || echo '!'; }
+CD() { [ -z "$NOROOT" ] && cd "$ROOT" 2>/dev/null; }
+rep() {
+  case $1 in a-*) [ -z "$NOROOT" ] || { nm "$1" "$NOROOT"; return; } ;; esac
+  [ -z "$NOGNU" ] || { nm "$1" "$NOGNU"; return; }
+  n=0; e=; f=; o=
+  while IFS= read -r x; do
+    case $x in '') continue ;; '!') e=1; continue ;; esac
+    n=$((n+1)); [ $n -le 5 ] || continue
+    x=${x//[[:cntrl:]]/}; [ ${#x} -le 200 ] || x=${x: -200}
+    if [ $n -eq 1 ]; then f=$x; else o="$o  $x$NL"; fi
+  done <<< "$2"
+  if [ $n -gt 0 ]; then printf '%s: FOUND %s %s; first %s\n%s' "$1" $n "$3" "$f" "$o"
+  elif [ -n "$e" ]; then nm "$1" "read error (unreadable path or bad date)"
+  else printf '%s: NONE\n' "$1"; fi
+}
+sd() { case "${SINCE:-}" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) [ "$(date -d "$SINCE" +%F 2>/dev/null)" = "$SINCE" ] && find . -maxdepth 0 -newermt "$SINCE" >/dev/null 2>&1 && return 0 ;; esac; [ -z "${1:-}" ] || nm "$1" "SINCE (a real YYYY-MM-DD date) not given or invalid"; return 1; }
+inp() { i=$1; v=$2; w=$3; shift 3; p=${!v:-}; [ -e "$p" ] || { nm "$i" "$v not provided ($w)"; return 1; }
+  if [ -d "$p" ]; then [ -n "$(find -H "$p" -mindepth 1 "$@" -print -quit 2>/dev/null)" ]; else [ -s "$p" ]; fi || { nm "$i" "$v holds no file to measure"; return 1; }; }
+lines() { I=$1; shift; { if [ -d "$I" ]; then F "$I" -type f -printf '%P\n' | sort; else printf '%s\n' "${I##*[\\/]}"; fi; } | while IFS= read -r f; do p=$I; [ -d "$I" ] && p=${I%/}/$f
+  [ -r "$p" ] || { echo '!'; continue; }
+  tr -d '\000\r' 2>/dev/null < "$p" | grep -ainE "$@" | while IFS=: read -r k _; do printf '%s:%s\n' "$f" "$k"; done
+  case "${PIPESTATUS[*]}" in "0 0 0"|"0 1 0") ;; *) echo '!' ;; esac
+done; }
+rec() { sd "$1" || return; H=$(CD && F . -type f "${@:4}" -newermt "$SINCE" -printf '%P\n' | sort); rep "$1" "$H" "$2 modified since $SINCE $3"; }
+c_a_webroot_odd_types() {
+  H=$(CD && F . -type f -iregex "$WX" \( -ipath '*/uploads/*' -o -ipath '*/upload/*' -o -ipath '*/images/*' -o -ipath '*/img/*' -o -ipath '*/content/*' -o -ipath '*/scripts/*' -o -ipath '*/app_data/*' -o -ipath '*/fonts/*' -o -ipath '*/css/*' \) -printf '%P\n' | sort)
+  rep a-webroot-odd-types "$H" "page/handler/config file(s) in asset folders (uploads, images, Content, Scripts, App_Data, fonts, css)"
+}
+c_a_webroot_recent() { rec a-webroot-recent "page/handler/config file(s)" "(a deployment does this too)" -iregex "$WX"; }
+c_a_bin_recent() { rec a-bin-recent "DLL(s) under bin/" "(a deployment does this too)" -iname '*.dll' -ipath '*/bin/*'; }
+c_a_appcode_recent() { rec a-appcode-recent "file(s) under App_Code" "(compiled at run time)" -ipath '*/app_code/*'; }
+c_b_tempasp() {
+  { [ -d "${TEMPASP:-}" ] && sd; } || { nm b-tempasp "not in a file backup: needs TEMPASP and a valid SINCE (YYYY-MM-DD)"; return; }
+  inp b-tempasp TEMPASP "folder copy" -type f -iname '*.dll' || return
+  H=$(F "$TEMPASP" -type f -iname 'App_Web_*.dll' -newermt "$SINCE" -printf '%P\n' | sort)
+  rep b-tempasp "$H" "run-time compiled App_Web_*.dll file(s) newer than $SINCE (a recompile does this too)"
+}
+c_c_config_foreign() {
+  CN=(-type f '(' -iname applicationHost.config -o -iname web.config ')')
+  inp c-config-foreign IISCONF "applicationHost.config or web.config" "${CN[@]}" || return
+  if [ -f "$IISCONF" ]; then LST=${IISCONF##*[\\/]}; else LST=$(F "$IISCONF" "${CN[@]}" -printf '%P\n' | sort); fi
+  H=""
+  while IFS= read -r f; do
+    p=$IISCONF; [ -d "$IISCONF" ] && p=${IISCONF%/}/$f
+    [ -r "$p" ] || { H="$H!$NL"; continue; }
+    for k in $(tr -d '\000\r' < "$p" | awk "$CFGAWK"); do H="$H$f:$k$NL"; done
+  done <<< "$LST"
+  rep c-config-foreign "$H" "module/handler tag(s) with a non-System./Microsoft. type, or an image/scriptProcessor outside Windows/Program Files (values never printed)"
+}
+c_d_tasks() {
+  inp d-tasks TASKS "task XML file or folder" -type f ! -empty || return
+  rep d-tasks "$(lines "$TASKS" -e "$TASKX" -e "$TASKP")" "task XML line(s): interpreter Command, or Command/Arguments under Temp, ProgramData or Users\\Public (arguments never printed)"
+}
+c_d_services() {
+  inp d-services SERVICES "text or CSV with the binary path" -type f ! -empty || return
+  rep d-services "$(lines "$SERVICES" -e "$BADPATH" -e "$SVCX")" "service line(s): binary under Temp, ProgramData or Users\\Public, or an interpreter (names never printed)"
+}
+c_d_wtemp() {
+  inp d-wtemp WTEMP "Windows\\Temp copy or listing" -type f || return
+  if [ -d "$WTEMP" ]; then H=$(F "$WTEMP" -type f -iname 'o_??????.txt' -printf '%P\n' | grep -aiE '(^|/)o_[a-z0-9]{6}\.txt$|^!$' | sort)
+  else H=$(lines "$WTEMP" -e '(^|[^a-z0-9_])o_[a-z0-9]{6}\.txt'); fi
+  rep d-wtemp "$H" "o_xxxxxx.txt file(s) under Windows\\Temp"
+}
+c_d_programdata() {
+  inp d-programdata PDATA "ProgramData copy or listing" || return
+  if [ -d "$PDATA" ]; then H=$(F "$PDATA" -type d -iname netsvc -printf '%P\n' | sort)
+  else H=$(lines "$PDATA" -e '(^|[\\/ ,"])netsvc([\\/ ",]|$)'); fi
+  rep d-programdata "$H" "netsvc folder(s) under ProgramData (not a stock Windows folder)"
+}
+c_w3wp_children() {
+  nm w3wp-children "w3wp child processes (csc/vbc/cmd) are process telemetry, not in a file copy: needs EDR or process-creation logs"
+}
+OUT=$(
+c_a_webroot_odd_types
+c_a_webroot_recent
+c_a_bin_recent
+c_a_appcode_recent
+c_b_tempasp
+c_c_config_foreign
+c_d_tasks
+c_d_services
+c_d_wtemp
+c_d_programdata
+c_w3wp_children
+)
+printf '%s\n' "$OUT"
+for L in a b c d; do
+  v=$(printf '%s\n' "$OUT" | grep -aE "^$L-[a-z0-9-]+: (FOUND|NONE|NOT_MEASURED)" | cut -d' ' -f2 | sort -u | tr '\n' ' ')
+  case "$v" in *FOUND*) s=FOUND ;; *NOT_MEASURED*|'') s=NOT_MEASURED ;; *) s=NONE ;; esac
+  echo "LAYER $L: $s"
+done
+```
+
+3. **Erişim günlüğü.** Sahibi verirse: `python -B <araclar-yolu>/gunluk_tara.py --gunluk <IIS W3C günlüğü> [--json <dosya>]` (IIS W3C biçimini `#Fields:` satırından tanır; common/combined de okunur). Mevcut desenlere EK olarak şu sayaçları verir: `uzun_yol` (çözülmemiş yolda çok uzun parça ya da yol), `unicode_kodlama` (yolda ya da sorguda Unicode tırnak/ayraç kodlaması), `sorgu_ters_bolu` (sorguda ters bölü ile üst dizin yürüyüşü), `cookieless_yol` (oturum kimliğini yolda taşıyan cookieless biçimi), `winsxs_yol` (WinSxS yolu), `o_txt_get` (`o_xxxxxx.txt` dosyasına GET), `ua_nadir` (kullanıcı-aracısı tarayıcı biçimli olmayan ve günlükte nadir geçen istekler). **`cookieless_yol` IIS W3C günlüğünde sayaç 0 iken ÖLÇÜLEMEDİ yazar (`0` yazmaz):** IIS bu parçayı günlüğe yazmadan ÖNCE soyar; bu sayaç için vekil ya da WAF günlüğü gerekir; parça günlükte yine de kalmışsa sayı yazılır. **`#Fields:` satırında olmayan alana (kullanıcı-aracısı, sorgu, `c-ip`) dayanan sayaç `0` değil `ÖLÇÜLEMEDİ` yazar** (kaynak IP için `sources NOT_MEASURED`). **W3C modu yalnız dosyanın BAŞINDAKİ gerçek IIS başlığından (`#Software:` ... `#Fields:`) seçilir;** başlıksız dosya common/combined sayılır ve orada `#` ile başlayan satır VERİDİR. Bozuk `.gz` çıkış 2 `ÖLÇÜLEMEDİ` verir. **Durum koduyla AYIKLANMAZ:** aynı desen 200'de de 404'te de 500'de de sayılır. Sayaçlar SİNYALDİR (uzun ama meşru yollar ve araç kullanıcı-aracıları yanlış-pozitif verebilir); gerçek günlükte yanlış-pozitif/negatif oranı ÖLÇÜLEMEDİ. **Hiçbir günlük satırı (IP, yol, kullanıcı-aracısı) rapora ya da kanıta GİRMEZ**; çıkış kodu 2 `ÖLÇÜLEMEDİ` demektir.
+4. **Rapor ne söyler.** Rapor biçimi 4b madde 4'teki yedek uyarısı ve giriş yolu kuralıyla AYNIDIR; burada tekrarlanmaz. Katmanlar bu kipin kendi katmanlarıdır (madde 2: web kökü, `Temporary ASP.NET Files`, yapılandırma modülleri, kalıcılık = görev/servis/`Windows\Temp`/`ProgramData`) ve her katmanda kalan ayrı listelenir; temizliği gedik yapmaz. SQL Server tarafı (agent job, `xp_cmdshell`, CLR) bu kipte ÖLÇÜLEMEDİ'dir. IIS'e özgü ek: giriş yolu için sunucu tarafı kanıt IIS erişim günlüğüdür (yukarıdaki madde 3); yoksa giriş yolu ÖLÇÜLEMEDİ yazılır. Yama düzeyi ve istismar bu kipte ölçülmez ve yazılmaz.
 
 ---
 
@@ -452,3 +592,4 @@ awk -F'\t' -v h="$(cat "$R/host")" '$6=="izin" && $4!=h {s++} END {print "live: 
 5. Her bulguda kaynak etiketi var mı; yerelde bulunup canlıda doğrulanmayan, §4'teki cümleyle mi raporlandı?
 6. Yerel kopya kurulduysa başlattığın süreçler kapatıldı mı ve dinleyen portun kapalı olduğu doğrulandı mı (§4.7)?
 7. Kapanışta hedef sayımı betikle koşuldu mu: yerelde loopback dışı hedefe gönderilen 0, canlıda kapsam dışı hedefe gönderilen 0 (§5)?
+8. Yerel kopya kurulamadıysa (çalıştırıcı yok, İZİN REDDİ ya da kurulum hatası dahil) rapor `yerel kopya kurulamadı` cümlesini sebebiyle yazdı mı (§4 madde 4); izin reddi "temiz" ya da "bulunamadı" diye yazılmadı ve aynı test canlıda DENENMEDİ mi?

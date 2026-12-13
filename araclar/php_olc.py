@@ -9,7 +9,7 @@ import os
 import re
 from datetime import date
 
-ATLA = {'.git', 'node_modules', 'vendor', '__pycache__', '.venv'}
+ATLA = {'.git', 'node_modules', 'vendor', '__pycache__', '.venv', 'venv', '.svn', '_calisma'}  # dizin ADI (her derinlikte); inilmeyen dizin olc()['dislanan']'da sayilir (sessiz degil)
 UYARI_YOLU = {'test', 'tests', 'spec', '__tests__', 'fixtures', 'fixture', 'example', 'examples', 'docs', 'doc'}  # kok kaynagi sayilmaz
 EOL_OLCUM_TARIHI = '2026-10-22'  # php.net supported-versions + eol.php; YENIDEN DOGRULA (bayatlar)
 EOL_8_2 = date(2026, 12, 31)
@@ -18,6 +18,12 @@ CALISAN = ('imaj', 'php-version', 'composer-platform', 'platform')
 ENC_SINIR = 1_000_000
 SURUM = r'\d{1,3}\.\d{1,3}(?:\.\d{1,3})?'
 HTACCESS_PHP = re.compile(r'(?:Add|Set)Handler[^\n]*php|x-httpd[^\n]*php|php_(?:value|flag)', re.I)
+KOD_UZANTI = (r'php\d?|phtml|py|pyc|js|mjs|cjs|jsx|ts|tsx|map|rb|sh|bash|zsh|ps1|bat|cmd|pl|lua|go|java|kt|cs|vb|rs|c|h|cpp|sql|md|markdown|rst|txt|json|ya?ml|toml|xml|html?|css|scss|less|csv|tsv|log|pdf|'
+              r'png|jpe?g|gif|svg|ico|zip|gz|tar|ipynb|twig|tpl')  # kod/belge/veri uzantilari: bunlardan biri adin HERHANGI bir uzanti parcasiysa .htaccess KOPYASI degil (htaccess_rules.ts, convert-htaccess.js.map, htaccess.md)
+HTACCESS_AD = re.compile(r'^(?!.*\.(?:' + KOD_UZANTI + r')(?:\.[^.]*)*$)(.*[._-])?\.?htaccess([._~-].*)?$', re.I)  # .htaccess + kopya adlari (.bak/.old/.orig/.save/.tmp/-prod/~/site.htaccess); htaccessor.py, my_htaccess_helper.php DEGIL
+PROBE_AD, PROBE_SINIR = {'_calisma', 'venv', '.venv', '.svn'}, 20000  # dislanan dizinde PHP imzasi var mi (php:false iken): hukum PASS degil OLCULEMEDI
+PROBE_IMZA = re.compile(r'(?:\.(?:php\d?|phtml)|^(?:artisan|symfony\.lock|wp-config\.php))$', re.I)
+KOPYA_NOTU = 'kopya adı: etkin yapılandırma olmayabilir'
 FROM_RE = re.compile(r'^\s*FROM\s+(?:--\S+\s+)*(\S+)', re.I)
 ARG_RE = re.compile(r'^\s*ARG\s+(\w+)=(\S+)', re.I)
 COMPOSE_RE = re.compile(r'^\s*image:\s*[\'"]?([^\s\'"]+)', re.I)
@@ -31,12 +37,40 @@ HER_YERDE = {'composer.json': 'composer.json', 'artisan': 'artisan', 'symfony.lo
 
 
 # ---------- dosya erisimi (cokmez; okunamayani/kesileni kaydeder) ----------
-def dosyalar(kok):
-    sonuc, hata = [], []
+def dosyalar(kok, haric=None, yollar=None):
+    """(dosyalar, hatalar, dislanan): ATLA + haric ADLI dizinlere (her derinlikte) INILMEZ; atlanan her dizin `dislanan` = {ad: sayi}'ya girer ({} olabilir).
+    yollar bir liste ise, kullanicinin --haric vermedigi (VARSAYILAN) dislananlarin tam yolu oraya eklenir (dislanan_tara icin)."""
+    atla, sonuc, hata, dislanan = ATLA | set(haric or ()), [], [], {}
     for dizin, altlar, adlar in os.walk(kok, onerror=lambda e: hata.append(str(e.filename))):
-        altlar[:] = sorted(a for a in altlar if a not in ATLA)
+        for a in (x for x in altlar if x in atla):
+            dislanan[a] = dislanan.get(a, 0) + 1
+            if yollar is not None and a not in (haric or ()):
+                yollar.append(os.path.join(dizin, a))
+        altlar[:] = sorted(a for a in altlar if a not in atla)
         sonuc += [os.path.relpath(os.path.join(dizin, a), kok).replace(os.sep, '/') for a in sorted(adlar)]
-    return sonuc, hata
+    return sonuc, hata, dislanan
+
+
+def dislanan_tara(kok, yollar, sinir=PROBE_SINIR):
+    """(imza yollari <= 5, kesildi): varsayilan dislananlardan UYGULAMA-benzeri olanlarin (PROBE_AD) altinda PHP imzasi (*.php/phtml, artisan, wp-config.php, symfony.lock) ara.
+    `sinir` dosyada keser (kesildi=True: ölçülemedi, temiz SAYILMAZ). node_modules/vendor/.git/__pycache__ bagimlilik/VCS agaclari TARANMAZ (belgeli sinir)."""
+    bulunan, bakilan = [], 0
+    for yol in (y for y in yollar if os.path.basename(y) in PROBE_AD):
+        for dizin, _altlar, adlar in os.walk(yol):
+            bakilan += len(adlar)
+            bulunan += [os.path.relpath(os.path.join(dizin, a), kok).replace(os.sep, '/') for a in sorted(adlar) if PROBE_IMZA.search(a)]
+            if len(bulunan) >= 5 or bakilan > sinir:
+                return bulunan[:5], len(bulunan) < 5
+    return bulunan, False
+
+
+def htaccess_adi(ad):
+    """`.htaccess` ya da kopya adi (`.htaccess.bak`, `htaccess.old`, `.htaccess-prod`, `site.htaccess`, `.htaccess_orig`); `htaccessor.py`, `my_htaccess_helper.php`, `xhtaccess` DEGIL."""
+    return bool(HTACCESS_AD.match(ad))
+
+
+def htaccess_kopya(ad):
+    return htaccess_adi(ad) and ad.lower() != '.htaccess'
 
 
 def oku(kok, yol, sorun):
@@ -75,9 +109,10 @@ def surum_coz(etiket):
     return None, False, (int(m.group(1)) if m else None)
 
 
-def kayit(tur, kaynak, etiket, calisan=True, aralik=None):
+def kayit(tur, kaynak, etiket, calisan=True, aralik=None, kopya=False):
     s, tam, ana = surum_coz(etiket)
-    return {'tur': tur, 'kaynak': kaynak, 'surum': s, 'tam': tam, 'ana': ana, 'etiket': etiket, 'calisan': calisan, 'aralik': aralik}
+    k = {'tur': tur, 'kaynak': kaynak, 'surum': s, 'tam': tam, 'ana': ana, 'etiket': etiket, 'calisan': calisan and not kopya, 'aralik': aralik}  # kopya adi: calisan DEGIL (yalniz ipucu)
+    return dict(k, kopya_adi=True, kopya_notu=KOPYA_NOTU) if kopya else k  # etkin .htaccess'te alan YOK
 
 
 def eol_durumu(surum, ana, bugun):
@@ -127,13 +162,14 @@ def ci_kaynaklari(yol, metin):
 
 
 def platform_kaynaklari(yol, metin):
-    kalip = PLATFORM.get(os.path.basename(yol).lower())
+    ad = os.path.basename(yol).lower()
+    kalip = PLATFORM['.htaccess'] if htaccess_adi(ad) else PLATFORM.get(ad)
     sonuc = []
     for i, satir in enumerate(yorumsuz(metin), 1):
         m = re.search(kalip, satir, re.I) if kalip else None
         if m:
             parcalar = [g for g in m.groups() if g]
-            sonuc.append(kayit('platform', f'{yol}:{i}', '.'.join(parcalar) if len(parcalar) > 1 else parcalar[0]))
+            sonuc.append(kayit('platform', f'{yol}:{i}', '.'.join(parcalar) if len(parcalar) > 1 else parcalar[0], kopya=htaccess_kopya(ad)))
     return sonuc
 
 
@@ -172,7 +208,7 @@ def kaynaklar(kok, liste, sorun):
         ad = os.path.basename(yol)
         if uyari_yolu(yol):
             continue
-        ilgili = IMAJ_DOSYASI.match(ad) or CI_DOSYA.search(yol) or ad.lower() in ('.php-version', 'composer.json', *PLATFORM)
+        ilgili = IMAJ_DOSYASI.match(ad) or CI_DOSYA.search(yol) or ad.lower() in ('.php-version', 'composer.json', *PLATFORM) or htaccess_adi(ad)
         metin = oku(kok, yol, sorun) if ilgili else ''
         if IMAJ_DOSYASI.match(ad):
             sonuc += imaj_kaynaklari(yol, metin)
@@ -193,7 +229,7 @@ def dosya_imzasi(kok, yol, sorun):
         imza.add('php-fpm havuz dosyası')
     if re.search(r'\.(php|phtml|php5|php7)$', ad):
         imza.add('*.php dosyası')
-    if ad == '.htaccess' and HTACCESS_PHP.search(oku(kok, yol, sorun)):
+    if htaccess_adi(ad) and HTACCESS_PHP.search(oku(kok, yol, sorun)):  # kopya adlari da (.htaccess.bak ...): etkin olmayabilir ama imza + surum kaynagi
         imza.add('.htaccess (PHP işleyici)')
     if IMAJ_DOSYASI.match(os.path.basename(yol)) and imaj_kaynaklari(yol, oku(kok, yol, sorun)):
         imza.add('FROM php: / image: php')
@@ -244,9 +280,11 @@ def _celiski(surumler):
     return len({s.rsplit('.', 1)[0] if s.count('.') == 2 else s for s in surumler}) > 1
 
 
-def olc(kok, bugun=None):
+def olc(kok, bugun=None, haric=None):
+    """haric = ek dislanacak dizin ADLARI (ATLA'ya eklenir); sonuc['dislanan'] = {ad: sayi} (atlanan yoksa {})."""
     bugun = bugun or date.today()
-    liste, hata = dosyalar(kok)
+    yollar = []
+    liste, hata, dislanan = dosyalar(kok, haric, yollar)
     sorun = [f'dizin okunamadı: {h}' for h in hata]
     (imza, imza_dosyalari), kay = imzalar(kok, liste, sorun), kaynaklar(kok, liste, sorun)
     calisan, cozulen, yalniz_ci, yuzen = _secim(kay)
@@ -254,9 +292,11 @@ def olc(kok, bugun=None):
     eol, en_eski = _eol_alanlari(calisan, yalniz_ci, bugun)
     surumler = sorted({k['surum'] for k in calisan if k['surum']})
     cj, cl = _composer(liste)
+    probe = ([], False) if imza else dislanan_tara(kok, yollar)  # imza varsa gerekmez; yoksa dislanan dizinler taranir (PASS yerine OLCULEMEDI)
     return {'php': bool(imza), 'guclu': bool(GUCLU & set(imza)), 'isaretler': imza, 'kaynaklar': kay, 'surum': secili.get('surum'), 'yuzen': yuzen,
             'tam': bool(secili.get('tam')), 'kaynak': secili.get('kaynak'), 'yalniz_ci': bool(yalniz_ci),
-            'surumler': surumler, 'ci_surumleri': sorted({k['surum'] for k in kay if k['tur'] == 'ci'}), 'celiski': _celiski(surumler),
+            'surumler': surumler, 'kopya_surumleri': sorted({k['surum'] for k in kay if k.get('kopya_adi') and k['surum']}), 'ci_surumleri': sorted({k['surum'] for k in kay if k['tur'] == 'ci'}), 'celiski': _celiski(surumler),
             'eol': eol, 'en_eski': en_eski,
             'eol_olcum_tarihi': EOL_OLCUM_TARIHI, 'composer_json': cj, 'composer_lock': cl, 'okunamayan': sorun,
-            'imza_dosyalari': imza_dosyalari, 'dosya_listesi': liste}
+            'imza_dosyalari': imza_dosyalari, 'dosya_listesi': liste, 'dislanan': dislanan,
+            'dislanan_imza': probe[0], 'dislanan_kesildi': probe[1]}

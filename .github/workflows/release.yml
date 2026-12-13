@@ -3,8 +3,13 @@
 # İdempotent: aynı etikete iş akışı tekrar koşarsa (ya da Release elle/aynı anda açıldıysa) create düşmez, notlar güncellenir; zip --clobber ile yeniden yüklenir.
 # v2.14.1 (Y1a): claude.ai'ye yüklemeye hazır gedik-<sürüm>.zip da Release'e eklenir. Zip `git archive` ile üretilir (yalnız eklenti kökleri: .claude-plugin skills LICENSE README.md;
 # _calisma ve .github GİRMEZ) ve Release açılmadan ÖNCE araclar/dagitim_kapisi.py ile denetlenir: sürüm = etiket, açıklama sınırları 500/1024, yasak üye yok. Kırmızıysa Release açılmaz.
-# v2.14.3 (Y2): Release YALNIZ aynı commit'te `kapilar` (Linux) yeşilken açılır (v2.14.2'de kırmızı CI ile açılmıştı): `araclar/surum_kapisi.py` check-runs'ı okur, bitmesini bekler;
+# v2.14.3 (Y2): Release YALNIZ aynı commit'te CI yeşilken açılır (v2.14.2'de kırmızı CI ile açılmıştı; o sürümde yalnız `kapilar` Linux, v2.16.0 Y10'dan beri üç iş: aşağıya bak): `araclar/surum_kapisi.py` check-runs'ı okur, bitmesini bekler;
 # kırmızı ya da ölçülemedi (kayıt yok/süre doldu) → iş kırmızı biter, Release AÇILMAZ. Kapı adımı `gh release create`'ten önce olmalı (araclar/dagitim_kapisi.py denetler).
+# v2.16.0 (Y10): kapı ÜÇ işi birden bekler: `kapilar` (Linux) + `kapilar-windows` + `kor-kapi` (hepsi ci.yml'de). Biri failure/cancelled/timed_out/skipped/neutral → KIRMIZI;
+# Windows ya da kor-kapi kaydı hiç yoksa ya da bitmediyse → BEKLE, süre dolunca ÖLÇÜLEMEDİ (asla YEŞİL değil); Release iki durumda da AÇILMAZ. ci.yml'de üç adın biri silinir/değişirse
+# araclar/dagitim_kapisi.py (surum_kapisi.workflow_sorunlari) KIRMIZI yakar. Bekleme tavanı `--bekle 2400` sn (40 dk; iş zaman aşımı 60 dk): en yavaş bacak Windows. Ölçülen (DURUM.md kayıtları):
+# Windows bacağı Linux/kor-kapi'den ~2 dk geç bitti (v2.14.3: 17:10:59Z → 17:12:59Z; v2.15.0: 19:56:55Z → 19:59:02Z); yerel Windows temiz-klon koşusu ~7 dk. GitHub'daki toplam CI süresi
+# bu kayıtlarda yok (ÖLÇÜLEMEDİ) → 2400 sn TAHMİNEN yeterli; ilk üç-işli etiket koşusunda `gh run view` ile ölç, süre dolup OLCULEMEDI çıkarsa artır.
 # v2.14.2 (O2/Y1): zip'e skill'in çalıştırdığı araclar/ + bağımlılık kapanışı da girer; kapı zip'i yalıtılmış dizine açıp araçları çalıştırır (--tam: php_kapisi pozitif kontrolü dahil, ~45 sn).
 name: surum
 
@@ -24,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: kapılar yeşil mi? (aynı commit'te kapilar Linux; yeşil değilse Release açılmaz)
+      - name: kapılar yeşil mi? (aynı commit'te kapilar Linux + kapilar-windows + kor-kapi; biri yeşil değilse Release açılmaz)
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -B araclar/surum_kapisi.py --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" --bekle 2400

@@ -175,6 +175,132 @@ write "comparison with the current patched version NOT MEASURED".
 **Report block (v2.8.0).** The PHP finding is not free text but the FIXED-FIELD block in `SKILL.md` LANE B (`### PHP runtime`). The mechanical gate `php_kapisi.py` compares every field with the `php_olc` measurement one to one: T2 PHP, version+`file:line` (a real source; case included), patch level, EOL, composer audit (a count, or not-measured+reason, or n/a), image-scan format. What the gate CANNOT verify: (1) whether the numbers (composer N, scanner N) are true; (2) the content of the `NOT MEASURED (<reason>)` / `N/A (<reason>)` reason text (only ≥ 3 characters); (3) the free text as a whole — only the `PHP x.y … file:line` pattern is checked (a version without a source, "Dockerfile line 2", a line without the word `php`, a line containing a constraint word slip through; on a line with a scanner word only the version is exempt, the `file:line` must be real; field-labelled lines outside the block fall under this pattern too, but a field VALUE contradiction — e.g. `EOL: SUPPORTED` outside the region — is not checked). Block region: from the heading to the first blank line; "clean/safe/no risk" is forbidden on ALL lines of the region; a "Notes:" below it does not count as a field; the `T2 PHP` evidence must be a list of files/directories that exist in the target and include at least one PHP signature file.
 
 Optional mechanical check: `python -B <araclar-path>/php_kapisi.py --hedef <dir> --rapor <report.md>` (`<araclar-path>`: `kanit-ve-rapor.md` §4.1).
+Exit codes: 0 PASS · 1 FAIL · 2 usage error · 3 NOT MEASURED (the report could not be read; or there is no PHP signature but a PHP signature exists under `_calisma`/`venv`/`.venv`/`.svn`, or the scan was cut at 20000 files: "no PHP" is NOT said and it is not a PASS). `node_modules`, `vendor`, `.git` and `__pycache__` are not scanned (a limit). A copy-named `.htaccess` (such as `.htaccess.bak`, `.htaccess.old`) is only a hint (`kopya_surumleri`): the active source gives the version and EOL verdict; without an active source the version stays NOT MEASURED.
+
+### 2.2 .NET project: runtime and package audit (v2.16.0)
+
+This section runs when T2a finds the `classic-aspnet`, `aspnet-core` or `mixed` family; for the `static-iis` family only the §2.2.1 script runs (`compile-surface` is measured, the target-framework and package audit does not apply). **No fixed CVE/KB/build number and no version table is kept** (they go stale): the match for a known vulnerability comes from a scanner database or the vendor advisory; only the measurement rules are fixed here.
+
+**Target framework — source order.** Every value found is written into the report WITH ITS SOURCE (`file:line`); a commented-out line (`<!-- -->`) is not a source:
+1. `*.csproj` → `TargetFramework` / `TargetFrameworks` (SDK style: `net48`, `net8.0`) or `TargetFrameworkVersion` (old style: `v4.8`)
+2. `web.config` → the `targetFramework` value of the `httpRuntime` and `compilation` elements (classic ASP.NET; both are written, and a disagreement is stated; if `httpRuntime` is absent ASP.NET uses the `compilation` value in its place)
+3. `packages.config` → the `targetFramework` on the package lines (the PROJECT's target framework recorded when the package was installed; it may have changed since and may not be the one the application runs on; say so)
+4. the Dockerfile `FROM mcr.microsoft.com/dotnet/…` tag (`framework/aspnet` is classic; `aspnet`/`sdk` is Core)
+
+A `TargetFramework` line states the TARGET framework; it does not state the runtime that runs on the server. If none exists in the repository (a compiled site copy only), write "target framework is not in the repository — NOT MEASURED" and do NOT say "clean".
+
+The patch level is NOT MEASURED from the repository: read the `System.Web.dll` version on the server and the version loaded after a restart; `Get-HotFix` alone is not proof. The NDP `Release` registry value gives the .NET Framework version, not the patch level. This result goes into the report's NOT MEASURED section and into a `kapsam` row in the JSON (`olculmedi`, `sebep`); "patched", "safe" or "clean" is NEVER written. Until this is measured on the server the verdict is `MEASURE FIRST` (the same rule as in the PHP section): the report cannot reach an "adequate" verdict.
+
+**Packages.** Package name + version + SOURCE (`file:line`) are taken from `packages.config` (old style), `packages.lock.json` (the lock file) and the `PackageReference` lines in `*.csproj`. If a `PackageReference` version is a range or a variable (`1.*`, `$(...)`) the resolved version is NOT MEASURED; with no `packages.lock.json` write "no lock file — resolved version NOT MEASURED" (the lock-file rule in §2 applies).
+
+**NuGet open-vulnerability scan** runs ONLY when it downloads nothing: if `osv-scanner` is installed it reads the lock/package file locally and the network is used only for the open vulnerability database; the output goes into the report **as a count** (critical/high). If the tool is missing, cannot read the file format, or running it needs a download, write **NOT MEASURED + reason** (`dotnet list package --vulnerable` contacts the package source and needs a restore: it is never used). `restore`, build, `publish`, `run` and `msbuild` calls are FORBIDDEN on the target and on every copy of it (SKILL.md §1 K2 install ban; the only exception is the local-copy mode of `references/aktif-denetim.md` §4).
+
+### 2.2.1 NemesIIS-class precondition audit
+
+This section measures, in a classic ASP.NET (`System.Web`) source tree, the preconditions of the CLASS that the incident known by the name NemesIIS (an example) stands for; it does NOT verify the incident or that a patch was applied. **No fixed CVE/KB/build number and no table of affected versions:** the version scope and the patch come from the vendor advisory, and no number is written into the report.
+
+ASP.NET Core and .NET 5+ are not affected by this class; no verdict is written until classic ASP.NET and Core have been told apart by measurement. This holds for the application runtime: if the same IIS server also loads a classic component the server can be affected, so `NOT_APPLICABLE` means "the application is outside this class", NOT "the server is outside it" (the server level stays NOT MEASURED on the `server-level` line). The inputs are `ROOT` and `FAMILY` (`FAMILY` = the `family:` line of `dotnet-triyaj.sh`, T2a): for `aspnet-core` six checks write `NOT_APPLICABLE` (no `OPEN`/`REDUCED`/`FOUND`/`NONE` line can be written for Core), for `static-iis` only `compile-surface` is measured, for `mixed` or `NOT_MEASURED` all seven write NOT MEASURED (run it once per project folder).
+
+The script (read-only; it prints only `path:line` and NEVER a file body or a `machineKey`/connection-string value; give `ROOT` and `FAMILY` in the same Bash call):
+
+```bash
+# dotnet-onkosul.sh: READ-ONLY precondition check for the classic ASP.NET (System.Web) legacy-path-handling class; one line per check, evidence is path:line only (never a file body or a secret value)
+# set before running (same Bash call): ROOT=<site or repository root>  FAMILY=<the family line of dotnet-triyaj.sh: classic-aspnet | aspnet-core | static-iis | mixed | NOT_MEASURED>
+(   # sub-shell: nothing leaks out; the caller's set -e / -u cannot stop it
+set +eu; export LC_ALL=C
+nm() { printf '%s: NOT_MEASURED %s\n' "$1" "$2"; }
+FAMILY=${FAMILY:-}; FAMILY=${FAMILY#family: }; FAMILY=${FAMILY%% *}   # the whole family line of dotnet-triyaj.sh is accepted too
+W=""; [ -d "${ROOT:-}" ] && cd -- "$ROOT" || W="ROOT is not a directory"
+[ -n "$W" ] || { FA=$(find . -mindepth 1 \( -type d \( -iname bin -o -iname obj -o -iname node_modules -o -iname .git \) -prune \) -o -type f -print 2>&1)
+  UE=$(printf '%s\n' "$FA" | grep -ac '^find:'); FL=$(printf '%s\n' "$FA" | grep -a '^\./' | sed 's|^\./||' | sort); [ -n "$FL" ] || W="ROOT holds no readable files"; }
+[ -z "$W" ] || { for i in target-framework legacy-path-handling legacy-switch compile-surface precompiled cookieless-session server-level; do nm "$i" "$W"; done; exit 0; }
+WCS=$(printf '%s\n' "$FL" | grep -aiE '(^|/)web\.config$'); W1=$(printf '%s\n' "$WCS" | head -1)
+sc() { case "$(head -c2 "$1" | od -An -tx1 | tr -d ' \n')" in fffe|feff) iconv -f UTF-16 -t UTF-8 "$1" ;; *) cat "$1" ;; esac 2>/dev/null; }
+REC=$(printf '%s\n' "$WCS" | while IFS= read -r f; do [ -n "$f" ] || continue; [ -r "$f" ] || { printf 'un\t%s\t-\n' "$f"; continue; }
+  sc "$f" | awk -v W="$f" '
+function strip(s,  o, i) { o = ""; while (s != "") {   # a commented-out element is not configuration
+    if (c) { i = index(s, "-->"); if (!i) return o; s = substr(s, i + 3); c = 0 }
+    else { i = index(s, "<!--"); if (!i) return o s; o = o substr(s, 1, i - 1); s = substr(s, i + 4); c = 1 } } return o }
+function val(s, k,  r) { if (!match(s, k "[ ]*=[ ]*.[a-z0-9.]+")) return ""; r = substr(s, RSTART, RLENGTH); sub(/.*=[ ]*./, "", r); return r }
+BEGIN { OFS = "\t" }
+{ n = split(strip(tolower($0)), g, "<")   # one segment per element
+  for (j = 1; j <= n; j++) { t = g[j]
+    if (j > 1) { e = ""; if (t ~ "^httpruntime([ \t/>]|$)") e = "hr"; else if (t ~ "^compilation([ \t/>]|$)") e = "co"; else if (t ~ "^sessionstate([ \t/>]|$)") e = "ck" }
+    if ((e == "hr" || e == "co") && (v = val(t, "targetframework")) != "") print e, W ":" NR, v
+    if (e == "ck" && (v = val(t, "cookieless")) ~ /^(true|useuri|autodetect|usedeviceprofile)$/) print "ck", W ":" NR, v
+    if (match(t, "uselegacypathhandling")) { u = substr(t, RSTART); print "sw", W ":" NR, (match(u, "true|false") ? substr(u, RSTART, RLENGTH) : "unparsed") }
+    if (index(t, ">")) e = "" } }'; done)
+UN=$(( $(printf '%s\n' "$REC" | grep -ac '^un') + UE ))   # unreadable files and directories: absence is then not proof
+# lowest targetFramework per kind (hr httpRuntime, co compilation): old < 4.6.2 <= new; bad = not a version number
+low() { printf '%s\n' "$REC" | awk -F'\t' -v K="$1" -v T=4.6.2 'function num(x,  p) { split(x, p, "."); return p[1] * 10000 + p[2] * 100 + p[3] }
+  $1 == K { if ($3 !~ /^[0-9]+([.][0-9]+)*$/) u = $2; else if (!s || num($3) < m) { m = num($3); s = $2; v = $3 } }
+  END { if (s) print (m < num(T) ? "old" : "new") "\t" s "\t" v; else if (u) print "bad\t" u "\t-" }'; }
+IFS=$'\t' read -r HK HP HV <<<"$(low hr)"; IFS=$'\t' read -r CK CP CV <<<"$(low co)"
+[ "$CK" = bad ] && { [ -z "$HK" ] && HK=bad HP=$CP; CK=; }
+rec() { R=$(printf '%s\n' "$REC" | awk -F'\t' -v K="$1" -v X="${2:-}" '$1 == K && (X == "" || $3 == X) { print $2 "\t" $3; exit }'); RP=${R%%$'\t'*}; RV=${R#*$'\t'}; [ -n "$R" ]; }
+ua() { [ "$UN" -gt 0 ] && nm "$1" "$UN path(s) unreadable: absence is not proof"; }
+skip() { case "$FAMILY" in   # 2nd argument w = the check reads web.config
+    classic-aspnet) [ "${2:-}" = w ] && [ -z "$WCS" ] && { ua "$1" || nm "$1" "no web.config under ROOT, nothing to read"; } ;;
+    aspnet-core) printf '%s: NOT_APPLICABLE the Core / .NET 5+ application runtime is outside this class (the server level stays with server-level)\n' "$1" ;;
+    static-iis) [ "$1" = compile-surface ] && return 1; printf '%s: NOT_APPLICABLE static-only IIS site has no ASP.NET code (the server level stays with server-level)\n' "$1" ;;
+    *) nm "$1" "family is '${FAMILY:-unset}': no verdict before one family is measured (dotnet-triyaj.sh; per project folder if mixed)" ;;
+  esac; }
+c_target_framework() { skip target-framework w && return
+  if [ "$HK" = bad ]; then nm target-framework "targetFramework at $HP is not a plain version number"
+  elif [ -n "$HK$CK" ]; then echo "target-framework: FOUND ${HK:+$HP httpRuntime targetFramework=$HV}${HK:+${CK:+; }}${CK:+$CP compilation targetFramework=$CV}"
+  else ua target-framework || echo "target-framework: NONE $W1 has no httpRuntime or compilation targetFramework"; fi; }
+c_legacy_path_handling() { skip legacy-path-handling w && return
+  X=$HK; XP=$HP; XV=$HV; XN="httpRuntime"; [ -z "$HK" ] && { X=$CK; XP=$CP; XV=$CV; XN="compilation (httpRuntime is absent)"; }
+  if rec sw true; then echo "legacy-path-handling: OPEN $RP switch UseLegacyPathHandling=true (old handling forced on)"
+  elif rec sw unparsed; then nm legacy-path-handling "switch value at $RP is not on that line: read by hand"
+  elif rec sw false; then echo "legacy-path-handling: REDUCED $RP switch UseLegacyPathHandling=false (risk reduced, not removed)"
+  else case "$X" in
+    old) echo "legacy-path-handling: OPEN $XP $XN targetFramework=$XV is below 4.6.2 (the old path handling precondition holds)" ;;
+    new) echo "legacy-path-handling: REDUCED $XP $XN targetFramework=$XV is 4.6.2 or newer (risk reduced, not removed)" ;;
+    bad) nm legacy-path-handling "targetFramework at $XP is not a plain version number" ;;
+    *) ua legacy-path-handling || echo "legacy-path-handling: OPEN $W1 httpRuntime and compilation targetFramework absent (treated as below 4.6.2; no version line: needs validation)" ;;
+  esac; fi; }
+c_legacy_switch() { skip legacy-switch w && return
+  if rec sw; then echo "legacy-switch: FOUND $RP value=$RV"; else ua legacy-switch || echo "legacy-switch: NONE $W1 has no UseLegacyPathHandling switch"; fi; }
+c_compile_surface() { skip compile-surface && return
+  S=$(printf '%s\n' "$FL" | grep -aiE '\.(aspx|ascx|ashx|asmx|master|svc|cshtml|vbhtml)$|(^|/)(app_code/|global\.asax$)'); n=$(printf '%s' "$S" | grep -ac .)
+  if [ "$n" -gt 0 ]; then echo "compile-surface: FOUND $n file(s) ASP.NET compiles at run time (aspx, ashx, asmx, cshtml, App_Code, ...), first: $(printf '%s\n' "$S" | head -1)"
+  else ua compile-surface || echo "compile-surface: NONE 0 files of the run-time compiled types"; fi; }
+c_precompiled() { skip precompiled && return
+  P=$(printf '%s\n' "$FL" | grep -aiE '(^|/)precompiledapp\.config$' | head -1)
+  if [ -n "$P" ]; then echo "precompiled: FOUND $P precompiled does NOT clear the server (its default site stays reachable)"; else ua precompiled || echo "precompiled: NONE no PrecompiledApp.config"; fi; }
+c_cookieless_session() { skip cookieless-session w && return
+  if rec ck; then echo "cookieless-session: FOUND $RP sessionState cookieless=$RV"; else ua cookieless-session || echo "cookieless-session: NONE $W1 sessionState cookieless is UseCookies or absent"; fi; }
+c_server_level() { nm server-level "System.Web.dll version and restart state live on the server, not in the repository; Get-HotFix alone is not proof: read the vendor advisory"; }
+c_target_framework
+c_legacy_path_handling
+c_legacy_switch
+c_compile_surface
+c_precompiled
+c_cookieless_session
+c_server_level
+)
+```
+
+Each line is `<id>: <VERDICT> <detail>`; in a Turkish-language report the labels `FOUND` / `NONE` / `OPEN` / `REDUCED` / `NOT_APPLICABLE` / `NOT_MEASURED` become `BULUNDU` / `YOK` / `AÇIK` / `AZALTILMIŞ` / `UYGULANMAZ` / `ÖLÇÜLEMEDİ — sebep`. A `FOUND`, `OPEN` or `REDUCED` line carries `path:line` (an absence proof carries only the file path). If a file or directory cannot be read, `NOT_MEASURED` is written instead of the absence verdict (`NONE`), with the count in the reason; a UTF-16 (BOM) `web.config` is decoded and read, XML comments are ignored, and two elements squeezed onto one line are read separately. The ids:
+- `target-framework` — the `httpRuntime` and `compilation` `targetFramework` values and positions, both with `path:line` (with several `web.config` files the LOWEST value of each kind wins); NONE if both are absent
+- `legacy-path-handling` — **OPEN** (old path handling is OPEN): `httpRuntime` `targetFramework` (if absent, the `compilation` value ASP.NET uses in its place; the line says "compilation") below `4.6.2`, or `UseLegacyPathHandling=true`; **REDUCED** (the risk is REDUCED, not removed): `4.6.2` or later, or the switch is `false`. If both are absent the value counts as below `4.6.2` and the line carries no version line: `OPEN` but `needs_validation` (below); a non-numeric value, or a switch value split onto another line, writes NOT MEASURED. "Closed", "patched" or "safe" is never written
+- `legacy-switch` — the value and position of the `Switch.System.IO.UseLegacyPathHandling` switch (`appSettings` or `AppContextSwitchOverrides`)
+- `compile-surface` — the surface compiled at run time: the count of `*.aspx`, `*.ascx`, `*.ashx`, `*.asmx`, `*.master`, `*.svc`, `*.cshtml`, `*.vbhtml`, `Global.asax` and `App_Code/` files, and the first one
+- `precompiled` — is there a `PrecompiledApp.config`: the presence of `PrecompiledApp.config` does NOT clear the server
+- `cookieless-session` — if `sessionState` `cookieless` is on (`true`, `UseUri`, `AutoDetect`, `UseDeviceProfile`) the session id travels in the URL path segment. `FOUND` is a CONFIGURATION finding (whether the server processes the path segment is NOT MEASURED); `NONE` only means "not on in the `web.config` files read", it does NOT mean "no precondition" (an inherited or server-level setting was not measured). The path segment's trace in the log is measured separately in the IIS incident trace mode (`references/aktif-denetim.md` §4c)
+- `server-level` — ALWAYS NOT MEASURED: the patch level and the restart state are read on the server, not in the repository
+
+Even if the application is C#/precompiled, the server can still be affected through its default site: server level is NOT MEASURED. So even with `precompiled` FOUND or `compile-surface` NONE the server is not cleared; the patch and configuration conditions in the vendor advisory are checked on the server itself.
+
+A .NET update and a Windows cumulative update are separate: neither covers the other. Which update patches which component is read from the vendor advisory.
+
+The `machineKey` may have leaked: rotate it after patching too. If a `machineKey` is found in the repository or a backup, only `path:line` is written; the `validationKey` and `decryptionKey` values are NEVER written into the report, the output or a finding body.
+
+In this class the PoC is the precondition evidence (`file:line` + the version line); no exploit string is written. No check sends a request to a live target. In this class a long-path or Unicode-encoded-path trial is made NOWHERE: it is FORBIDDEN on a live target and on a local copy too; on a local copy only the ASP.NET local probes (GET) defined in `references/aktif-denetim.md` §4 are made, and only through `yerel.sh`.
+
+**Report mapping.** An `OPEN` line is a finding with the claim "precondition PRESENT" (`confirmed`; evidence type STATIC: `poc_girdi` = `file:line`, `gozlenen` = the version line); it is not called "affected" or "exploitable", and the severity does not exceed MEDIUM. EXCEPTION: if the `legacy-path-handling` line carries no version line (`httpRuntime` and `compilation` `targetFramework` both absent; the line says "needs validation") the finding is `needs_validation`, NOT `confirmed` (`poc_girdi` only the `file`, `gozlenen` empty). `REDUCED` is not a finding: it goes under `Sertleştirme notları (bulgu değil)` as "risk reduced, not removed". The `NOT_APPLICABLE` lines are written as a single line (`mimari-yok`), not listed one by one; the `NOT_MEASURED` lines and `server-level` go into the report's NOT MEASURED section and into a `kapsam` row in the JSON (`olculmedi`, `sebep`). While `server-level` is NOT MEASURED the verdict is `MEASURE FIRST` (the same rule as in the PHP section).
+
 ---
 
 ## 3. Secret used in the WRONG LAYER

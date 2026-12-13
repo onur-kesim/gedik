@@ -8,6 +8,7 @@ yeniden oynatir:
   - saha derlemi: yanlis DUR 0 (iki kosu, 23 + 23 istek tamam);
   - engel fixture'lari (Imunify, cf-chl/challenge-platform/just a moment, cf-mitigated, 403/429/503, ardisik 2 baglanti dusmesi): DUR 1 ve DUR'dan sonra 0 istek;
   - (d) karari (ana tur / boyut) akisin bastigi kind/type/bytes satirlarindan Python'da verilir (skill'de bu karar MODELIN; kural metni pasif-denetim.md §4 (d));
+  - v2.16.0 Y12: fam() ailesi (x-javascript/ecmascript, +xml, +json) karisik sunulunca DUR 0, aile degisimi DUR 1 (saha_fixture OLUMLU/ENGEL); her yeni kol silinirse KIRMIZI (m11-m13 + saha_tur.fam_mutant_vakalari: 9);
   - Y3 (istek listesi plan.txt'ye koşudan ONCE yazilir, sira degismez) ve Y4 (log.tsv satiri ISTEKTEN ONCE, hedef sutunu dolu) sunucu tarafindan istek ANINDA denetlenir.
 SINIR: derlem tek siteden iki kosudur; sentetik engel fixture'lari skill'in kendi isaret listesinden kurulur (o kisim 'kendi tarifinden test' riskini tasir).
 Kullanim (depo kokunde):
@@ -16,6 +17,8 @@ Kullanim (depo kokunde):
   python -B araclar/saha_oynat.py --pozitif-kontrol     kor kapi oz-testi (bozuk akis mutantlari KIRMIZI yakmali)
 Yalniz standart kutuphane; yalniz 127.0.0.1'e baglanir; gecici dosyalar _calisma/ altinda, bitince silinir.
 """
+import contextlib
+import io
 import os
 import re
 import shutil
@@ -32,7 +35,7 @@ for _s in (sys.stdout, sys.stderr):  # Windows konsolu cp1254 olabilir (bkz. CLA
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from saha_fixture import ENGEL, OLUMLU, Sunucu, derlem_oku, satir  # noqa: E402,F401
-from saha_tur import req_blogu as _req_blogu, tur_sorunlari  # noqa: E402
+from saha_tur import KOL_CIPA, fam_mutant_vakalari, req_blogu as _req_blogu, tur_sorunlari  # noqa: E402
 from calisma_yeri import dizin_ac  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 PASIF_EN = "skills/gedik/references/pasif-denetim.md"
@@ -293,7 +296,11 @@ def mutantlar(akis):
              ("m6-d-tur-karsilastirmasi", akis, False, ["d-ayni-tur-js", "d-ayni-url-tur"]),
              ("m8-js-ailesi-yok", _degistir(akis, "text/javascript|application/javascript|application/x-javascript) echo javascript;;", ""), True, ["saha-S1", "saha-S2", "saha-S5"]),
              ("m9-xml-ailesi-yok", _degistir(akis, "text/xml|application/xml) echo xml;;", ""), True, ["saha-S3"]),
-             ("m10-json-ailesi-yok", _degistir(akis, "application/json|text/json) echo json;;", ""), True, ["saha-S4"])]
+             ("m10-json-ailesi-yok", _degistir(akis, "application/json|text/json) echo json;;", ""), True, ["saha-S4"]),
+             # v2.16.0 Y12: yeni ailelerin kollari (x-javascript/ecmascript, +xml, +json) pasif akistan silinirse karisik-MIME fixture'lari yanlis DUR yakar
+             ("m11-js-x-ecma-kolu-yok", _degistir(akis, KOL_CIPA["js-x-ecma"], ""), True, ["olumlu-js-x-ecmascript-karisik", "d-xjs-text-html"]),
+             ("m12-xml-sonek-kolu-yok", _degistir(akis, KOL_CIPA["xml-sonek"], ""), True, ["olumlu-xml-sonek-ailesi", "d-sonek-xml-html"]),
+             ("m13-json-sonek-kolu-yok", _degistir(akis, KOL_CIPA["json-sonek"], ""), True, ["olumlu-json-sonek-ailesi"])]
     if log_sonra:
         liste.append(("m7-gunluk-sonra", log_sonra, True, ["olumlu-tek-dusme"]))
     return liste
@@ -302,6 +309,27 @@ def mutantlar(akis):
 def _mutant_yakti(mak, ana_tur, secim, bash, derlem):
     sorunlar, _ = tum_oynat(mak, bash, derlem, ana_tur, "hepsi", secim)
     return bool(sorunlar)
+
+
+def cikis_kodu(f, argv):
+    """`f(argv)`'i sessiz kosar: cikis kodu; yakalanmamis istisna (traceback = kusur) olursa istisnanin ADI doner."""
+    with contextlib.redirect_stdout(io.StringIO()):
+        try:
+            return f(argv)
+        except Exception as e:  # noqa: BLE001 — olculen sey tam olarak bu
+            return type(e).__name__
+
+
+def cli_vakalari():
+    """D1/D2 CLI: `--ref` argumansiz / git yok (OSError) → traceback degil cikis 2; kontrolun kendisi cokmeyi GORUR (pozitif kontrol)."""
+    eski, subprocess.run = subprocess.run, lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError("git"))
+    try:
+        git_yok = cikis_kodu(main, ["--ref", "HEAD"])
+    finally:
+        subprocess.run = eski
+    return [("cli_ref_arguman_yok", cikis_kodu(main, ["--ref"]) != 2, False, "O1 CLI: `--ref` argümansız → traceback değil çıkış 2 (ÖLÇÜLEMEDİ)"),
+            ("cli_git_yok", git_yok != 2, False, "O1 CLI: git yok (OSError) → çıkış 2, traceback değil"),
+            ("cli_kontrol_cokmeyi_gorur", cikis_kodu(lambda a: [][0], []) != 2, True, "O1 CLI öz-kontrol: yakalanmamış istisna adı (IndexError) görünür — kontrol kör değil")]
 
 
 def oz_test_vakalari():
@@ -317,6 +345,7 @@ def oz_test_vakalari():
     sonuc.append(("tur_tutarli_temiz", bool(tur_sorunlari(akis, req, bash)), False, "Y2 kind() + (d) fam(): pasif akış = req.sh, uzantısız yol unknown, eşdeğer MIME tek aile"))
     sonuc.append(("kind_req_mutant", bool(tur_sorunlari(akis, _degistir(req, "*) echo unknown;;", "*) echo page;;"), bash)), True, "Y2 req.sh kind() varsayılanı page'e dönerse KIRMIZI"))
     sonuc.append(("fam_req_mutant", bool(tur_sorunlari(akis, _degistir(req, "text/xml|application/xml) echo xml;;", "application/xml) echo xml;;"), bash)), True, "(d) req.sh fam() ailesi eksikse KIRMIZI"))
+    sonuc += cli_vakalari() + fam_mutant_vakalari(akis, req, bash)  # Y12: 3 yeni aile kolu x 3 yer (pasif akis, req.sh, FAM_BEKLENEN) = 9 mutant
     muts = mutantlar(akis)
     with ThreadPoolExecutor(max_workers=4) as ex:
         yakti = list(ex.map(lambda x: _mutant_yakti(x[1], x[2], x[3], bash, derlem), muts))
@@ -347,8 +376,8 @@ def main(argv):
     if "--ref" in argv:
         try:
             akis = _git_akis(argv[argv.index("--ref") + 1])
-        except (ValueError, IndexError) as e:
-            print(f"ÖLÇÜLEMEDİ — {e}")
+        except (ValueError, IndexError, OSError) as e:  # OSError: git yok
+            print(f"ÖLÇÜLEMEDİ — {type(e).__name__}: {str(e)[:80]}")
             return 2
     sonuc, kanit = kapi(REPO, akis)
     print(f"{sonuc} — {kanit}")

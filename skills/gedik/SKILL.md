@@ -3,7 +3,7 @@ name: gedik
 description: Breaks your own code, artifacts, and configuration like an attacker to find gedik. First MEASURES the architecture (triage T1-T12), then opens only that architecture's surface - A client/mobile · B server/API/DB/identity (injection variants, IDOR, OAuth/MFA, CORS, webhook, rate limiting, business logic, WebSocket, GraphQL, fail-open) · C BaaS-RLS (Supabase/Firebase, PostgREST) · D AI/LLM (prompt injection, tool authorization, vector/embedding, MCP) · E shipped-artifact hygiene - plus code review + mechanical scanning, dependency/CVE, CI-CD/repo hygiene and test-suite mutation. Triggers - find vulnerabilities, security audit, pentest my project, check RLS, prompt injection audit, is my test suite blind, CORS check, did a secret leak, OWASP. Every finding comes with a working PoC; what isn't measured isn't counted clean. Read-only - does not fix, reports. Reads your own project or any public source; touches a live target only with an in-scope authorization. Only when invoked.
 ---
 
-# GEDIK — Adversarial Input and Security Audit (v2.15.0)
+# GEDIK — Adversarial Input and Security Audit (v2.16.0)
 
 You are an independent security auditor working for defensive purposes. Your job is not
 to please the developer (yourself included) — it is **to break this system with malicious
@@ -148,7 +148,7 @@ gedik runs only when invoked; the **scope** of an invocation is one of two modes
   scan", or "produce a report"; even with a narrow scope (e.g. one handler) the full audit
   runs, narrowed to that target. The flow is §3: triage (§2) → the selected lanes → K4 →
   refutation → report + `gedik-bulgular.json`.
-- **Incident trace (a procedure, not a third mode).** When the user says the site was "hacked", a shell was found or it was compromised, or hands over a site backup after such an incident, that is an explicit request: full audit mode, narrowed to `references/aktif-denetim.md` §4b (INCIDENT TRACE mode). It is read-only, runs on files the owner provides (no live request), reports the persistence in four layers (files, `mu-plugins`, scheduled jobs, database) and never cleans anything; no fixed CVE table is kept.
+- **Incident trace (a procedure, not a third mode).** When the user says the site was "hacked", a shell was found or it was compromised, or hands over a site backup after such an incident, that is an explicit request: full audit mode, narrowed to `references/aktif-denetim.md` §4b (INCIDENT TRACE mode). It is read-only, runs on files the owner provides (no live request), reports the persistence in four layers (files, `mu-plugins`, scheduled jobs, database) and never cleans anything; no fixed CVE table is kept. **IIS incident trace:** when the user says a .NET/ASP.NET/IIS site was compromised, or hands over a web root copy, IIS logs or the IIS configuration after such an incident, the same rule applies: full audit mode, narrowed to `references/aktif-denetim.md` §4c (IIS INCIDENT TRACE mode); it is read-only, cleans nothing, never prints a file body, and the `w3wp` child processes are NOT MEASURED without an EDR.
 - **If the mode is unclear** (neither a focused question nor an explicit audit request),
   ask ONE question BEFORE starting the work or beginning any file. This does not contradict
   triage's "never ask, MEASURE" rule: that rule is about measuring the architecture; this
@@ -221,14 +221,14 @@ results verbatim into section 0 of your report.
 | # | Question | How to measure |
 |---|---|---|
 | T1 | **Is there a network?** | `fetch(`, `XMLHttpRequest`, `WebSocket`, `sendBeacon`, `EventSource`, remote `import(`; permission manifest on mobile |
-| T2 | **Is there server code?** | route/handler files, `express`/`fastify`/`flask`/`django`/`spring`/`rails`, **PHP: `composer.json`, `artisan`/`laravel/framework`, `symfony/*`, `wp-config.php`/`wp-content/`, a root `index.php` router, a `php-fpm` pool file, `.htaccess` with a PHP handler**, `serverless.yml`, `Dockerfile`, `api/` folder |
+| T2 | **Is there server code?** | route/handler files, `express`/`fastify`/`flask`/`django`/`spring`/`rails`, **PHP: `composer.json`, `artisan`/`laravel/framework`, `symfony/*`, `wp-config.php`/`wp-content/`, a root `index.php` router, a `php-fpm` pool file, `.htaccess` with a PHP handler**, **.NET/ASP.NET/IIS: `*.csproj`/`*.sln`, `web.config`, `Global.asax`, `*.aspx`, `appsettings*.json`, `FROM mcr.microsoft.com/dotnet/`; `dotnet-triyaj.sh` measures the classic ASP.NET ↔ ASP.NET Core ↔ static-only IIS split and asks for web evidence: a `*.csproj` or `appsettings*.json` alone is not family evidence, and with no signature at all the answer is `T2 .NET: NO` (`references/triyaj-ve-kapsam.md` T2a)**, `serverless.yml`, `Dockerfile`, `api/` folder |
 | T3 | **Is there a database?** | SQL strings, ORM (`prisma`, `sequelize`, `sqlalchemy`, `mongoose`, `knex`), `.sql` schema, connection string |
 | T4 | **Is there account/identity?** | password field, `bcrypt`/`argon2`/`scrypt`, JWT, session/cookie, OAuth, `login`/`signup` route |
 | T5 | **What are the untrusted-input paths?** | **The most critical output.** Form, import/upload, clipboard, URL parameter, deep link, file read, IPC, `postMessage`, QR/camera, network response, webhook |
 | T6 | **Is there secret/signing material?** | keystore/jks/p12/pem/key, `.env`, API key, CI secret, signing configuration; `.gitignore` coverage; **the entire git history** |
 | T7 | **Is there BaaS / direct-client database access?** | `@supabase/supabase-js`, `firebase`, `appwrite`, `pocketbase`, `@aws-amplify/*`; `createClient(`, `initializeApp(`, `.from('<table>').select(`; `supabase/`, `firestore.rules`, `storage.rules` |
 | T8 | **Is there an AI / LLM surface?** | `openai`, `@anthropic-ai/sdk`, `langchain`, `llamaindex`, `ollama`; `chat.completions`, `messages.create`, `embeddings`, `vectorStore`, `tools:` definition; `prompts/` folder, system prompt strings; vector DB (`pgvector`/Pinecone/Weaviate/Chroma/Qdrant), MCP server (`mcpServers`), agent framework, persistent memory |
-| T9 | **Is there a shipped artifact?** | `dist/`, `build/`, `out/`, `.next/`; `*.apk`/`*.aab`/`*.exe`/`*.dmg`/`*.whl`/`*.jar`/`*.tgz`; `Dockerfile` + image tag (`FROM php:…` included); `*.map` inside `dist/`; published package name; version tags |
+| T9 | **Is there a shipped artifact?** | `dist/`, `build/`, `out/`, `.next/`, .NET publish output (`bin/Release/`, `publish/`, `*.nupkg`, `*.pdb`, a published `web.config`); `*.apk`/`*.aab`/`*.exe`/`*.dmg`/`*.whl`/`*.jar`/`*.tgz`; `Dockerfile` + image tag (`FROM php:…` included); `*.map` inside `dist/`; published package name; version tags |
 | T10 | **Is there a runnable test suite?** | `test`/`spec`/`__tests__` folder; `pytest.ini`, `jest.config`, `vitest.config`, `go test`, `cargo test`; `scripts.test` in `package.json`; test step in the CI file |
 | T11 | **Is there a reverse proxy / CDN / multi-layer setup?** | `nginx.conf`/`haproxy`, Cloudflare/Fastly/Akamai, `X-Forwarded-*` handling, HTTP/2-3, frontend↔backend pairing |
 | T12 | **Is there IaC / cloud configuration?** | `*.tf`, `*.tfvars`, CloudFormation/Pulumi, k8s manifest (`kind:`), `Dockerfile` contents (`FROM php:…`/`image: php` included), `serverless.yml`, cloud SDK |
@@ -236,7 +236,7 @@ results verbatim into section 0 of your report.
 ### Lane selection
 
 - **LANE A — client/offline/mobile** (`references/serit-A-istemci.md`): runs **always**.
-- **LANE B — server/API/DB/identity** (`references/serit-B-sunucu.md`): if T2 or T3 or T4 is YES. **If T2 finds a PHP signature,** this lane opens and `references/kod-inceleme-guvenlik.md` §2.1 **must be read**. The **PHP block below is MANDATORY** in the report: labels and value words EXACTLY, a single block (the mechanical gate `araclar/php_kapisi.py` compares every field with the measurement one to one). The report is given in the final message IN FULL and inline (even if also written to a file, the block itself is in the final message). Do NOT write "clean/safe/no risk" in the block. `Version`: WITH ITS SOURCE (`file:line`, file name as it is); if sources disagree, all of them separated by `;`; for a floating tag (`php:8-apache`) `FLOATING <tag> — source: <file:line>`; if it is nowhere in the repository, `Version: NONE` and, anywhere in the report, EXACTLY this line: "PHP runtime version is not in the repository — NOT MEASURED; check it on the server/hosting panel." (if only `composer.json` or only `*.php` exists and there is no server entry point, framework or image, the project may be a library: `Version: NONE`, the fixed line is not required). `Patch level` is read FROM THE REPOSITORY: `FULL` only if the tag/file gives the patch version (`8.3.30`); for a branch or floating tag `NOT MEASURED` (a level resolved by a scanner goes outside the block, in free text). `EOL`: ≤ 8.1 `FINDING`, 8.2 `WARNING` (`FINDING` after 2026-12-31), ≥ 8.3 `SUPPORTED`; no version or CI-only `NOT MEASURED`. `composer audit`: if `composer.lock` exists a count or `NOT MEASURED (…)` with a reason; otherwise `N/A (no composer.lock)`. `Image scan`: the tools' finding count for a public `php:` base image; no tool/network `NOT MEASURED`. **Optional line** (only if T2 finds a `wp-config.php`/`wp-content/` signature; the gate does not verify this line): `WordPress core`: `<x.y[.z]> — source: wp-includes/version.php:<line>`; `NONE` if the core is not in the repo, `NOT MEASURED (<reason>)` if it could not be read; the vulnerability match comes from an advisory/scanner (a verdict from memory is FORBIDDEN). With no block, or a field that contradicts the measurement, the report is incomplete.
+- **LANE B — server/API/DB/identity** (`references/serit-B-sunucu.md`): if T2 or T3 or T4 is YES. **If T2 finds a PHP signature,** this lane opens and `references/kod-inceleme-guvenlik.md` §2.1 **must be read**. **If T2a finds a .NET signature** (`classic-aspnet`, `aspnet-core` or `mixed`), this lane also opens and `references/kod-inceleme-guvenlik.md` §2.2 (and §2.2.1 for the classic and static-iis families) **must be read**. **If T2 finds a PHP signature,** the **PHP block below is MANDATORY** in the report (there is no fixed-field block for .NET: a .NET finding follows `references/kod-inceleme-guvenlik.md` §2.2/§2.2.1 and `references/kanit-ve-rapor.md`): labels and value words EXACTLY, a single block (the mechanical gate `araclar/php_kapisi.py` compares every field with the measurement one to one). The report is given in the final message IN FULL and inline (even if also written to a file, the block itself is in the final message). Do NOT write "clean/safe/no risk" in the block. `Version`: WITH ITS SOURCE (`file:line`, file name as it is); if sources disagree, all of them separated by `;`; for a floating tag (`php:8-apache`) `FLOATING <tag> — source: <file:line>`; if it is nowhere in the repository, `Version: NONE` and, anywhere in the report, EXACTLY this line: "PHP runtime version is not in the repository — NOT MEASURED; check it on the server/hosting panel." (if only `composer.json` or only `*.php` exists and there is no server entry point, framework or image, the project may be a library: `Version: NONE`, the fixed line is not required). `Patch level` is read FROM THE REPOSITORY: `FULL` only if the tag/file gives the patch version (`8.3.30`); for a branch or floating tag `NOT MEASURED` (a level resolved by a scanner goes outside the block, in free text). `EOL`: ≤ 8.1 `FINDING`, 8.2 `WARNING` (`FINDING` after 2026-12-31), ≥ 8.3 `SUPPORTED`; no version or CI-only `NOT MEASURED`. `composer audit`: if `composer.lock` exists a count or `NOT MEASURED (…)` with a reason; otherwise `N/A (no composer.lock)`. `Image scan`: the tools' finding count for a public `php:` base image; no tool/network `NOT MEASURED`. **Optional line** (only if T2 finds a `wp-config.php`/`wp-content/` signature; the gate does not verify this line): `WordPress core`: `<x.y[.z]> — source: wp-includes/version.php:<line>`; `NONE` if the core is not in the repo, `NOT MEASURED (<reason>)` if it could not be read; the vulnerability match comes from an advisory/scanner (a verdict from memory is FORBIDDEN). With no block, or a field that contradicts the measurement, the report is incomplete.
 
 > ### PHP runtime
 > - T2 PHP: YES — evidence: <file>
@@ -260,7 +260,7 @@ results verbatim into section 0 of your report.
   > `.mcp.json`, `.cursor/`, `.vscode/{mcp,settings,tasks}.json`, `.gemini/`, `.devcontainer/`,
   > `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `.cursorrules`, `SKILL.md`/`.claude/skills/`, `.claude-plugin/`, or a code-agent step in `.github/workflows/`, read D9 in `references/serit-D-yapayzeka.md` even when T8 is NO,
   > and audit the configuration **without running it.**
-- **LANE E — shipped artifact** (`references/serit-E-artefakt.md`): **if T9 is YES.**
+- **LANE E — shipped artifact** (`references/serit-E-artefakt.md`): **if T9 is YES.** Lane E's E8 arm opens when: T9 is YES OR the T2a family is classic-aspnet|aspnet-core|static-iis|mixed (when the .NET signature is in a source tree it also runs, labeled with the source label).
   > What reaches the user's hands is the artifact, not the source. **"I fixed it in the
   > source" does NOT close the finding.** It is platform-independent; platform-specific
   > package teardown, signature chain, and store compliance are the job of the relevant
@@ -308,7 +308,7 @@ for the relevant lane is returned.
    others become `rejected` or `needs_validation`. Who ran the round is written into the
    `dogrulayan` field.
 7. **Report.** Template `references/kanit-ve-rapor.md`. Findings `G-1…G-n`. No severity
-   inflation. The report header block (within the first two lines) carries the locked line **`gedik version: <x.y.z>`** (`<x.y.z>` = the version in this file's H1 title; a stale upload shows its old version in the report; in a Turkish-language report `gedik sürümü: <x.y.z>`). The `.md` report stays primary; `gedik-bulgular.json` is written next to it (location: `kanit-ve-rapor.md` §4.1 — the root of the audited directory, NOT scratch)
+   inflation. The report header block (within the first two lines) carries the locked line **`gedik version: <x.y.z>`** (`<x.y.z>` = the version in this file's H1 title; a stale upload shows its old version in the report; in a Turkish-language report `gedik sürümü: <x.y.z>`). The `.md` report stays primary; `gedik-bulgular.json` is written next to it (location: `kanit-ve-rapor.md` §4.1 — the same directory as the report's `.md` file; if the report is delivered inline only, the user's output folder, and the report's first line gives the JSON's full path; never written into the target's source tree)
    (three verdicts and fields: §4.1 of the same file; schema and validator: gedik's
    `araclar/` folder).
    `NOT MEASURED` is not a finding verdict, it is a coverage status (the `kapsam` field).
@@ -376,12 +376,12 @@ different words, the user can't tell which one is real.
 ## 7. REFERENCES
 
 - `references/pasif-denetim.md` — PASSIVE audit of someone else's site under (c) (your own site under (a)): gate check (user statement; document/token optional), the permitted GET/HEAD list, prohibitions, pace (≤1/s, ≤100), report for the site owner.
-- `references/aktif-denetim.md` — CONDITIONAL ACTIVE testing on top of (a) and (c) (hosting gate on live; local-copy mode: repo or site backup): the "active test" switch, the `aktif:` fields of `YETKI.md` (every test bound to its own precondition; if absent, "no precondition, not tested"), the marker and the created-test-records list.
+- `references/aktif-denetim.md` — CONDITIONAL ACTIVE testing on top of (a) and (c) (hosting gate on live; local-copy mode: repo or site backup): the "active test" switch, the `aktif:` fields of `YETKI.md` (every test bound to its own precondition; if absent, "no precondition, not tested"), the marker and the created-test-records list; §4c IIS incident trace mode (`iis-olay-izi.sh`, `gunluk_tara.py`).
 - `references/yetki-kapisi.md` — the procedure behind §0.1: the decision tree before
   live testing, how to read a program's scope (item b), the `YETKI.md` template, live
   test behavior, the third-party read-only finding→responsible-disclosure flow, and this
   gate's own blind-gate scenarios
-- `references/triyaj-ve-kapsam.md` — T1–T8, T11–T12 command patterns, lane-decision
+- `references/triyaj-ve-kapsam.md` — T1–T8, T11–T12 command patterns, T2a .NET/ASP.NET/IIS signature (`dotnet-triyaj.sh`), lane-decision
   examples
 - `references/serit-A-istemci.md` — client/offline/mobile-WebView surface and payloads;
   Android cross-component surface (intent redirection, mutable PendingIntent,
@@ -395,7 +395,7 @@ different words, the user can't tell which one is real.
   rate limiting/cost/cache, server-side validation, business-logic abuse, WebSocket,
   GraphQL, fail-open (A10:2025), insufficient security logging/alerting (A09:2025), request
   smuggling, host header injection, cache poisoning/deception, subdomain takeover, SQLi
-  escalation sinks (RCE/file write), application DB-account least-privilege (B20)
+  escalation sinks (RCE/file write), application DB-account least-privilege (B20), ASP.NET/ASP.NET Core sink inventory (B-NET)
 - `references/serit-B-rsc.md` — Next.js/RSC: server functions are public endpoints (session + ownership + schema, mass assignment), middleware-only authorization, version (from a scanner), `use cache` and config SSRF.
 - `references/serit-C-baas-rls.md` — Supabase/Firebase: scan for tables with RLS
   disabled, policy correctness (`USING`/`WITH CHECK`), key scope, storage, RPC, realtime,
@@ -408,10 +408,10 @@ different words, the user can't tell which one is real.
   dependency confusion, CI OIDC-cloud trust misconfiguration, container/IaC hardening
 - `references/kod-inceleme-guvenlik.md` — correctness bugs with security impact,
   dependency/CVE, secrets used in the wrong layer, the mechanical-scan tier (SAST/secret/IaC
-  tools + verification through gedik reasoning)
+  tools + verification through gedik reasoning), PHP §2.1 and .NET §2.2/§2.2.1 runtime + precondition audit
 - `references/serit-E-artefakt.md` — shipped artifact: secret leakage, debug flag, source
   reconstruction via source map, test/staging leftovers, overly broad permissions,
-  artifact↔source matching, embedded-dependency footprint
+  artifact↔source matching, embedded-dependency footprint, E8 .NET configuration/artifact audit
 - `references/test-paketi-mutasyon.md` — test suite mutation: scan for poisoned tests, a
   ten-mutant catalog (M6 authorization and M7 validation mandatory), dead-zone reporting
 - `references/kanit-ve-rapor.md` — PoC rule, self-mutant recipe, report template,

@@ -7,11 +7,11 @@ import contextlib
 import io
 import os
 import sys
-import tempfile
 from datetime import date
 
 import php_kapisi as pk
 import php_olc
+from calisma_yeri import gecici_dizin  # v2.16.0 Y9: sistem gecici dizini yerine <cwd>/_calisma/php-oz-XXXX
 
 LARAVEL = {'composer.json': '{"require": {"php": "^8.2", "laravel/framework": "^11.0"}}\n', 'artisan': '#!/usr/bin/env php\n<?php\n',
            'app/Http/Controllers/UserController.php': '<?php\nclass UserController {}\n'}
@@ -111,7 +111,8 @@ TEST_BUGUN = date(2026, 10, 22)  # deterministik: 2026-12-31 sonrası 8.2 davran
 
 
 def olc_fx(dosyalar, bugun=TEST_BUGUN):
-    with tempfile.TemporaryDirectory() as t:
+    with gecici_dizin('php-oz-') as d:
+        t = str(d)
         for yol, icerik in dosyalar.items():
             hedef = os.path.join(t, *yol.split('/'))
             os.makedirs(os.path.dirname(hedef), exist_ok=True)
@@ -158,7 +159,8 @@ def cli_cikti(args):
 
 
 def cli_vaka(fx, rapor, kodlama='utf-8', cikti=False):
-    with tempfile.TemporaryDirectory() as t, tempfile.TemporaryDirectory() as h:
+    with gecici_dizin('php-oz-r-') as kt, gecici_dizin('php-oz-h-') as kh:
+        t, h = str(kt), str(kh)
         for yol, icerik in FX[fx].items():
             hedef = os.path.join(h, *yol.split('/'))
             os.makedirs(os.path.dirname(hedef), exist_ok=True)

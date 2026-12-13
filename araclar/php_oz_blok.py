@@ -5,7 +5,6 @@ cevirisiyle uretilir: ceviri yanlissa EN "dogru" vakasi KIRMIZI yanar (gorulur).
 """
 import os
 import sys
-import tempfile
 
 import php_kapisi as pk
 import php_oz_duzelt as d
@@ -37,6 +36,7 @@ def B(once='', sonra='', baslik=True, **alan):
     return tr, cevir(tr)
 
 
+YER = os.path.dirname(os.path.abspath(__file__))  # var olan bir dizin (CLI vakalari: sistem gecici dizini KULLANILMAZ)
 KANIT_TEMEL = 'composer.json, artisan, Dockerfile'
 KANIT_FX = {'ci': 'index.php', 'plat_cok': 'index.php, composer.json', 'dosya_df': 'composer.json, artisan, php.Dockerfile'}  # TEMEL kanitinin hedefte VAR olmadigi fixture'lar
 
@@ -205,8 +205,8 @@ def cli_vakalari():
             ('cli_metin_fail', 'FAIL BLOK_YOK' in t.cli_vaka('a', 'blok yok', cikti=True), True, 'PHP CLI: blok yok → FAIL BLOK_YOK'),
             ('cli_sebep_satiri', all(x in t.cli_vaka('a', ok[0] + 'PHP 8.4 → Dockerfile:1\n', cikti=True) for x in ('sebep UYDURMA_KAYNAK: rapor satır 8', "('8.4', 'Dockerfile', '1')")),
              True, 'PHP CLI: UYDURMA_KAYNAK sebep satırı (satır no + üçlü) basılır'),
-            ('cli_kisaltma', t.cli(['--hed', tempfile.gettempdir()]) == 2, True, 'PHP CLI: kısaltılmış bayrak kabul edilmez (allow_abbrev=False)'),
-            ('cli_kullanim', t.cli(['--hedef', tempfile.gettempdir() + '/yok_hedef_dizin_xyz']) == 2, True, 'PHP CLI: geçersiz hedef → çıkış 2')]
+            ('cli_kisaltma', t.cli(['--hed', YER]) == 2, True, 'PHP CLI: kısaltılmış bayrak kabul edilmez (allow_abbrev=False)'),
+            ('cli_kullanim', t.cli(['--hedef', os.path.join(YER, 'yok_hedef_dizin_xyz')]) == 2, True, 'PHP CLI: geçersiz hedef → çıkış 2')]
 
 
 def vakalar():

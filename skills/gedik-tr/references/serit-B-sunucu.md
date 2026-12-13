@@ -92,6 +92,105 @@ tek tek gerekçeli mi.
 
 ---
 
+### B-NET — ASP.NET / ASP.NET Core sink envanteri (v2.16.0)
+
+**Ne zaman:** T2a (`triyaj-ve-kapsam.md`, `dotnet-triyaj.sh`) `classic-aspnet`, `aspnet-core` ya da `mixed` verdiyse. **Aile ÖNCE ölçülür:** klasik ASP.NET (System.Web) ile ASP.NET Core aynı girdi sınıflarına sahip değildir; aşağıdaki `Aile` sütunu kalıbın hangi ailede bulunabildiğini söyler (`klasik`: girdi sınıfı Core'da yoktur · `Core`: betik yalnız Core API'sini arar · `ikisi`). Aile `aspnet-core` iken `klasik` satırlar betik `NONE` bassa bile "temiz" yazılmaz, tek satırda `UYGULANMAZ` diye toplanır (yapısal N/A: madde madde liste yazılmaz; JSON'da `kapsam` `mimari-yok`, madde 8). Aile `classic-aspnet` iken `Core` satırlarındaki `NONE` yalnız "Core kalıbı bulunmadı" demektir (klasik karşılıkları — ör. `customErrors` — E8'dedir; klasik Web API'nin CORS yapılandırması bu betikte YOK). T2a ailesi ÖLÇÜLEMEDİ ise `NONE` satırları aile yorumu olmadan yazılır ve rapora not düşülür; `FOUND` satırları aileden bağımsız gerçek bir sink'tir. `static-iis` ailesinde kaynak kod yoktur: bu bölüm koşmaz.
+
+Betik `ROOT` altındaki `*.cs`, `*.cshtml`, `*.razor`, `*.aspx`, `*.ascx`, `*.ashx`, `*.asmx`, `*.master`, `*.svc`, `*.config` ve `*.json` dosyalarında (dosya adları büyük/küçük harfe bakmaz; `bin/`, `obj/`, `node_modules/`, `.git/` atlanır) aşağıdaki 19 denetimin her biri için TEK satır basar: `FOUND n=<isabet> at <yol:satır> … - <açıklama>` (en çok 5 konum, fazlası `...`), `NONE`, `NOT_APPLICABLE` (o türde dosya yok) ya da `NOT_MEASURED` + sebep. Türkçe raporda etiketler `BULUNDU` / `YOK` / `UYGULANMAZ` / `ÖLÇÜLEMEDİ — sebep` olur. **Okunamayan dosya sessizce atlanmaz:** UTF-16 (BOM'lu) ya da ikili bir dosya okunmaz; o dosya türüne bağlı kimlik `NONE` değil `NOT_MEASURED` yazar ve sebepte okunamayan dosya sayısı bulunur (`FOUND` isabetleri etkilenmez).
+
+| Kimlik | Aile | Ne arar | Neden önemli (güvenli kalıp) |
+|---|---|---|---|
+| `sqli-efcore` | ikisi | `FromSqlRaw`, `ExecuteSqlRaw`, `ExecuteSqlRawAsync` satırında enterpolasyon (`$"…"`), `+` birleştirme ya da `string.Format` | EF Core ham SQL kapısı: "ORM var, güvenli" bir kanıt değildir (B1.2). Güvenli kalıp: `FromSqlInterpolated` ya da parametreli `FromSqlRaw` |
+| `sqli-sqlcommand` | ikisi | `SqlCommand`, `OleDbCommand`, `OdbcCommand`, `NpgsqlCommand`, `MySqlCommand` (ve `…DataAdapter`) kurucusunda ya da `CommandText` atamasında enterpolasyon/birleştirme | ADO.NET sorgu metnine girdi karışırsa SQL enjeksiyonu (B1.2). Güvenli kalıp: `@parametre` + `Parameters` |
+| `xss-html-raw` | ikisi | `Html.Raw(` (her çağrı), `Response.Write(` ya da `<%=` içinde `Request` verisi | Kaçışsız çıktı: yansıyan/kalıcı XSS (B4). Güvenli kalıp: Razor'un varsayılan kaçışı, `Html.Encode`, `<%:` |
+| `open-redirect` | ikisi | Dosyada `Redirect(değişken)`, `Response.Redirect(değişken, true|false)`, `Redirect(a + b)` ya da `RedirectPermanent(değişken)` var, `Url.IsLocalUrl` ya da `LocalRedirect` yok (dosya düzeyi) | Açık yönlendirme: oltalama ve OAuth `redirect_uri` zinciri (B4, B2.2). Güvenli kalıp: `Url.IsLocalUrl` doğrulaması ya da `LocalRedirect` |
+| `authz-no-authorize` | ikisi | `Controller`, `ControllerBase` ya da `ApiController`'dan türeyen sınıf var, dosyada hiç `[Authorize` yok (dosya düzeyi) | Kimliksiz uç, IDOR/BOLA'nın ön koşuludur (B3). Global filtre, `FallbackPolicy` ya da taban sınıf kapsıyor olabilir: elle doğrula |
+| `authz-allowanonymous` | ikisi | `[AllowAnonymous` ve onu izleyen 3 satırda oturum/kayıt/hata/sağlık adı (`Login`, `Register`, `Reset`, `Error`, `Health` …) yok | Yetkisi bilerek kapatılmış uç; giriş, kayıt ve hata uçları dışında genelde fazlalıktır (B3) |
+| `csrf-antiforgery` | ikisi | Dosyada `[HttpPost`, `[HttpPut`, `[HttpDelete` ya da `[HttpPatch` var, `ValidateAntiForgeryToken` ve `AutoValidateAntiforgeryToken` yok; ayrıca her `[IgnoreAntiforgeryToken` | Çerezle kimlikli, durum değiştiren uç CSRF'e açıktır (B4). Global antiforgery filtresi başka dosyada olabilir; yalnız bearer token'lı API'de gerekmez: elle doğrula |
+| `cors-any-credentials` | Core | Dosyada `SetIsOriginAllowed(… => true)` ile `AllowCredentials` birlikte (her `Origin` yansıtılır) | Her origin'e kimlikli istek izni: `Origin` yansıtmanın .NET karşılığı (B4.1). `AllowAnyOrigin` + `AllowCredentials` ASP.NET Core'da başlangıçta istisna fırlatır (açık değil) ve `AllowAnyOrigin` tek başına kimliksizdir: ikisi de `FOUND` DEĞİLDİR. Güvenli kalıp: sabit `WithOrigins(...)` beyaz listesi |
+| `jwt-validation-off` | ikisi | `ValidateIssuerSigningKey`, `ValidateLifetime`, `ValidateIssuer`, `ValidateAudience`, `RequireSignedTokens` ya da `RequireHttpsMetadata` = `false` (`.cs`, `.json`, `.config`; `"false"` dize biçimi dahil) | Doğrulama adımı kapalıysa sahte, süresi geçmiş ya da başka hedef için üretilmiş token kabul edilir; `RequireHttpsMetadata = false` anahtar keşfini düz HTTP'ye indirir (B2) |
+| `deser-binaryformatter` | ikisi | `BinaryFormatter`, `LosFormatter`, `ObjectStateFormatter`, `NetDataContractSerializer`, `SoapFormatter` kullanımı | Güvensiz serileştirici: güvenilmeyen bayt ona ulaşırsa kod çalıştırmaya varan bir sınıftır (B1.3). `LosFormatter` ve `ObjectStateFormatter` klasik WebForms ViewState yolundadır |
+| `deser-typenamehandling` | ikisi | Newtonsoft `TypeNameHandling` değeri `All`, `Auto`, `Objects` ya da `Arrays` (`.cs`, `.json`, `.config`) | Tür adı yükten okunur: polimorfik nesne örnekleme (B1.3). Güvenli kalıp: `None` (varsayılan) |
+| `xml-dtd` | ikisi | `DtdProcessing.Parse`, `ProhibitDtd = false`, `XmlResolver = new XmlUrlResolver` | XXE: dış varlık/DTD açık (B1, B1.3). Güvenli kalıp: `DtdProcessing.Prohibit` ve `XmlResolver = null` |
+| `process-start` | ikisi | `Process.Start(` içinde sabit olmayan ilk argüman ya da enterpolasyon/birleştirme | Komut ve argüman enjeksiyonu (B1.3). Güvenli kalıp: sabit yürütülebilir dosya + `ArgumentList` |
+| `path-combine` | ikisi | `Path.Combine(` içinde değişken parça (sabit dizeler ve güvenilir kökler — `WebRootPath`, `ContentRootPath`, `BaseDirectory`, `Server.MapPath()`, `Path.GetTempPath()` … — çıkarıldıktan sonra; enterpolasyonlu `$"…{x}…"` dize değişken parça sayılır, sabit sayılmaz) | Yol geçişi (B1): `Path.Combine` mutlak bir parça görünce öncekileri atar. Güvenli kalıp: `GetFullPath` + kökün altında kalma doğrulaması |
+| `devexception-page` | Core | `UseDeveloperExceptionPage(` var, aynı satırda ya da önceki 4 satırda `IsDevelopment` / `"Development"` yok | Üretimde yığın izi ve yapılandırma sızar (B5.1) |
+| `swagger-prod` | Core | `UseSwagger`, `UseSwaggerUI` ya da `MapSwagger(` var, aynı satırda ya da önceki 4 satırda `IsDevelopment` / `"Development"` yok | Üretimde API şemasının haritası açık kalır (B5). Canlıda yoklanmaz; yalnız yerel kopyada (`aktif-denetim.md` §4) |
+| `mass-assignment` | ikisi | `TryUpdateModel`, `TryUpdateModelAsync`, `UpdateModel`, `UpdateModelAsync` tek argümanla (izinli alan listesi yok) | Toplu atama: `rol`, `kullanici_id` gibi alanlar istekten yazılır (B3). Güvenli kalıp: alan listesi ya da DTO |
+| `classic-validaterequest` | klasik | `ValidateRequest="false"`, `[ValidateInput(false` ya da `[AllowHtml]` (sayfa, `.master` ve kod dosyalarında) | Klasik istek doğrulaması kapalı: HTML/script içeren girdi geçer (B4); çıktı kaçışı ayrıca ölçülür |
+| `classic-viewstatemac` | klasik | `EnableViewStateMac="false"` (sayfa, `.master`, kod ve `.config` dosyalarında) | ViewState imzasız: istemci tarafı durum değiştirilebilir ve deserileştirme sınıfıyla birleşir (B1.3). ViewState MAC açık kalmalı |
+
+**Nasıl okunur (hepsi SİNYALDİR, hüküm DEĞİL).**
+1. **Her isabet bir sink'tir, bulgu değildir.** Bulgu, sink'ten girdiye izleme yazılınca doğar (`kod-inceleme-guvenlik.md` §0): kanıt türü `STATİK`, `etkilenen` = `dosya:satır`, `poc_girdi` = tetikleyecek BİREBİR girdi ya da komut (`kanit-ve-rapor.md` §4: SQLi'de gerçek bir tek tırnaklı değer, XSS'te gerçek bir etiket, açık yönlendirmede gerçek bir URL; girdi biçimlenemiyorsa `dosya:satır` + tetik koşulu cümlesi), girdiden sink'e zincir `tekrar_uretim`. "İstismar dizgisi yazılmaz" kuralı YALNIZ sürüm-önkoşulu sınıfı (`kod-inceleme-guvenlik.md` §2.2.1) içindir; sink bulgusunda PoC girdisi yazılır. İzleme yapılamadıysa kanıt türü `ÖLÇÜLMEDİ`, hüküm `needs_validation` olur.
+2. **Satır içeriği basılmaz.** Betik yalnız `yol:satır` basar; satırı sen dosyadan açarsın ve sır değeri rapora yazılmaz.
+3. **Dosya düzeyi kombinasyonlar ve global kapsam elle doğrulanır.** `open-redirect`, `authz-no-authorize`, `csrf-antiforgery` ve `cors-any-credentials` dosya bazında karar verir (konum, dosyadaki İLK tetik satırıdır; dosyada kaç tetik olduğunu elle say) ve global kapsamı GÖREMEZ: global yetkilendirme filtresi ya da `FallbackPolicy`, taban denetleyici sınıfı, global antiforgery filtresi, ara katman. Bu satırlar kapsam doğrulanmadan `confirmed` olmaz.
+4. **Satır tabanlı eşleşme.** Kalıplar tek satırda aranır: birkaç satıra bölünmüş bir çağrı (`FromSqlRaw(` bir satırda, birleştirme sonraki satırda) KAÇAR. `validateRequest` yalnız sayfa ve kod dosyalarında aranır; `web.config` düzeyindeki karşılığı için `.config` dosyası elle okunur. Bu yüzden `NONE`, "kalıp bulunmadı" demektir, "temiz" DEĞİL.
+5. **Kapsam dışı.** Sürüm ve yama düzeyi (`kod-inceleme-guvenlik.md` §2.2) ile yapılandırma ve sevk edilen artefakt hijyeni (E8, `serit-E-artefakt.md`) bu betikte yoktur.
+6. **Salt-okuma.** Betik dosya yazmaz, hedefi derlemez, paket geri yüklemez, ağa çıkmaz (SKILL.md §1 K2 kurulum yasağı); bash gerekir ve `ROOT` aynı Bash çağrısında verilir.
+7. **VB.NET kaynakları bu betikte TARANMAZ.** `*.vb`, `*.aspx.vb` ve `*.vbhtml` dosyaları okunmaz: VB.NET code-behind'lı bir sitede kod sinkleri `NONE` çıkar ve bu temiz DEĞİLDİR. Ağaçta `.vb` dosyası varsa ÖLÇÜLMEYENLER'e "VB.NET kaynakları taranmadı" yaz (dosya sayısıyla); VB sinkleri elle ya da başka bir tarayıcıyla okunur.
+8. **`NOT_APPLICABLE` ile `NOT_MEASURED` ayrı yazılır.** `NOT_APPLICABLE` yapısaldır (o türde dosya yok ya da aile dışı satır): raporda TEK satırda `UYGULANMAZ` diye toplanır ve JSON'da `kapsam` `mimari-yok` yazılır; ÖLÇÜLMEYENLER'e girmez. `NOT_MEASURED` (okunamayan dosya, olmayan `ROOT`, ölçülemeyen aile) ÖLÇÜLEMEDİ'dir: ÖLÇÜLMEYENLER bölümüne ve `kapsam` `olculmedi` satırına girer.
+9. **Süre.** Windows'ta (Git Bash) yaklaşık 5800 taranan dosyada betik tek çağrıda dakikalar sürer (2026-12-13 ölçüm: 85-130 sn; Linux ~10 sn); Bash aracının varsayılan 120 sn zaman aşımına takılmamak için büyük ağaçta çağrıya zaman aşımını artır (ör. `timeout: 600000`) ya da betiği arka planda koş. Zaman aşımı olursa kimlikler ÖLÇÜLEMEDİ yazılır, `NONE` yazılmaz.
+
+**Mutant (K4):** kopyada güvenli bir kalıbı güvensize çevir (ör. `FromSqlInterpolated`'ı `FromSqlRaw` + `+` birleştirmeye, `[ValidateAntiForgeryToken]`'ı sil, `WithOrigins(...)`'i `SetIsOriginAllowed(_ => true)` + `AllowCredentials()` yap) → ilgili kimlik `FOUND` vermeli; vermiyorsa betik o sınıfta kördür ve o kimlik ÖLÇÜLEMEDİ yazılır. Yakın-ıska (güvenli kalıp) satırları `NONE` kalmalıdır; kalmıyorsa betik yanlış-pozitif üretiyordur.
+
+**Betik** (İngilizce; her denetimin çağrı satırı bir kez geçer):
+
+```bash
+# dotnet-sink.sh: READ-ONLY ASP.NET / ASP.NET Core sink inventory over a source tree; one line per check (19); it prints only file:line (or the file), NEVER the text of a line
+# set before running (same Bash call): ROOT=<source root>; scans *.cs *.cshtml *.razor *.aspx *.ascx *.ashx *.asmx *.master *.svc *.config *.json (bin/ obj/ node_modules/ .git/ skipped); *.vb is NOT scanned; UTF-16 or binary files are not read (NOT_MEASURED, never NONE); a hit is a SINK, not proof
+(
+export LC_ALL=C
+nm() { printf '%s: NOT_MEASURED %s\n' "$1" "$2"; }
+un() { nm "$1" "$U file(s) not text (UTF-16 or binary), not scanned"; }
+FA=(); FR=(); FU=(); NO=""; [ -n "${ROOT:-}" ] && cd "$ROOT" 2>/dev/null || NO="ROOT is not set or not a directory"
+[ -n "$NO" ] || while IFS= read -r f; do FA+=("$f"); done < <(find . \( -iname bin -o -iname obj -o -iname node_modules -o -iname .git \) -prune -o -type f -print 2>/dev/null | grep -iE '\.(cs|cshtml|razor|aspx|ascx|ashx|asmx|master|svc|config|json)$' | sort)
+[ -n "$NO" ] || [ "${#FA[@]}" -gt 0 ] || NO="no scannable file under ROOT"
+set -f
+for ((k = 0; k < ${#FA[@]}; k += 100)); do P=("${FA[@]:k:100}"); while IFS= read -r f; do FR+=("$f"); done < <(grep -lI '' "${P[@]}" 2>/dev/null); while IFS= read -r f; do [ -s "$f" ] && FU+=("$f"); done < <(grep -LI '' "${P[@]}" 2>/dev/null); done
+sel() { S=($(printf '%s\n' "${FR[@]}" | grep -iE "$1")); U=$(printf '%s\n' "${FU[@]}" | grep -ciE "$1"); [ "${#S[@]}" -gt 0 ]; }
+rep() { local n=0 s="" l p="" b IFS=$'\n'; for l in $R; do case $l in *:*) b=${l#*:}; l=${l%%:*}:${b%%:*} ;; esac; l=${l#./}; [ "$l" != "$p" ] || continue; p=$l; n=$((n+1)); [ "$n" -le 5 ] && s="$s $l"; done; [ "$n" -gt 5 ] && s="$s ..."; if [ "$n" -gt 0 ]; then printf '%s: FOUND n=%s at%s - %s\n' "$1" "$n" "$s" "$2"; elif [ "$U" -gt 0 ]; then un "$1"; else printf '%s: NONE\n' "$1"; fi; }
+# chk <id> <mode> <file regex> <trigger> <guard> <description> [always-trigger]; modes: g line | f file has trigger, no guard | k file has trigger and guard | w no guard 4 lines before | x no guard 3 lines after | s line minus string literals and trusted roots
+chk() { local id=$1 m=$2 t=$4 g=$5 d=$6 u=${7:-} i a=0 b=0 P C W IFS=$'\n'; R=""; [ "$m" = x ] && a=3; [ "$m" = w ] && b=4
+  [ -z "$NO" ] || { nm "$id" "$NO"; return; }
+  sel "$3" || { [ "$U" -gt 0 ] && un "$id" || printf '%s: NOT_APPLICABLE no file of this type under ROOT\n' "$id"; return; }
+  for ((i = 0; i < ${#S[@]}; i += 100)); do P=("${S[@]:i:100}")
+    case $m in
+      g) R+=$'\n'$(grep -nHaE -- "$t" "${P[@]}" 2>/dev/null) ;;
+      f|k) [ -z "$u" ] || R+=$'\n'$(grep -nHaE -m1 -- "$u" "${P[@]}" 2>/dev/null)
+         C=($(grep -laE -- "$t" "${P[@]}" 2>/dev/null)); [ "${#C[@]}" -gt 0 ] || continue
+         if [ "$m" = f ]; then W=($(grep -LaE -- "$g" "${C[@]}" 2>/dev/null)); else W=($(grep -laE -- "$g" "${C[@]}" 2>/dev/null)); fi
+         [ "${#W[@]}" -eq 0 ] || R+=$'\n'$(grep -nHaE -m1 -- "$t" "${W[@]}" 2>/dev/null) ;;
+      w|x) R+=$'\n'$(T=$t G=$g A=$a B=$b awk 'function fl(z, k) { for (k in p) if (z || FNR - k > ENVIRON["A"] + 0) { if (!y[k]) print fn ":" k; delete p[k]; delete y[k] } } FNR == 1 { fl(1); fn = FILENAME; split("", h) } { h[FNR] = $0; fl(0) } $0 ~ ENVIRON["T"] { p[FNR] = 1; for (i = FNR - ENVIRON["B"]; i < FNR; i++) if (i > 0 && h[i] ~ ENVIRON["G"]) y[FNR] = 1 } { for (k in p) if ($0 ~ ENVIRON["G"]) y[k] = 1 } END { fl(1) }' "${P[@]}") ;;
+      s) R+=$'\n'$(T=$t G=$g awk '{ l = $0; gsub(/[$]@?"[^"]*[{][^"]*"/, "V", l); gsub(/@?"[^"]*"/, "", l); gsub(ENVIRON["G"], "", l); if (l ~ ENVIRON["T"]) print FILENAME ":" FNR }' "${P[@]}") ;;
+    esac
+  done; rep "$id" "$d"; }
+CS='\.(cs|cshtml|razor|aspx|ascx|ashx|asmx|master|svc)$'
+INTERP='(\$@?"|@?"\s*\+|\+\s*@?\$?"|string\.Format)'
+DEVGUARD='IsDevelopment|"Development"'
+chk sqli-efcore g "$CS" "(FromSqlRaw|ExecuteSqlRaw|ExecuteSqlRawAsync)\s*\(.*$INTERP" '' 'EF Core raw SQL built by interpolation or concatenation'
+chk sqli-sqlcommand g "$CS" "(Sql|OleDb|Odbc|Npgsql|MySql)(Command|DataAdapter)\s*\(.*$INTERP|CommandText\s*=\s*(\\\$@?\"|.*\"\s*\+)" '' 'ADO.NET command text built by interpolation or concatenation'
+chk xss-html-raw g "$CS" '@?Html\.Raw\s*\(|Response\.Write\s*\([^;]*Request(\.|\[)|<%=[^%]*Request(\.|\[)' '' 'unencoded output of data (Html.Raw, Response.Write, <%=)'
+chk open-redirect f "$CS" '(^|[^A-Za-z0-9_])Redirect(Permanent)?\s*\(\s*[A-Za-z_][A-Za-z0-9_.]*(\[[^]]*\])?(\s*\+[^,)]*)?(\s*,\s*(true|false))?\s*\)' 'IsLocalUrl|LocalRedirect' 'redirect to a variable, no IsLocalUrl or LocalRedirect in the file'
+chk authz-no-authorize f '\.cs$' 'class\s+[A-Za-z0-9_]+\s*:\s*([A-Za-z0-9_]+\.)*(Controller|ControllerBase|ApiController)([^A-Za-z0-9_]|$)' '\[Authorize' 'controller with no [Authorize] in the file (a global filter may cover it)'
+chk authz-allowanonymous x '\.cs$' '\[AllowAnonymous' '(Login|Logout|SignIn|SignOut|Register|SignUp|Forgot|Reset|Confirm|AccessDenied|Error|Health)' '[AllowAnonymous] outside sign-in, registration and error endpoints'
+chk csrf-antiforgery f '\.cs$' '\[Http(Post|Put|Delete|Patch)' 'ValidateAntiForgeryToken|AutoValidateAntiforgeryToken' 'state-changing action with no antiforgery attribute, or [IgnoreAntiforgeryToken]' '\[IgnoreAntiforgeryToken'
+chk cors-any-credentials k '\.cs$' 'SetIsOriginAllowed\s*\([^)]*=>\s*true\s*\)' 'AllowCredentials' 'every origin is reflected and credentials are allowed (AllowAnyOrigin alone only throws)'
+chk jwt-validation-off g '\.(cs|json|config)$' '(ValidateIssuerSigningKey|ValidateLifetime|RequireHttpsMetadata|RequireSignedTokens|ValidateIssuer|ValidateAudience)"?\s*[:=]\s*"?[Ff]alse' '' 'token validation switched off'
+chk deser-binaryformatter g "$CS" '(^|[^A-Za-z0-9_])(BinaryFormatter|LosFormatter|ObjectStateFormatter|NetDataContractSerializer|SoapFormatter)([^A-Za-z0-9_]|$)' '' 'unsafe formatter in use'
+chk deser-typenamehandling g '\.(cs|json|config)$' 'TypeNameHandling\.(All|Auto|Objects|Arrays)|"TypeNameHandling"\s*:\s*"?(All|Auto|Objects|Arrays|[1-4])([^A-Za-z0-9_]|$)' '' 'Newtonsoft TypeNameHandling is not None'
+chk xml-dtd g "$CS" 'DtdProcessing\.Parse|ProhibitDtd\s*=\s*false|XmlResolver\s*=\s*new\s+XmlUrlResolver' '' 'XML parsed with DTD processing or an external resolver'
+chk process-start g "$CS" "Process\.Start\s*\(\s*[^\")[:space:]]|Process\.Start\s*\(.*$INTERP" '' 'Process.Start with a non-literal argument or a built string'
+chk path-combine s "$CS" 'Path\.Combine[[:space:]]*\([^)]*[A-Za-z_]' '[A-Za-z_.]*(WebRootPath|ContentRootPath|BaseDirectory)|Server\.MapPath\(\)|Path\.GetTempPath\(\)|Directory\.GetCurrentDirectory\(\)|Environment\.CurrentDirectory' 'Path.Combine with a variable part (traversal if request data)'
+chk devexception-page w '\.cs$' 'UseDeveloperExceptionPage[[:space:]]*\(' "$DEVGUARD" 'developer exception page with no IsDevelopment guard just before'
+chk swagger-prod w '\.cs$' '(UseSwagger|UseSwaggerUI|MapSwagger)[[:space:]]*\(' "$DEVGUARD" 'Swagger endpoint with no IsDevelopment guard just before'
+chk mass-assignment g '\.cs$' '(TryUpdateModel|TryUpdateModelAsync|UpdateModel|UpdateModelAsync)\s*\(\s*[A-Za-z_][A-Za-z0-9_.]*\s*\)' '' 'model binding with no include list (over-posting)'
+chk classic-validaterequest g "$CS" '[Vv]alidateRequest\s*=\s*"[Ff]alse"|\[ValidateInput\(\s*false|\[AllowHtml\]' '' 'request validation switched off'
+chk classic-viewstatemac g '\.(aspx|ascx|ashx|asmx|master|config|cs)$' '[Ee]nableViewStateMac\s*=\s*"?[Ff]alse' '' 'ViewState MAC switched off'
+)
+```
+
+---
+
 ## B2 — Kimlik doğrulama (AuthN)
 
 - **Parola saklama:** `bcrypt`/`argon2id`/`scrypt` — maliyet parametresi ne? Düz metin,
@@ -560,3 +659,4 @@ Güvenlik tarafı **yanlış paylaşımdır:**
 25. **B20 app DB-hesabı yetkisi ölçüldü mü; SQLi escalation sink'leri erişilebilir mi (B1.2)?**
 26. En az iki alanda self-mutant koştu ve ısırdı mı?
 27. PHP imzası varsa çalışma zamanı sürümü KAYNAĞIYLA yazıldı mı; yoksa sabit ÖLÇÜLEMEDİ satırı ve karar ÖNCE ÖLÇ mü (`kod-inceleme-guvenlik.md` §2.1)?
+28. T2a ASP.NET / ASP.NET Core dediyse önce aile ölçüldü mü; `dotnet-sink.sh`'in 19 satırı rapora yazıldı mı (`FOUND` isabetleri sink'ten girdiye izlendi, `NONE` "temiz" sayılmadı, `klasik` satırlar Core'da `UYGULANMAZ` yazıldı); `server-level` ÖLÇÜLEMEDİ ise karar `ÖNCE ÖLÇ` mü (B-NET, `kod-inceleme-guvenlik.md` §2.2.1)?

@@ -8,12 +8,12 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from datetime import date, timedelta
 
 import php_kapisi as pk
 import php_olc
 import php_oz_test as t
+from calisma_yeri import gecici_dizin  # v2.16.0 Y9: sistem gecici dizini yerine <cwd>/_calisma/php-oz-XXXX
 
 ML = '{\n  "name": "acme/app",\n  "require": {"php": ">=7.4"},\n  "config": {\n    "platform": {\n      "php": "8.1.5"\n    }\n  }\n}\n'  # platform.php = 6. satir
 FX = {
@@ -24,7 +24,31 @@ FX = {
     'plat64': {'composer.json': '{\n "config": {\n  "platform": {\n   "php-64bit": "8.1.5"\n  }\n }\n}\n', 'index.php': '<?php\n'},
     'plat_str': {'composer.json': '{"config": {"platform": "x"}}\n', 'index.php': '<?php\n'},
 }
+HT = 'AddHandler application/x-httpd-ea-php81 .php\n'
+KOPYA_AD = ('a/.htaccess.bak', 'b/htaccess.old', 'c/.htaccess-prod', 'd/site.htaccess', 'e/.htaccess_orig', 'f/.HTACCESS.Bak')  # v2.16.0 Y13a: kopya adlari (ayri dizinler: Windows'ta buyuk/kucuk harf ayni dosya)
+YANLIS_AD = ('htaccessor.py', 'my_htaccess_helper.php', 'xhtaccess', 'htaccessx', 'myhtaccess', 'src/htaccess_rules.ts', 'convert-htaccess.js.map', 'docs/htaccess.md', 'htaccess.json', 'htaccess.txt',
+             'htaccess.html', 'lib/htaccess.go')  # ayni icerik ama .htaccess ADI degil (v2.16.0 R3-05: kod/belge dosyalari kopya SAYILMAZ)
+PLAT7 = '{"config": {"platform": {"php": "7.4"}}}\n'
+ATLA_YOL = ('_calisma/x/composer.json', 'node_modules/p/composer.json', '.git/hooks/composer.json', 'venv/lib/composer.json', '.venv/lib/composer.json',
+            '.svn/x/composer.json', '__pycache__/composer.json', 'vendor/q/composer.json')  # v2.16.0 Y13c: varsayilan ATLA kumesi (8 ad)
+HT7 = 'AddHandler application/x-httpd-ea-php74 .php\n'
+FX.update({'htaccess_kopya': {y: HT for y in KOPYA_AD}, 'htaccess_yanlis': {y: HT for y in YANLIS_AD},
+           'htaccess_etkin_kopya': {'.htaccess': 'AddHandler application/x-httpd-ea-php83 .php\n', '.htaccess.bak': HT7, 'backup/htaccess.old': HT7},  # etkin 8.3 + yedek 7.4: yedek EOL'u dogurmaz
+           'atla_uygulama': {'_calisma/uygulama/index.php': '<?php\n', '_calisma/uygulama/composer.json': PLAT7},  # PHP uygulamasi dislanan dizinde: PASS DEGIL
+           'atla_node': {'package.json': '{}\n', 'node_modules/x/a.php': '<?php\n', 'vendor/y/artisan': '<?php\n'},  # bagimlilik agaclarinda php: node projesi, uygulanmaz
+           'atla_venv': {'main.py': 'x = 1\n', 'venv/lib/x/ornek.php': '<?php\n'},
+           'atla': {'index.php': '<?php\n', **{y: PLAT7 for y in ATLA_YOL}, 'a/node_modules/q/artisan': '<?php\n', 'b/c/node_modules/r/artisan': '<?php\n', 'vendor/y/artisan': '<?php\n'}})
 GOLDEN = {
+    # yalniz KOPYA adli .htaccess: imza + kaynak kaydi VAR ama calisan degil → surum/EOL hukmu YOK (OLCULEMEDI), ipucu kopya_surumleri'nde (v2.16.0 R3-06)
+    'htaccess_kopya': {'php': True, 'isaretler': ['.htaccess (PHP işleyici)'], 'imza_dosyalari': list(KOPYA_AD), 'surum': None, 'kaynak': None, 'yuzen': None, 'eol': None, 'en_eski': None,
+                       'surumler': [], 'kopya_surumleri': ['8.1'], 'celiski': False, 'dislanan': {}},
+    'htaccess_etkin_kopya': {'php': True, 'surum': '8.3', 'kaynak': '.htaccess:1', 'surumler': ['8.3'], 'en_eski': '8.3', 'eol': 'tamam', 'celiski': False, 'kopya_surumleri': ['7.4']},
+    'atla_uygulama': {'php': False, 'dislanan': {'_calisma': 1}, 'dislanan_imza': ['_calisma/uygulama/index.php'], 'dislanan_kesildi': False},
+    'atla_node': {'php': False, 'dislanan': {'node_modules': 1, 'vendor': 1}, 'dislanan_imza': [], 'dislanan_kesildi': False},  # node_modules/vendor TARANMAZ (belgeli sinir)
+    'atla_venv': {'php': False, 'dislanan': {'venv': 1}, 'dislanan_imza': ['venv/lib/x/ornek.php'], 'dislanan_kesildi': False},
+    'htaccess_yanlis': {'isaretler': ['*.php dosyası'], 'imza_dosyalari': ['my_htaccess_helper.php'], 'kaynaklar': [], 'surum': None},
+    'atla': {'isaretler': ['*.php dosyası', 'index.php (kök)'], 'imza_dosyalari': ['index.php'], 'kaynaklar': [], 'surum': None,
+             'dislanan': {'.git': 1, '.svn': 1, '.venv': 1, '__pycache__': 1, '_calisma': 1, 'node_modules': 3, 'vendor': 1, 'venv': 1}},  # node_modules her derinlikte (kok, a/, b/c/)
     'plat64': {'surum': '8.1.5', 'kaynak': 'composer.json:4', 'eol': 'yok_yama'},
     'plat_str': {'php': True, 'surum': None, 'yuzen': None},
     'dosya_df': {'php': True, 'surum': '7.4', 'kaynak': 'docker/php.Dockerfile:1', 'eol': 'yok_yama'},
@@ -42,8 +66,8 @@ def sapma3(fx, dosyalar=None):
 def sessiz_yesil(modul, kaynak):
     """`modul`un kaynagini gecici dizinde `python <modul>.py` ile kosar -> (cikis, cikti). `__main__` yoksa cikis 0 ama cikti BOS: sahte yesil."""
     yer = os.path.dirname(os.path.abspath(__file__))
-    with tempfile.TemporaryDirectory() as d:
-        for ad in ('php_olc.py', 'php_kapisi.py', 'sabit_cumleler.json', *(m + '.py' for m in OZ_DOSYALARI)):
+    with gecici_dizin('php-oz-s-') as d:
+        for ad in ('php_olc.py', 'php_kapisi.py', 'calisma_yeri.py', 'sabit_cumleler.json', *(m + '.py' for m in OZ_DOSYALARI)):
             shutil.copy(os.path.join(yer, ad), d)
         with open(os.path.join(d, modul + '.py'), 'w', encoding='utf-8', newline='') as f:
             f.write(kaynak)
@@ -117,8 +141,154 @@ def ek_vakalar():
             ('cli_json_utf8', 'index.php (kök)' in t.cli_vaka('c', 'x', cikti=True), True, 'PHP CLI JSON çıktısı Türkçe karakteri kaçışsız yazar (ensure_ascii=False)')]
 
 
+def htaccess_vakalari():
+    """v2.16.0 Y13a: `.htaccess` kopya adlari imza + platform surumu kaynagi (kopya_adi=True); `htaccessor.py` vb. tanimaz; yalniz `== '.htaccess'` ya da gevsek ad KIRMIZI."""
+    kopya = t.olc_fx(FX['htaccess_kopya'])['kaynaklar']
+    etkin = t.olc_fx(t.FX['htaccess'])['kaynaklar']
+    kopya_ok = len(kopya) == len(KOPYA_AD) and all(k['kopya_adi'] is True and k['surum'] == '8.1' and php_olc.KOPYA_NOTU == k['kopya_notu'] for k in kopya)
+    with t.dedektor_mutanti('htaccess_adi', lambda ad: ad.lower() == '.htaccess'):
+        a = sapma3('htaccess_kopya')
+    with t.dedektor_mutanti('HTACCESS_AD', re.compile(r'^(.*[._-])?\.?htaccess([._-].*)?$', re.I)):  # kod uzantisi dislamasi yok
+        b = sapma3('htaccess_yanlis')
+    with t.dedektor_mutanti('HTACCESS_AD', re.compile(r'.*htaccess', re.I)):  # ad sinirsiz: xhtaccess, htaccessx, htaccessor.py
+        c = sapma3('htaccess_yanlis')
+    return [('htaccess_kopya_alani', not kopya_ok, False, 'PHP .htaccess kopya adı kaynağı: kopya_adi=True + not + platform sürümü 8.1 (6/6 ad)'),
+            ('htaccess_etkin_alansiz', not (etkin and all(not k.get('kopya_adi') for k in etkin)), False, 'PHP etkin .htaccess kaynağında kopya_adi alanı yok'),
+            ('mutant_htaccess_yalniz_etkin', a, True, "PHP dedektör mutantı: yalnız `== '.htaccess'` → kopya adları tanınmıyor, golden KIRMIZI"),
+            ('mutant_htaccess_kod_uzantisi', b, True, 'PHP dedektör mutantı: kod uzantısı dışlaması yok (my_htaccess_helper.php tanınır) → golden KIRMIZI'),
+            ('mutant_htaccess_gevsek_ad', c, True, 'PHP dedektör mutantı: ad sınırsız (xhtaccess, htaccessx, htaccessor.py tanınır) → golden KIRMIZI')]
+
+
+def kopya_vakalari():
+    """v2.16.0 R3-05/06: kod/belge uzantili adlar (htaccess_rules.ts, convert-htaccess.js.map, htaccess.md ...) kopya SAYILMAZ; kopya adi kaynagi etkin kaynak varken surum/EOL hukmunu BELIRLEMEZ
+    (yedek 7.4, etkin 8.3 → 8.3/tamam), yalniz-kopya durumunda surum/EOL = ÖLÇÜLEMEDİ. Her biri kendi mutantiyla KIRMIZI."""
+    eski_ad = re.compile(r'^(?!.*\.(?:php\d?|phtml|py|js|rb|sh)$)(.*[._-])?\.?htaccess([._-].*)?$', re.I)  # v2.16.0 oncesi: yalniz 6 uzanti dislanir
+    kayit = php_olc.kayit
+    with t.dedektor_mutanti('HTACCESS_AD', eski_ad):
+        a = sapma3('htaccess_yanlis')
+    with t.dedektor_mutanti('kayit', lambda *a_, **k: dict(kayit(*a_, **k), calisan=True)):  # kopya da calisan sayilir (R3-06 kusuru)
+        b, c = sapma3('htaccess_etkin_kopya'), sapma3('htaccess_kopya')
+    ad_ok = [php_olc.htaccess_adi(x) for x in ('.htaccess', '.htaccess.bak', 'htaccess.old', '.htaccess~', '.htaccess.orig', '.htaccess.save', '.htaccess.1', '.htaccess.copy', '.htaccess.tmp')]
+    return [('htaccess_kod_belge_adi_degil', sapma3('htaccess_yanlis'), False, 'PHP .htaccess kopya adı: htaccess_rules.ts / convert-htaccess.js.map / htaccess.md|json|txt|html|go imza ÜRETMEZ'),
+            ('htaccess_gercek_yedek_adlari', not all(ad_ok), False, 'PHP .htaccess gerçek yedek adları (.bak .old .orig .save .tmp ~ .1 .copy) tanınır'),
+            ('htaccess_etkin_ustun', sapma3('htaccess_etkin_kopya'), False, 'PHP etkin .htaccess 8.3 + yedek 7.4: sürüm 8.3, EOL tamam; yedek yalnız kopya_surumleri'),
+            ('htaccess_yalniz_kopya_olculemedi', sapma3('htaccess_kopya'), False, 'PHP yalnız kopya adlı .htaccess: sürüm/EOL ÖLÇÜLEMEDİ (surum None, eol None), ipucu kopya_surumleri'),
+            ('mutant_htaccess_eski_uzanti_listesi', a, True, 'PHP dedektör mutantı: yalnız 6 uzantı dışlanır (htaccess_rules.ts tanınır) → golden KIRMIZI'),
+            ('mutant_kopya_calisan', b, True, 'PHP dedektör mutantı: kopya da çalışan sayılır (yedek 7.4 etkin 8.3\'ü ezer, EOL yok_yama) → golden KIRMIZI'),
+            ('mutant_kopya_calisan_yalniz', c, True, 'PHP dedektör mutantı: yalnız-kopya yedek sürümü hükme girer → golden KIRMIZI')]
+
+
+def kos3(fx, rapor=None):
+    """php_kapisi CLI'yi FX[fx] uzerinde kosar → (cikis, cikti)."""
+    with gecici_dizin('php-oz-k-') as d:
+        for yol, ic in FX[fx].items():
+            os.makedirs(os.path.dirname(os.path.join(d, *yol.split('/'))), exist_ok=True)
+            with open(os.path.join(d, *yol.split('/')), 'w', encoding='utf-8', newline='') as f:
+                f.write(ic)
+        if rapor is not None:
+            with open(os.path.join(d, 'rapor.md'), 'w', encoding='utf-8', newline='') as f:
+                f.write(rapor)
+        return t.cli_cikti(['--hedef', str(d), *(['--rapor', os.path.join(d, 'rapor.md')] if rapor is not None else [])])
+
+
+def dislanan_vakalari():
+    """v2.16.0 R3-07: PHP imzasi yok AMA varsayilan dislanan uygulama-benzeri dizinde (_calisma/venv/.venv/.svn) imza var → ÖLÇÜLEMEDİ (cikis 3), PASS DEGIL;
+    node_modules/vendor TARANMAZ (node projesi 'uygulanmaz' = cikis 0); tarama siniri asilirsa kesildi=True (ÖLÇÜLEMEDİ). Mutantlar: tarama yok · sebep yok → KIRMIZI."""
+    (k1, c1), (k2, c2), (k3, c3), (k4, c4) = (kos3('atla_uygulama', '# rapor\n'), kos3('atla_uygulama'), kos3('atla_node', '# rapor\n'), kos3('atla_venv'))
+    with gecici_dizin('php-oz-s-') as d:
+        os.makedirs(os.path.join(d, '_calisma'))
+        for i in range(5):
+            open(os.path.join(d, '_calisma', f'f{i}.txt'), 'w').close()
+        yollar = []
+        php_olc.dosyalar(str(d), None, yollar)
+        kesik = php_olc.dislanan_tara(str(d), yollar, sinir=2)
+    with t.dedektor_mutanti('dislanan_tara', lambda kok, yollar, sinir=0: ([], False)):
+        m_tara = (sapma3('atla_uygulama'), kos3('atla_uygulama', '# rapor\n')[0] != 3)
+    eski, pk.olculemedi_sebep = pk.olculemedi_sebep, lambda o: ''
+    try:
+        m_sebep = kos3('atla_uygulama', '# rapor\n')[0] != 3
+    finally:
+        pk.olculemedi_sebep = eski
+    eski, pk.rapor_oku = pk.rapor_oku, lambda yol: (_ for _ in ()).throw(PermissionError('izin yok'))  # okunamayan rapor: traceback degil ÖLÇÜLEMEDİ
+    try:
+        okunmaz = kos3('atla_node', '# rapor\n')
+    except OSError:
+        okunmaz = ('COKTU', '')
+    finally:
+        pk.rapor_oku = eski
+    return [('dislanan_rapor_olculemedi', k1 != 3 or 'ÖLÇÜLEMEDİ' not in c1 or 'PASS' in c1, False, 'PHP uygulaması _calisma/ altında + --rapor: ÖLÇÜLEMEDİ, çıkış 3, PASS DEĞİL'),
+            ('dislanan_olcum_olculemedi', k2 != 3 or 'ÖLÇÜLEMEDİ' not in c2 or 'excluded: _calisma=1' not in c2, False, 'PHP --rapor yok: ÖLÇÜLEMEDİ satırı + excluded satırı, çıkış 3'),
+            ('dislanan_node_uygulanmaz', k3 != 0 or 'PASS (PHP imzası yok' not in c3, False, 'PHP node_modules/vendor içindeki .php node projesini ÖLÇÜLEMEDİ yapmaz: PASS (uygulanmaz), çıkış 0'),
+            ('dislanan_venv_olculemedi', k4 != 3 or 'venv/lib/x/ornek.php' not in c4, False, 'PHP venv/ altında .php: ÖLÇÜLEMEDİ, imza yolu yazılır'),
+            ('dislanan_tarama_siniri', kesik != ([], True), False, 'PHP tarama sınırı aşılırsa kesildi=True (imza yok ama ÖLÇÜLEMEDİ, temiz sayılmaz)'),
+            ('rapor_okunamaz_olculemedi', okunmaz[0] != 3 or 'ÖLÇÜLEMEDİ (rapor okunamadı' not in okunmaz[1], False, 'PHP --rapor okunamazsa (PermissionError) traceback değil ÖLÇÜLEMEDİ, çıkış 3'),
+            ('mutant_dislanan_tarama_yok', all(m_tara), True, 'PHP dedektör mutantı: dislanan dizin taranmaz → golden ve CLI KIRMIZI'),
+            ('mutant_olculemedi_sebep_yok', m_sebep, True, 'PHP kapı mutantı: ÖLÇÜLEMEDİ sebebi yok → çıkış 3 değil (PASS) → KIRMIZI')]
+
+
+def buyuk_olc(n):
+    """Ayni n dosyali `buyuk/` agaci (+ `nm/`): (haricsiz olcum, haric=['buyuk','nm'] ile olcum)."""
+    with gecici_dizin('php-oz-b-') as d:
+        for k in range(n // 100 + 1):
+            os.makedirs(os.path.join(d, 'buyuk', f'd{k:02d}'), exist_ok=True)
+        os.makedirs(os.path.join(d, 'nm', 'x'))
+        for yol in ['index.php', 'nm/x/y.txt'] + [f'buyuk/d{i // 100:02d}/f{i % 100:03d}.txt' for i in range(n)]:
+            with open(os.path.join(d, *yol.split('/')), 'w', newline='') as f:
+                f.write('<?php\n' if yol.endswith('.php') else 'x\n')
+        return php_olc.olc(str(d), t.TEST_BUGUN), php_olc.olc(str(d), t.TEST_BUGUN, haric=['buyuk', 'nm'])
+
+
+def haric_ok(n):
+    """haric ile ziyaret edilen dosya < 100 ve buyuk/ listede yok; dislanan = {buyuk: 1, nm: 1}; haricsiz: n dosya ziyaret, dislanan {}."""
+    tam, dis = buyuk_olc(n)
+    return (len(tam['dosya_listesi']) >= n and not tam['dislanan'] and len(dis['dosya_listesi']) < 100
+            and not any(x.startswith('buyuk/') for x in dis['dosya_listesi']) and dis['dislanan'] == {'buyuk': 1, 'nm': 1})
+
+
+def haric_cli():
+    """CLI: --haric tekrarlanabilir + `excluded:` satiri (sirali); --haric'siz varsayilan atlanan da satirda; atlanan yoksa satir YOK; yol/bilinmeyen/kisaltilmis bayrak cikis 2."""
+    dosyalar = {'index.php': '<?php\n', 'buyuk/a.txt': 'x\n', 'nm/b.txt': 'x\n', 'node_modules/c/artisan': '<?php\n'}
+    with gecici_dizin('php-oz-c-') as d, gecici_dizin('php-oz-c0-') as bos:
+        for yol, ic in dosyalar.items():
+            os.makedirs(os.path.join(d, os.path.dirname(yol)), exist_ok=True)
+            with open(os.path.join(d, *yol.split('/')), 'w', newline='') as f:
+                f.write(ic)
+        with open(os.path.join(bos, 'index.php'), 'w', newline='') as f:
+            f.write('<?php\n')
+        satir = lambda c: (re.search(r'^excluded: (.+)$', c, re.M) or [None, None])[1]  # noqa: E731
+        (k1, c1), (k2, c2), (k3, c3) = (t.cli_cikti(['--hedef', str(h), *a]) for h, a in ((d, ['--haric', 'buyuk', '--haric', 'nm/']), (d, []), (bos, [])))
+        return {'haric': k1 == 0 and satir(c1) == 'buyuk=1, nm=1, node_modules=1', 'varsayilan': k2 == 0 and satir(c2) == 'node_modules=1', 'satir_yok': k3 == 0 and satir(c3) is None,
+                'kullanim': [t.cli(['--hedef', str(d), *a]) for a in (['--haric', 'a/b'], ['--har', 'x'], ['--bilinmeyen-bayrak'], ['--haric', '/'])]}
+
+
+def haric_vakalari():
+    """v2.16.0 Y13c: olc(kok, haric=) + dislanan + php_kapisi --haric; varsayilan ATLA 8 ad. Mutantlar: dislanan hep {}, haric yok sayilir, ATLA bos/eski -> KIRMIZI."""
+    n = 150 if os.environ.get('GEDIK_PHP_ALT') else 3000  # cocuk surecler (7 oz-test dosyasi) kucuk agacla kosar: ayni mantik, < 100 sinirini yine asar
+    gercek = php_olc.dosyalar
+    with t.dedektor_mutanti('dosyalar', lambda kok, haric=None, yollar=None: (lambda r: (r[0], r[1], {}))(gercek(kok, haric, yollar))):  # atlanani sayma
+        m_bos, m_cli = not haric_ok(150), not all(haric_cli()[x] for x in ('haric', 'varsayilan'))
+        m_atla1 = sapma3('atla')
+    with t.dedektor_mutanti('dosyalar', lambda kok, haric=None, yollar=None: gercek(kok, None, yollar)):  # haric yok sayilir
+        m_yok = not haric_ok(150)
+    with t.dedektor_mutanti('ATLA', set()):  # bos dislama listesi
+        m_atla2 = sapma3('atla')
+    with t.dedektor_mutanti('ATLA', {'.git', 'node_modules', 'vendor', '__pycache__', '.venv'}):  # v2.15 listesi: venv .svn _calisma eksik
+        m_atla3 = sapma3('atla')
+    cli = haric_cli()
+    return [('haric_buyuk', not haric_ok(n), False, f'PHP --haric: {n} dosyalı buyuk/ ağacı atlanır (ziyaret < 100), dislanan = {{buyuk: 1, nm: 1}}'),
+            ('haric_cli_satiri', not cli['haric'], False, 'PHP CLI: --haric tekrarlanabilir (yol sonundaki / atılır); `excluded: buyuk=1, nm=1, node_modules=1`'),
+            ('haric_cli_varsayilan', not cli['varsayilan'], False, 'PHP CLI: --haric yokken varsayılan atlanan dizin de `excluded:` satırında (sessiz değil)'),
+            ('haric_cli_satir_yok', not cli['satir_yok'], False, 'PHP CLI: atlanan dizin yoksa `excluded:` satırı YOK (gürültü yok)'),
+            ('haric_cli_kullanim', cli['kullanim'] != [2, 2, 2, 2], False, 'PHP CLI: --haric yol, kısaltılmış (--har), bilinmeyen bayrak, kök (/) → çıkış 2'),
+            ('mutant_dislanan_bos', m_bos and m_atla1, True, 'PHP dedektör mutantı: dislanan hep {} → --haric vakası ve golden KIRMIZI'),
+            ('mutant_dislanan_bos_cli', m_cli, True, 'PHP dedektör mutantı: dislanan hep {} → `excluded:` satırı yok, CLI vakası KIRMIZI'),
+            ('mutant_haric_yok_sayilir', m_yok, True, 'PHP dedektör mutantı: haric yok sayılır → buyuk/ ziyaret edilir, vaka KIRMIZI'),
+            ('mutant_atla_bos', m_atla2, True, 'PHP dedektör mutantı: boş dışlama listesi → node_modules/vendor/.git imza üretir, golden KIRMIZI'),
+            ('mutant_atla_eski', m_atla3, True, 'PHP dedektör mutantı: v2.15 listesi (venv .svn _calisma yok) → golden KIRMIZI')]
+
+
 def vakalar():
-    return golden_vakalari() + dedektor_vakalari() + ek_vakalar() + main_vakalari()
+    return golden_vakalari() + dedektor_vakalari() + ek_vakalar() + htaccess_vakalari() + kopya_vakalari() + dislanan_vakalari() + haric_vakalari() + main_vakalari()
 
 
 if __name__ == '__main__':  # dogrudan calistirilinca vakalari KOSAR (sessiz yesil olmasin)

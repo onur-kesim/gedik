@@ -5,11 +5,12 @@ curl ise kotu.* host'una gidiyordu) ve bunu BAGIMSIZ hakem buldu (ca3f9f7). Bu k
 (1) gonderilen `yerel.sh` calisir (karar = log.tsv `karar`), (2) AYNI URL'ye AYNI curl bayraklariyla gercekten gidilir (hedef: .invalid adlari + iki yerel sunucu
 127.0.0.1:P ve 127.0.0.2:P); curl loopback'e gitmiyorsa betik `izin` VEREMEZ, reddedilen vektorde sunucuya 0 baglanti, `hedef` sutunu curl'un host'u olmalidir.
 `/yol` vektorleri hep 127.0.0.1:P'ye gider; izin listesi disindaki secenek reddedilir; canli `req.sh` yalniz `/` ile baslayan yolu kabul eder, host'u degistirmez.
-Derlem: testler/koruma/vektorler.tsv (kalici; vektor eklenir, silinmez; O40 hakem vektorleri dahil).
+Derlem: testler/koruma/vektorler.tsv (kalici; vektor eklenir, silinmez; O40 hakem vektorleri dahil). Y14 (v2.16.0): yerel.sh isaretleyici basligi `X-Gedik-Test` -> koruma_baslik.py (72 vektore EK).
 SINIR: orakul curl'un hata iletisinden host'u okur; gercek DNS cozumu/dis baglanti DENENMEZ (.invalid); ters bolu iceren reddedilmis satirda `hedef` curl'un host'u olmayabilir.
 Kullanim (depo kokunde): python -B araclar/koruma_kapisi.py [--ref ca3f9f7 | --pozitif-kontrol]   (0 PASS, 1 FAIL, 2 olculemedi)
 Yalniz standart kutuphane; yalniz 127.0.0.0/8'e baglanir; gecici dosyalar _calisma/ altinda, bitince silinir.
 """
+import contextlib
 import os
 import re
 import shlex
@@ -18,16 +19,16 @@ import socket
 import subprocess
 import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 for _s in (sys.stdout, sys.stderr):  # Windows konsolu cp1254 olabilir (bkz. CLAUDE.md)
-    try:
+    with contextlib.suppress(AttributeError, ValueError):
         _s.reconfigure(encoding="utf-8", errors="replace")
-    except (AttributeError, ValueError):
-        pass
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import koruma_baslik  # noqa: E402  (Y14)
 import saha_oynat  # noqa: E402  (bash_bul)
 from calisma_yeri import dizin_ac  # noqa: E402
 
@@ -253,7 +254,6 @@ def oynat(betikler, vektorler, bash, secim=None, is_parcacigi=4):
     B sunucusu kurulamazsa 127.0.0.2'ye dayanan vektorler atlanir (ÖLÇÜLEMEDİ)."""
     secili = [v for v in vektorler if not secim or v["ad"] in secim]
     parcalar = [secili[i::is_parcacigi] for i in range(is_parcacigi) if secili[i::is_parcacigi]]
-    from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=max(1, len(parcalar))) as ex:
         sonuclar = list(ex.map(lambda p: _oynat_parca(betikler, p, bash), parcalar))
     return [x for s, _, _ in sonuclar for x in s], sum(n for _, n, _ in sonuclar), [x for _, _, a in sonuclar for x in a]
@@ -306,6 +306,7 @@ def kapi(kok=REPO, betikler=None, vektorler=None):
         return "ÖLÇÜLEMEDİ", f"betik/vektör okunamadı: {type(e).__name__} {str(e)[:70]}"
     try:
         sorunlar, adet, atlanan = oynat(betikler, vektorler, bash)
+        sorunlar += koruma_baslik.sorunlar(betikler["yerel"], bash, _env())  # Y14
     except (subprocess.TimeoutExpired, OSError) as e:
         return "ÖLÇÜLEMEDİ", f"oynatma tamamlanamadı: {type(e).__name__}"
     if sorunlar:
@@ -313,7 +314,7 @@ def kapi(kok=REPO, betikler=None, vektorler=None):
     if atlanan:
         return "ÖLÇÜLEMEDİ", f"{len(atlanan)} vektör (127.0.0.2 sunucusu kurulamadı): {', '.join(atlanan[:4])}"
     n_url = sum(1 for v in vektorler if v["tur"] == "url")
-    return "PASS", f"{adet} vektör (url {n_url} · yol/seçenek/req {adet - n_url}) betik kararı = curl'un kendi ayrıştırması; kilit aşılan 0, sızan istek 0"
+    return "PASS", f"{adet} vektör (url {n_url} · yol/seçenek/req {adet - n_url}) betik kararı = curl'un kendi ayrıştırması; kilit aşılan 0, sızan istek 0 · yerel.sh işaretleyici başlığı {koruma_baslik.VAKA} çağrı temiz"
 
 
 # ---------- kor kapi oz-testi ----------
@@ -353,6 +354,7 @@ def oz_test_vakalari():
     sonuc = []
     temiz, _, _ = oynat(betikler, vektorler, bash, secim={"p-ip", "h-qmark-at", "h-port-at", "y-sorgu-at", "s-baslik", "s-proxy-x"})
     sonuc.append(("koruma_temiz_blok", bool(temiz), False, "O3 gönderilen blok: temiz vektörler YEŞİL, kötü vektörler reddedilir"))
+    sonuc += koruma_baslik.oz_test_vakalari(betikler["yerel"], bash, _env())  # Y14: temiz blok YEŞİL, 3 mutant KIRMIZI
     isler = []
     for ad, mut, secim in mutantlar(betikler["yerel"]):
         if mut is None:
@@ -360,7 +362,6 @@ def oz_test_vakalari():
             if mut is None:  # ca3f9f7 yok (siğ klon): bu mutant ÖLÇÜLEMEDİ, öteki mutantlar yeter
                 continue
         isler.append((ad, mut, secim))
-    from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=3) as ex:
         sonuclar = list(ex.map(lambda x: oynat({**betikler, "yerel": x[1]}, vektorler, bash, secim=set(x[2]), is_parcacigi=2)[0], isler))
     for (ad, _m, _s), sorun in zip(isler, sonuclar):
@@ -381,12 +382,15 @@ def main(argv):
         return pozitif_kontrol()
     betikler = None
     if "--ref" in argv:
-        ref = argv[argv.index("--ref") + 1]
-        p = subprocess.run(["git", "show", f"{ref}:{AKTIF_EN}"], cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        if p.returncode:
-            print(f"ÖLÇÜLEMEDİ — git show {ref} başarısız")
+        try:  # --ref sonda ref'siz / git yok / blok yok: traceback degil kontrollu cikis 2 (ÖLÇÜLEMEDİ)
+            ref = argv[argv.index("--ref") + 1]
+            p = subprocess.run(["git", "show", f"{ref}:{AKTIF_EN}"], cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if p.returncode:
+                raise ValueError(f"git show {ref} başarısız")
+            betikler = betikleri_al(p.stdout)
+        except (IndexError, ValueError, OSError) as e:
+            print(f"ÖLÇÜLEMEDİ — {type(e).__name__}: {str(e)[:80]}")
             return 2
-        betikler = betikleri_al(p.stdout)
     sonuc, kanit = kapi(REPO, betikler)
     print(f"{sonuc} — {kanit}")
     return {"PASS": 0, "FAIL": 1}.get(sonuc, 2)

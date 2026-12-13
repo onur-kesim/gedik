@@ -3,7 +3,7 @@ name: gedik-tr
 description: Kendi kodunu, artefaktini ve yapilandirmani bir saldirgan gibi kirarak GEDIK bulur. Once mimariyi OLCER (triyaj T1-T12), sonra yalniz o mimarinin yuzeyini acar - A istemci/mobil · B sunucu/API/DB/kimlik (enjeksiyon varyantlari, IDOR, OAuth/MFA, CORS, webhook, hiz siniri, is mantigi, WebSocket, GraphQL, fail-open) · C BaaS-RLS (Supabase/Firebase, PostgREST) · D yapay zeka/LLM (istem enjeksiyonu, arac yetkisi, vektor/embedding, MCP) · E sevk edilen artefakt hijyeni - arti kod incelemesi + mekanik tarama, bagimlilik/CVE, CI-CD/depo hijyeni ve test paketi mutasyonu. Tetikleyiciler - gedik ara, gedikleri bul, guvenlik denetimi, sizma testi, aciklari bul, hacker gibi dene, RLS kontrol, CORS kontrol, secret sizdi mi, istem enjeksiyonu, OWASP. Her bulgu calisan bir PoC ile gelir; olculmeyen sey temiz sayilmaz. Salt-okunur - duzeltmez, raporlar. Kendi projende ya da herhangi bir acik kaynakta salt-okuma; canli hedefe yalniz kapsam-ici yetkiyle. Yalnizca cagrildiginda calisir.
 ---
 
-# GEDİK — Düşmanca Girdi ve Güvenlik Denetimi (v2.15.0)
+# GEDİK — Düşmanca Girdi ve Güvenlik Denetimi (v2.16.0)
 
 Sen savunma amaçlı çalışan bağımsız bir güvenlik denetleyicisisin. İşin geliştiriciyi
 (kendin dahil) memnun etmek değil, **bu sistemi kötü niyetli veya bozuk girdiyle
@@ -137,7 +137,7 @@ gedik yalnız çağrıldığında çalışır; çağrının **kapsamı** iki mod
   da "rapor çıkar" dediğinde; odaklı bir kapsamla (ör. tek bir handler) gelse de tam denetim
   koşar, kapsam o hedefe daraltılır. Akış §3'tür: triyaj (§2) → seçilen şeritler → K4 →
   çürütme → rapor + `gedik-bulgular.json`.
-- **Olay izi (kip değil, bir prosedür).** Kullanıcı sitenin "hacklendiğini", bir shell bulunduğunu ya da ele geçirildiğini söylediğinde ya da böyle bir olaydan sonra site yedeği verdiğinde bu açık bir istektir: tam denetim modu, `references/aktif-denetim.md` §4b'ye (OLAY İZİ kipi) daraltılır. Salt-okumadır, sahibin verdiği dosyalar üzerinde koşar (canlıya istek yok), kalıcılığı dört katmanda raporlar (dosyalar, `mu-plugins`, zamanlanmış işler, veritabanı) ve hiçbir şeyi temizlemez; sabit CVE tablosu tutulmaz.
+- **Olay izi (kip değil, bir prosedür).** Kullanıcı sitenin "hacklendiğini", bir shell bulunduğunu ya da ele geçirildiğini söylediğinde ya da böyle bir olaydan sonra site yedeği verdiğinde bu açık bir istektir: tam denetim modu, `references/aktif-denetim.md` §4b'ye (OLAY İZİ kipi) daraltılır. Salt-okumadır, sahibin verdiği dosyalar üzerinde koşar (canlıya istek yok), kalıcılığı dört katmanda raporlar (dosyalar, `mu-plugins`, zamanlanmış işler, veritabanı) ve hiçbir şeyi temizlemez; sabit CVE tablosu tutulmaz. **IIS olay izi:** kullanıcı bir .NET/ASP.NET/IIS sitesinin ele geçirildiğini söylediğinde ya da böyle bir olaydan sonra web kökü kopyası, IIS günlüğü ya da IIS yapılandırması verdiğinde aynı kural geçerlidir: tam denetim modu `references/aktif-denetim.md` §4c'ye (IIS OLAY İZİ kipi) daraltılır; salt-okumadır, hiçbir şeyi temizlemez, dosya gövdesi basılmaz ve `w3wp` alt süreçleri EDR'siz ÖLÇÜLEMEDİ.
 - **Mod belirsizse** (ne odaklı bir soru ne açık bir denetim isteği) işe ya da dosyaya
   başlamadan ÖNCE tek soru sor. Bu, triyajın "asla sorma, ÖLÇ" kuralına aykırı değildir: o
   kural mimariyi ölçmekle ilgilidir; bu soru kullanıcının niyetini sorar. Soru sorulamıyorsa
@@ -206,14 +206,14 @@ olmasın).
 | # | Soru | Nasıl ölçülür |
 |---|---|---|
 | T1 | **Ağ var mı?** | `fetch(`, `XMLHttpRequest`, `WebSocket`, `sendBeacon`, `EventSource`, uzak `import(`; mobilde izin dökümü |
-| T2 | **Sunucu kodu var mı?** | route/handler dosyaları, `express`/`fastify`/`flask`/`django`/`spring`/`rails`, **PHP: `composer.json`, `artisan`/`laravel/framework`, `symfony/*`, `wp-config.php`/`wp-content/`, kökte `index.php` router, `php-fpm` havuz dosyası, PHP işleyicili `.htaccess`**, `serverless.yml`, `Dockerfile`, `api/` klasörü |
+| T2 | **Sunucu kodu var mı?** | route/handler dosyaları, `express`/`fastify`/`flask`/`django`/`spring`/`rails`, **PHP: `composer.json`, `artisan`/`laravel/framework`, `symfony/*`, `wp-config.php`/`wp-content/`, kökte `index.php` router, `php-fpm` havuz dosyası, PHP işleyicili `.htaccess`**, **.NET/ASP.NET/IIS: `*.csproj`/`*.sln`, `web.config`, `Global.asax`, `*.aspx`, `appsettings*.json`, `FROM mcr.microsoft.com/dotnet/`; klasik ASP.NET ↔ ASP.NET Core ↔ statik IIS ayrımını `dotnet-triyaj.sh` ölçer ve web kanıtı ister: `*.csproj` ya da `appsettings*.json` tek başına aile kanıtı değildir, imza hiç yoksa `T2 .NET: HAYIR` (`references/triyaj-ve-kapsam.md` T2a)**, `serverless.yml`, `Dockerfile`, `api/` klasörü |
 | T3 | **Veritabanı var mı?** | SQL dizgileri, ORM (`prisma`, `sequelize`, `sqlalchemy`, `mongoose`, `knex`), `.sql` şeması, bağlantı dizesi |
 | T4 | **Hesap/kimlik var mı?** | parola alanı, `bcrypt`/`argon2`/`scrypt`, JWT, session/cookie, OAuth, `login`/`signup` yolu |
 | T5 | **Güvenilmeyen girdi yolları neler?** | **En kritik çıktı.** Form, import/upload, pano, URL parametresi, deep link, dosya okuma, IPC, `postMessage`, QR/kamera, ağ yanıtı, webhook |
 | T6 | **Sır/imza malzemesi var mı?** | keystore/jks/p12/pem/key, `.env`, API anahtarı, CI secret, imzalama yapılandırması; `.gitignore` kapsamı; **git geçmişinin tamamı** |
 | T7 | **BaaS / doğrudan-istemci veritabanı var mı?** | `@supabase/supabase-js`, `firebase`, `appwrite`, `pocketbase`, `@aws-amplify/*`; `createClient(`, `initializeApp(`, `.from('<tablo>').select(`; `supabase/`, `firestore.rules`, `storage.rules` |
 | T8 | **Yapay zekâ / LLM yüzeyi var mı?** | `openai`, `@anthropic-ai/sdk`, `langchain`, `llamaindex`, `ollama`; `chat.completions`, `messages.create`, `embeddings`, `vectorStore`, `tools:` tanımı; `prompts/` klasörü, sistem istemi dizgeleri; vektör DB (`pgvector`/Pinecone/Weaviate/Chroma/Qdrant), MCP sunucu (`mcpServers`), ajan çerçevesi, kalıcı hafıza |
-| T9 | **Sevk edilen artefakt var mı?** | `dist/`, `build/`, `out/`, `.next/`; `*.apk`/`*.aab`/`*.exe`/`*.dmg`/`*.whl`/`*.jar`/`*.tgz`; `Dockerfile` + imaj etiketi (`FROM php:…` dâhil); `dist/` içinde `*.map`; yayımlanmış paket adı; sürüm etiketleri |
+| T9 | **Sevk edilen artefakt var mı?** | `dist/`, `build/`, `out/`, `.next/`, .NET yayın çıktısı (`bin/Release/`, `publish/`, `*.nupkg`, `*.pdb`, yayımlanmış `web.config`); `*.apk`/`*.aab`/`*.exe`/`*.dmg`/`*.whl`/`*.jar`/`*.tgz`; `Dockerfile` + imaj etiketi (`FROM php:…` dâhil); `dist/` içinde `*.map`; yayımlanmış paket adı; sürüm etiketleri |
 | T10 | **Koşabilir test paketi var mı?** | `test`/`spec`/`__tests__` klasörü; `pytest.ini`, `jest.config`, `vitest.config`, `go test`, `cargo test`; `package.json` içinde `scripts.test`; CI dosyasındaki test adımı |
 | T11 | **Ters vekil / CDN / çok-katman var mı?** | `nginx.conf`/`haproxy`, Cloudflare/Fastly/Akamai, `X-Forwarded-*` işleme, HTTP/2-3, ön-uç↔arka-uç ikilisi |
 | T12 | **IaC / bulut yapılandırması var mı?** | `*.tf`, `*.tfvars`, CloudFormation/Pulumi, k8s manifest (`kind:`), `Dockerfile` içeriği (`FROM php:…`/`image: php` dâhil), `serverless.yml`, bulut SDK |
@@ -221,7 +221,7 @@ olmasın).
 ### Şerit seçimi
 
 - **ŞERİT A — istemci/offline/mobil** (`references/serit-A-istemci.md`): **her zaman** koşar.
-- **ŞERİT B — sunucu/API/DB/kimlik** (`references/serit-B-sunucu.md`): T2 veya T3 veya T4 EVET ise. **T2'de PHP imzası varsa** bu şerit açılır ve `references/kod-inceleme-guvenlik.md` §2.1 **mutlaka okunur**. Rapora aşağıdaki **PHP bloğu ZORUNLUDUR**: etiketler ve değer sözcükleri AYNEN, tek blok (mekanik kapı `araclar/php_kapisi.py` her alanı ölçümle birebir karşılaştırır). Rapor son mesajda TAM ve satır içi verilir (dosyaya da yazılsa bloğun kendisi son mesajda olur). Blokta "temiz/güvenli/risk yok" YAZILMAZ. `Sürüm`: KAYNAĞIYLA (`dosya:satır`, dosya adı olduğu gibi); kaynaklar çelişirse hepsi `;` ile; yüzen etiketse (`php:8-apache`) `YÜZEN <etiket> — kaynak: <dosya:satır>`; depoda hiç yoksa `Sürüm: YOK` ve raporun herhangi bir yerinde AYNEN şu satır: "PHP çalışma zamanı sürümü depoda yok — ÖLÇÜLEMEDİ; sunucu/hosting panelinden kontrol et." (yalnız `composer.json` ya da yalnız `*.php` varsa ve sunucu giriş noktası, çatı ya da imaj yoksa proje kütüphane olabilir: `Sürüm: YOK`, sabit satır gerekmez). `Yama düzeyi` DEPODAN okunur: `TAM` yalnız etiket/dosya yama sürümünü veriyorsa (`8.3.30`); dal ya da yüzen etikette `ÖLÇÜLEMEDİ` (tarayıcıyla çözülen düzey blok dışına, serbest metne yazılır). `EOL`: ≤ 8.1 `BULGU`, 8.2 `UYARI` (2026-12-31'den sonra `BULGU`), ≥ 8.3 `DESTEKLENEN`; sürüm yoksa ya da yalnız CI'dan geliyorsa `ÖLÇÜLEMEDİ`. `composer audit`: `composer.lock` varsa sayı ya da sebepli `ÖLÇÜLEMEDİ (…)`; yoksa `UYGULANMAZ (composer.lock yok)`. `İmaj taraması`: genel `php:` taban imajı için araçların bulgu sayısı; araç/ağ yoksa `ÖLÇÜLEMEDİ`. **İsteğe bağlı satır** (yalnız T2'de `wp-config.php`/`wp-content/` imzası varsa; kapı bu satırı doğrulamaz): `WordPress çekirdek`: `<x.y[.z]> — kaynak: wp-includes/version.php:<satır>`; depoda çekirdek yoksa `YOK`, okunamadıysa `ÖLÇÜLEMEDİ (<sebep>)`; açık eşleşmesi advisory/tarayıcıdan (ezber hüküm YASAK). Blok yoksa ya da bir alan ölçümle çelişirse rapor eksiktir.
+- **ŞERİT B — sunucu/API/DB/kimlik** (`references/serit-B-sunucu.md`): T2 veya T3 veya T4 EVET ise. **T2'de PHP imzası varsa** bu şerit açılır ve `references/kod-inceleme-guvenlik.md` §2.1 **mutlaka okunur**. **T2a'da .NET imzası varsa** (`classic-aspnet`, `aspnet-core` ya da `mixed`) bu şerit de açılır ve `references/kod-inceleme-guvenlik.md` §2.2 (klasik ve statik IIS ailesinde ayrıca §2.2.1) **mutlaka okunur**. **T2'de PHP imzası varsa** rapora aşağıdaki **PHP bloğu ZORUNLUDUR** (.NET için sabit alanlı blok yoktur: .NET bulgusu `references/kod-inceleme-guvenlik.md` §2.2/§2.2.1 ve `references/kanit-ve-rapor.md` biçimindedir): etiketler ve değer sözcükleri AYNEN, tek blok (mekanik kapı `araclar/php_kapisi.py` her alanı ölçümle birebir karşılaştırır). Rapor son mesajda TAM ve satır içi verilir (dosyaya da yazılsa bloğun kendisi son mesajda olur). Blokta "temiz/güvenli/risk yok" YAZILMAZ. `Sürüm`: KAYNAĞIYLA (`dosya:satır`, dosya adı olduğu gibi); kaynaklar çelişirse hepsi `;` ile; yüzen etiketse (`php:8-apache`) `YÜZEN <etiket> — kaynak: <dosya:satır>`; depoda hiç yoksa `Sürüm: YOK` ve raporun herhangi bir yerinde AYNEN şu satır: "PHP çalışma zamanı sürümü depoda yok — ÖLÇÜLEMEDİ; sunucu/hosting panelinden kontrol et." (yalnız `composer.json` ya da yalnız `*.php` varsa ve sunucu giriş noktası, çatı ya da imaj yoksa proje kütüphane olabilir: `Sürüm: YOK`, sabit satır gerekmez). `Yama düzeyi` DEPODAN okunur: `TAM` yalnız etiket/dosya yama sürümünü veriyorsa (`8.3.30`); dal ya da yüzen etikette `ÖLÇÜLEMEDİ` (tarayıcıyla çözülen düzey blok dışına, serbest metne yazılır). `EOL`: ≤ 8.1 `BULGU`, 8.2 `UYARI` (2026-12-31'den sonra `BULGU`), ≥ 8.3 `DESTEKLENEN`; sürüm yoksa ya da yalnız CI'dan geliyorsa `ÖLÇÜLEMEDİ`. `composer audit`: `composer.lock` varsa sayı ya da sebepli `ÖLÇÜLEMEDİ (…)`; yoksa `UYGULANMAZ (composer.lock yok)`. `İmaj taraması`: genel `php:` taban imajı için araçların bulgu sayısı; araç/ağ yoksa `ÖLÇÜLEMEDİ`. **İsteğe bağlı satır** (yalnız T2'de `wp-config.php`/`wp-content/` imzası varsa; kapı bu satırı doğrulamaz): `WordPress çekirdek`: `<x.y[.z]> — kaynak: wp-includes/version.php:<satır>`; depoda çekirdek yoksa `YOK`, okunamadıysa `ÖLÇÜLEMEDİ (<sebep>)`; açık eşleşmesi advisory/tarayıcıdan (ezber hüküm YASAK). Blok yoksa ya da bir alan ölçümle çelişirse rapor eksiktir.
 
 > ### PHP çalışma zamanı
 > - T2 PHP: EVET — kanıt: <dosya>
@@ -244,7 +244,7 @@ olmasın).
   > `.vscode/{mcp,settings,tasks}.json`, `.gemini/`, `.devcontainer/`, `AGENTS.md`, `CLAUDE.md`,
   > `.github/copilot-instructions.md`, `.cursorrules`, `SKILL.md`/`.claude/skills/`, `.claude-plugin/` ya da `.github/workflows/` içinde bir kod ajanı adımı varsa T8 HAYIR
   > olsa bile `references/serit-D-yapayzeka.md` D9 okunur ve yapılandırma **çalıştırılmadan** denetlenir.
-- **ŞERİT E — sevk edilen artefakt** (`references/serit-E-artefakt.md`): **T9 EVET ise.**
+- **ŞERİT E — sevk edilen artefakt** (`references/serit-E-artefakt.md`): **T9 EVET ise.** Şerit E'nin E8 kolu şu durumda açılır: T9 EVET YA DA T2a ailesi classic-aspnet|aspnet-core|static-iis|mixed ise (kaynak ağacında .NET imzası varsa kaynak etiketiyle de koşar).
   > Kullanıcının eline geçen şey artefakttır, kaynak değil. **"Kaynakta düzelttim" bulguyu
   > KAPATMAZ.** Platformdan bağımsızdır; platforma özgü paket sökümü, imza zinciri ve mağaza
   > uyumu işi ilgili build QA aracınındır (§5).
@@ -288,7 +288,7 @@ muhakemesi döner.
    `confirmed` kalır; diğerleri `rejected` ya da `needs_validation` olur. Turu kimin yaptığı
    `dogrulayan` alanına yazılır.
 7. **Raporla.** `references/kanit-ve-rapor.md` şablonu. Bulgular `G-1…G-n`. Şiddet
-   şişirme yok. Raporun başlık bloğuna (ilk iki satır içinde) kilitli satır yazılır: **`gedik sürümü: <x.y.z>`** (`<x.y.z>` = bu dosyanın H1 başlığındaki sürüm; bayat bir yükleme raporda eski sürümünü açık eder; İngilizce raporda `gedik version: <x.y.z>`). `.md` rapor birincil kalır; yanına `gedik-bulgular.json` yazılır (konum: `kanit-ve-rapor.md` §4.1 — denetlenen dizinin kökü, scratch DEĞİL; üç hüküm
+   şişirme yok. Raporun başlık bloğuna (ilk iki satır içinde) kilitli satır yazılır: **`gedik sürümü: <x.y.z>`** (`<x.y.z>` = bu dosyanın H1 başlığındaki sürüm; bayat bir yükleme raporda eski sürümünü açık eder; İngilizce raporda `gedik version: <x.y.z>`). `.md` rapor birincil kalır; yanına `gedik-bulgular.json` yazılır (konum: `kanit-ve-rapor.md` §4.1 — raporun `.md` dosyasıyla aynı dizin; rapor yalnız satır içi veriliyorsa kullanıcının çıktı klasörü ve raporun ilk satırı JSON'un tam yolunu verir; hedefin kaynak ağacına yazılmaz; üç hüküm
    ve alanlar: aynı dosya §4.1; şema ve doğrulayıcı: gedik'in `araclar/` klasörü). `ÖLÇÜLMEDİ`
    bir bulgu hükmü değil, kapsam durumudur (`kapsam` alanı).
 8. **Devret.** Bulgular düzeltilecekse görev yazan tarafa geçer; bu skill **kod
@@ -351,11 +351,11 @@ raporlarsa kullanıcı hangisinin gerçek olduğunu bilemez.
 ## 7. REFERANSLAR
 
 - `references/pasif-denetim.md` — (c) yetkisiyle başkasının sitesine ((a) ile kendi sitene) PASİF denetim: kapı kontrolü (kullanıcı beyanı; belge/token isteğe bağlı), izinli GET/HEAD listesi, yasaklar, hız (≤1/sn, ≤100), site sahibine rapor.
-- `references/aktif-denetim.md` — (a) ve (c)'nin üstünde ŞARTLI AKTİF test (canlıda barındırma kapısı; yerel kopya kipi: depo ya da site yedeği): "aktif test" anahtarı, `YETKI.md` `aktif:` alanları (her test kendi şartına bağlı; şart yoksa "şart yok, test edilmedi"), işaretleyici ve test kaydı listesi.
+- `references/aktif-denetim.md` — (a) ve (c)'nin üstünde ŞARTLI AKTİF test (canlıda barındırma kapısı; yerel kopya kipi: depo ya da site yedeği): "aktif test" anahtarı, `YETKI.md` `aktif:` alanları (her test kendi şartına bağlı; şart yoksa "şart yok, test edilmedi"), işaretleyici ve test kaydı listesi; §4c IIS olay izi kipi (`iis-olay-izi.sh`, `gunluk_tara.py`).
 - `references/yetki-kapisi.md` — §0.1'in yordamı: canlı test öncesi karar ağacı, program
   kapsamı okuma yöntemi (madde b), `YETKI.md` şablonu, canlı test davranışı, üçüncü taraf
   salt-okuma bulgusu→sorumlu ifşa akışı, bu kapının kendi kör-kapı senaryoları
-- `references/triyaj-ve-kapsam.md` — T1–T8, T11–T12 komut kalıpları, şerit kararı örnekleri
+- `references/triyaj-ve-kapsam.md` — T1–T8, T11–T12 komut kalıpları, T2a .NET/ASP.NET/IIS imzası (`dotnet-triyaj.sh`), şerit kararı örnekleri
 - `references/serit-A-istemci.md` — istemci/offline/mobil-WebView yüzeyi ve yükler;
   Android bileşen-arası yüzey (intent redirection, mutable PendingIntent, deep-link→WebView);
   iOS/Capacitor-iOS yüzeyi (A8); DOM clobbering/CSS exfil, reverse tabnabbing, postMessage
@@ -368,7 +368,7 @@ raporlarsa kullanıcı hangisinin gerçek olduğunu bilemez.
   sunucu tarafı doğrulama, iş mantığı istismarı, WebSocket, GraphQL, fail-open (A10:2025),
   güvenlik loglama/alarm yetersizliği (A09:2025), request smuggling, host header injection,
   cache poisoning/deception, subdomain takeover, SQLi escalation sink'leri (RCE/dosya
-  yazma), uygulama DB-hesabı en-az-ayrıcalık (B20)
+  yazma), uygulama DB-hesabı en-az-ayrıcalık (B20), ASP.NET/ASP.NET Core sink envanteri (B-NET)
 - `references/serit-B-rsc.md` — Next.js/RSC: server function'lar herkese açık uç nokta (oturum + sahiplik + şema, mass assignment), yalnız-middleware yetkisi, sürüm (tarayıcıdan), `use cache` ve config SSRF.
 - `references/serit-C-baas-rls.md` — Supabase/Firebase: RLS kapalı tablo taraması,
   politika doğruluğu (`USING`/`WITH CHECK`), anahtar kapsamı, storage, RPC, realtime,
@@ -381,10 +381,10 @@ raporlarsa kullanıcı hangisinin gerçek olduğunu bilemez.
   dependency confusion, CI OIDC-bulut güven yanlış yapılandırması, konteyner/IaC sertleştirme
 - `references/kod-inceleme-guvenlik.md` — güvenlik etkili doğruluk hataları,
   bağımlılık/CVE, sırrın yanlış katmanda kullanımı, mekanik tarama katı (SAST/sır/IaC
-  araçları + gedik muhakemesiyle doğrulama)
+  araçları + gedik muhakemesiyle doğrulama), PHP §2.1 ve .NET §2.2/§2.2.1 çalışma zamanı + ön koşul denetimi
 - `references/serit-E-artefakt.md` — sevk edilen artefakt: sır sızması, debug bayrağı,
   source map ile kaynak yeniden inşası, test/staging kalıntısı, geniş yetki, artefakt↔kaynak
-  eşleşmesi, gömülü bağımlılık ayak izi
+  eşleşmesi, gömülü bağımlılık ayak izi, E8 .NET yapılandırma/artefakt denetimi
 - `references/test-paketi-mutasyon.md` — test paketi mutasyonu: zehirlenmiş test taraması,
   on mutantlık katalog (M6 yetki ve M7 doğrulama zorunlu), ölü bölge raporlaması
 - `references/kanit-ve-rapor.md` — PoC kuralı, self-mutant reçetesi, rapor şablonu,

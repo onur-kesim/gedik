@@ -46,6 +46,76 @@ section from the `$wp_version` line in `wp-includes/version.php`. The `"php": ">
 does not show the running version. If only `composer.json` exists (no server entry point or framework), it may be a library:
 Lane B's server items may not apply, but the version and package audit still run.
 
+## T2a — .NET / ASP.NET / IIS signature
+
+T2 also looks for a .NET signature (next to the PHP signature). The script below is **read-only**: it prints one line per signature, the evidence is only a file path or `path:line`; a file BODY and any embedded value (password, key) enter neither the output nor the report. `bin/`, `obj/`, `node_modules/` and `.git/` are not scanned. The family decision needs one piece of WEB EVIDENCE; a project or package file alone is not enough:
+- project and package files: `*.csproj`, `*.sln`, `packages.config`, `packages.lock.json` — a .NET TRACE but NOT family or server evidence (console, desktop and library projects carry them too); with only these the family stays NOT MEASURED. `appsettings*.json` is not a signature on its own either (console and worker projects carry it too)
+- classic ASP.NET: `web.config` (holding `<system.web>`), `Global.asax`, `*.aspx`, `*.ascx`, `*.ashx`, `*.asmx`, `*.master`, `*.svc`, `App_Code/`, `PrecompiledApp.config`; a `*.csproj` only when it carries `TargetFrameworkVersion`/`net4x` together with a `System.Web` reference (or the web project type)
+- ASP.NET Core: a `*.csproj` with the `Sdk.Web` SDK (`netcoreapp` or `net5.0` and later), `<aspNetCore>` inside the IIS `web.config`, a `Program.cs` that holds a web builder (`WebApplication`, `UseStartup`)
+- container: `FROM mcr.microsoft.com/dotnet/` in a Dockerfile (`framework/aspnet` is classic, `aspnet`/`sdk` is Core)
+- server roles: Exchange OWA (`owa/`, `ecp/`), RD Web Access (`RDWeb/`), WSUS (`ClientWebService/`, `SimpleAuthWebService/`) directory paths (the directory name must match EXACTLY and IIS content must sit under it: `*.aspx`/`*.ashx`/`*.asmx`/`*.svc`/`*.config`; a folder like `src/ecp/` that holds only source code is not a role)
+
+Run the script in the same Bash call with `ROOT=<root>` set (the root: the repository, or a copy of the deployed site):
+
+```bash
+# dotnet-triyaj.sh: READ-ONLY .NET / ASP.NET / IIS triage; one line per signature, evidence is a path or path:line (never a file body); the LAST line is the family
+# set before running (same Bash call): ROOT=<repository root, or a copy of the deployed site>
+(   # sub-shell: no variable, cd or shell option leaks into the caller; set -e / -u of the caller cannot stop it early
+set +eu; export LC_ALL=C; UT=0
+nm() { printf '%s: NOT_MEASURED %s\n' "$1" "$2"; }
+W=""; [ -d "${ROOT:-}" ] && cd -- "$ROOT" || W="ROOT is not a directory"
+[ -n "$W" ] || { FA=$(find . -mindepth 1 \( -type d \( -iname bin -o -iname obj -o -iname node_modules -o -iname .git \) -prune \) -o -type f -print 2>&1)
+  UE=$(printf '%s\n' "$FA" | grep -ac '^find:'); FL=$(printf '%s\n' "$FA" | grep -a '^\./' | sed 's|^\./||' | sort)   # UE = paths find could not read
+  [ -n "$FL" ] || W="ROOT holds no readable files (nothing to read)"; }
+[ -z "$W" ] || { for i in sig-classic sig-core sig-static role family; do nm "$i" "$W"; done; exit 0; }
+fl() { printf '%s\n' "$FL" | grep -aiE "$1"; }   # files whose path matches
+sc() { case "$(head -c2 "$1" | od -An -tx1 | tr -d ' \n')" in fffe|feff) iconv -f UTF-16 -t UTF-8 "$1" ;; *) cat "$1" ;; esac 2>/dev/null |   # UTF-16 decoded; XML comments dropped, line numbers kept
+  awk '{ s = $0; o = ""; while (s != "") { if (c) { i = index(s, "-->"); if (!i) break; s = substr(s, i + 3); c = 0 } else { i = index(s, "<!--"); if (!i) { o = o s; break }; o = o substr(s, 1, i - 1); s = substr(s, i + 4); c = 1 } } print o }'; }
+hit() { fl "$1" | while IFS= read -r f; do [ -r "$f" ] || { echo "!$f"; continue; }   # first file:line whose body matches $2 (and $3); "!file" = unreadable
+    T=$(sc "$f" 2>/dev/null); [ -z "${3:-}" ] || printf '%s\n' "$T" | grep -qaEi -- "$3" || continue
+    n=$(printf '%s\n' "$T" | grep -naEi -m1 -- "$2" | cut -d: -f1); [ -n "$n" ] && { echo "$f:$n"; break; }; done; }
+rp() { V=$(printf '%s\n' "$2" | grep -av '^!' | grep -a .); U=$(printf '%s\n' "$2" | grep -ac '^!'); U=$((U + UE)); UT=$((UT + U))
+  if [ -n "$V" ]; then printf '%s: FOUND %s\n' "$1" "$(printf '%s\n' "$V" | head -4 | tr '\n' ' ' | sed 's/ $//')"
+  elif [ "$U" -gt 0 ]; then nm "$1" "$U path(s) unreadable under ROOT: no hit is not proof"; else echo "$1: NONE"; fi; }
+DF='(^|/)([^/]*\.)?dockerfile[^/]*$'; FROM='^[[:space:]]*FROM[[:space:]]+(--[^[:space:]]+[[:space:]]+)?mcr\.microsoft\.com/dotnet/'
+c_sig_classic() { CL=$({ hit '(^|/)web\.config$' '<system\.web([[:space:]/>]|$)'   # web evidence is required: a bare .csproj may be a console or desktop app
+    hit '\.csproj$' 'TargetFrameworkVersion|<TargetFrameworks?>[^<]*net4[0-9]+' 'Include="System\.Web[",.]|349C5851-65DF-11DA-9384-00065B846F21|<UseIISExpress|Microsoft\.AspNet\.(Mvc|WebApi|WebPages|Web)'
+    hit "$DF" "${FROM}framework/"
+    fl '(^|/)(global\.asax|precompiledapp\.config)$|\.(aspx|ascx|ashx|asmx|master|svc)$|(^|/)app_code/' | head -3; }); rp sig-classic "$CL"; CL=$V; }
+c_sig_core() { CO=$({ hit '\.csproj$' '<TargetFrameworks?>[^<]*(net(5|6|7|8|9|1[0-9])\.[0-9]|netcoreapp)' 'Sdk[^>]*Microsoft\.NET\.Sdk\.Web'
+    hit '(^|/)web\.config$' '<aspNetCore([[:space:]/>]|$)'
+    hit "$DF" "${FROM}(aspnet|sdk)"
+    hit '(^|/)program\.cs$' 'WebApplication\.|Microsoft\.AspNetCore|UseStartup|ConfigureWebHost|UseKestrel'; }); rp sig-core "$CO"; CO=$V; }
+c_sig_static() { W=$(fl '(^|/)web\.config$' | head -1); S=$(fl '\.(html?|css|js)$' | head -1); ST=""   # a web.config plus static content and NO classic / Core signature
+  [ -n "$W" ] && [ -n "$S" ] && [ -z "$CL$CO" ] && ST=$(printf '%s\n%s\n' "$W" "$S"); rp sig-static "$ST"; ST=$V; }
+c_role() { R=""; E=""   # a role directory counts only with IIS content inside (.aspx/.ashx/.asmx/.svc/.config), not a source folder of that name
+  for d in 'exchange-owa:(^|/)(owa|ecp)/' 'rd-web-access:(^|/)rdweb/' 'wsus:(^|/)(clientwebservice|simpleauthwebservice)/'; do
+    f=$(fl "${d#*:}([^/]+/)*[^/]*\.(aspx|ashx|asmx|svc|config)\$" | head -1); [ -n "$f" ] && { R="$R,${d%%:*}"; E="$E $f"; }
+  done
+  if [ -n "$R" ]; then echo "role: FOUND ${R#,}$E"; elif [ "$UE" -gt 0 ]; then nm role "$UE path(s) unreadable under ROOT: no hit is not proof"; else echo "role: NONE"; fi; }
+c_family() { PJ=$(fl '\.(csproj|sln)$|(^|/)packages\.(config|lock\.json)$' | head -1)
+  if [ -n "$CL" ] && [ -n "$CO" ]; then F=mixed; elif [ -n "$CL" ]; then F=classic-aspnet; elif [ -n "$CO" ]; then F=aspnet-core; elif [ -n "$ST" ]; then F=static-iis
+  elif [ "$UT" -gt 0 ]; then nm family "$UT path(s) unreadable under ROOT: no family can be ruled out"; return
+  elif [ -n "$PJ" ]; then nm family "project or package file $PJ without a web signature (console, desktop or library?): not shown to be a server"; return
+  else nm family "no .NET / ASP.NET / IIS signature under ROOT (T2 .NET: NO)"; return; fi
+  echo "family: $F"; }
+c_sig_classic
+c_sig_core
+c_sig_static
+c_role
+c_family
+)
+```
+
+Output format `<id>: <VERDICT> <detail>`; in a Turkish-language report the labels `FOUND` / `NONE` / `NOT_MEASURED` become `BULUNDU` / `YOK` / `ÖLÇÜLEMEDİ — sebep`. **The last line, `family:`, gives the family; the three families are SEPARATE lines and none is written in place of another:**
+- `family: classic-aspnet` = **classic ASP.NET** (`System.Web`, .NET Framework)
+- `family: aspnet-core` = **ASP.NET Core** (.NET 5 and later)
+- `family: static-iis` = **static-only IIS** (`web.config` + static content, no ASP.NET code)
+- `family: mixed` = classic and Core signatures together: no single family is written, the script is run once per project folder
+- `family: NOT_MEASURED <reason>` = **NOT MEASURED + reason** (the script writes the reason without parentheses), the family is never GUESSED. Three cases are told apart: (1) the tree is empty or files cannot be read: the reason says so; (2) there is NO .NET signature at all (`no .NET / ASP.NET / IIS signature … (T2 .NET: NO)`): the report says **T2 .NET: NO (no signature)**, which is a negative result, not NOT MEASURED; (3) there is only a project/package file and no web evidence (`project or package file … without a web signature`): it was not shown to be a server, the T2 .NET decision is made by hand (it may be a console, desktop or library project)
+
+**If a .NET signature is found** (`classic-aspnet`, `aspnet-core`, `mixed`), T2 = YES (.NET): Lane B opens; the runtime and package audit (`references/kod-inceleme-guvenlik.md` §2.2), the precondition audit for the classic family (§2.2.1) and the sink inventory (`references/serit-B-sunucu.md`) run. If it is `static-iis` there is no server code: Lane B's server items do not apply; configuration and incident trace (`references/aktif-denetim.md` §4c) still do. Lane E's E8 arm opens when: T9 is YES OR the T2a family is classic-aspnet|aspnet-core|static-iis|mixed (when the .NET signature is in a source tree it also runs, labeled with the source label; the label is `kaynak-kod`). When a file or directory cannot be read the script writes `NOT_MEASURED` instead of the matching `NONE` (with the count in the reason), decodes a UTF-16 (BOM) `web.config`, ignores XML comments, skips `bin/ obj/ node_modules/ .git/` whatever the letter case, and runs in a sub-shell (the caller's variables and directory do not change). If the `role:` line finds an OWA / RD Web Access / WSUS path, these are Microsoft server roles whose code is not ours: only configuration and version evidence are measured, and the patch verdict is left to the vendor advisory.
+
 ## T3 — Is there a database?
 ```
 rg -n -i "SELECT .* FROM|INSERT INTO|UPDATE .* SET|DELETE FROM"
@@ -197,6 +267,7 @@ content, or a cloud SDK dependency is present, YES.
 | Static marketing site (no form) | Yes (CDN) | No | No | No | Lane A (narrow) + supply chain |
 | Next.js + Postgres + login | Yes | Yes | Yes | Yes | Lane A + Lane B (full) |
 | Laravel + MySQL + login (PHP) | Yes | Yes (PHP) | Yes | Yes | Lane A + Lane B (full) + PHP runtime/package audit |
+| ASP.NET (classic) + IIS + SQL Server + login | Yes | Yes (.NET) | Yes | Yes | Lane A + Lane B (full) + .NET runtime/package audit |
 | Local desktop tool, reads files | No | No | No | No | Lane A (file/deserialization-heavy) |
 
 For a serverless project, the report closes out Lane B **in a single line**:

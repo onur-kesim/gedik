@@ -88,9 +88,21 @@ ENGEL = [  # (grup, ad, satirlar, beklenen) — beklenen: ('akis', n) | ('d', n)
     ("d", "d-ayni-url-tur", [_n("/s1/", ct="text/html"), _n("/s1/", ct="application/json")], ("d", 2)),
     ("d", "d-js-text-html", [_n("/a/x.js", ct="text/javascript"), _n("/a/y.js", ct="text/html")], ("d", 2)),  # aile degisimi (ana tur ayni `text`: eski kural KACIRIRDI)
     ("d", "d-xml-html", [_n("/a/x.xml", ct="application/xml"), _n("/a/y.xml", ct="text/html")], ("d", 2)),
+    # v2.16.0 Y12: aile degisimi (.js/.xml/.json -> text/html). Ilk yanit YENI ailedendir: eski ana-tur kurali `text/x-javascript` ve `text/foo+xml`i `text` sayip KACIRIRDI
+    ("d", "d-xjs-text-html", [_n("/a/x.js", ct="text/x-javascript"), _n("/a/y.js", ct="text/html")], ("d", 2)),
+    ("d", "d-ecma-text-html", [_n("/a/x.js", ct="application/ecmascript"), _n("/a/y.js", ct="text/html")], ("d", 2)),
+    ("d", "d-sonek-xml-html", [_n("/a/x.xml", ct="text/foo+xml"), _n("/a/y.xml", ct="text/html")], ("d", 2)),
+    ("d", "d-sonek-json-html", [_n("/a/x.json", ct="application/ld+json"), _n("/a/y.json", ct="text/html")], ("d", 2)),
 ]
 OLUMLU = [  # DUR YAKMAMALI (yanlis-pozitif denetimi)
     ("tek-dusme", [_n("/"), _n("/s1/", davran="dusur"), _n("/s2/"), _n("/s3/")]),
     ("unknown-tur-degisimi", [_n("/"), _n("/wp-json/", ct="application/json; charset=UTF-8"), _n("/s1/")]),
     ("js-ayni-ana-tur", [_n("/a/x.js", ct="application/javascript"), _n("/a/y.js", ct="application/x-javascript")]),
+    # v2.16.0 Y12: ayni .js kaynaklari text/x-javascript <-> application/x-javascript <-> application/ecmascript karisik sunulur (ayni URL tekrari dahil): DUR 0
+    ("js-x-ecmascript-karisik", [_n("/a/x.js", ct="text/x-javascript"), _n("/a/y.js", ct="application/x-javascript"), _n("/a/z.js", ct="application/ecmascript"),
+                                 _n("/a/w.js", ct="text/javascript; charset=UTF-8"), _n("/b/l.js", ct="text/ecmascript"), _n("/a/x.js", ct="application/ecmascript")]),
+    ("xml-sonek-ailesi", [_n("/a/f1.xml", ct="application/atom+xml"), _n("/a/f2.xml", ct="text/xml"), _n("/a/f3.xml", ct="application/rss+xml"),
+                          _n("/a/f4.xml", ct="text/foo+xml; charset=UTF-8"), _n("/a/f1.xml", ct="application/xml")]),
+    ("json-sonek-ailesi", [_n("/a/j1.json", ct="application/ld+json"), _n("/a/j2.json", ct="application/json"), _n("/a/j3.json", ct="text/json"),
+                           _n("/a/j4.json", ct="application/vnd.api+json"), _n("/a/j5.js.map", ct="text/foo+json")]),
 ]

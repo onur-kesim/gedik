@@ -103,6 +103,105 @@ entities; does the scan bite.
 
 ---
 
+### B-NET — ASP.NET / ASP.NET Core sink inventory (v2.16.0)
+
+**When:** T2a (`triyaj-ve-kapsam.md`, `dotnet-triyaj.sh`) returned `classic-aspnet`, `aspnet-core` or `mixed`. **The family is measured FIRST:** classic ASP.NET (System.Web) and ASP.NET Core do not share the same input classes; the `Family` column says in which family a pattern can occur (`classic`: the input class does not exist in Core · `Core`: the script looks only for the Core API · `both`). When the family is `aspnet-core`, the `classic` rows are not written "clean" even if the script prints `NONE`: they are collapsed into one N/A line (structural N/A: no item-by-item list is written; in the JSON `kapsam` is `mimari-yok`, item 8). When the family is `classic-aspnet`, a `NONE` on a `Core` row only means "no Core pattern found" (its classic counterparts — e.g. `customErrors` — live in E8; a classic Web API's CORS configuration is NOT in this script). If the T2a family is NOT MEASURED, the `NONE` rows are written without a family reading and the report notes it; `FOUND` rows are real sinks regardless of the family. In the `static-iis` family there is no source code: this section does not run.
+
+The script prints ONE line for each of the 19 checks below, over `*.cs`, `*.cshtml`, `*.razor`, `*.aspx`, `*.ascx`, `*.ashx`, `*.asmx`, `*.master`, `*.svc`, `*.config` and `*.json` files under `ROOT` (file names are case-insensitive; `bin/`, `obj/`, `node_modules/`, `.git/` are skipped): `FOUND n=<hits> at <path:line> … - <description>` (at most 5 locations, `...` for more), `NONE`, `NOT_APPLICABLE` (no file of that type) or `NOT_MEASURED` + reason. In a Turkish-language report the labels are `BULUNDU` / `YOK` / `UYGULANMAZ` / `ÖLÇÜLEMEDİ — sebep`. **An unreadable file is never skipped silently:** a UTF-16 (BOM) or binary file is not read; the id for that file type prints `NOT_MEASURED`, not `NONE`, and the reason carries the count of unreadable files (`FOUND` hits are not affected).
+
+| Id | Family | What it looks for | Why it matters (safe pattern) |
+|---|---|---|---|
+| `sqli-efcore` | both | Interpolation (`$"…"`), `+` concatenation or `string.Format` on a `FromSqlRaw`, `ExecuteSqlRaw` or `ExecuteSqlRawAsync` line | The EF Core raw SQL hatch: "we use an ORM, so it's safe" is not evidence (B1.2). Safe pattern: `FromSqlInterpolated` or a parameterized `FromSqlRaw` |
+| `sqli-sqlcommand` | both | Interpolation/concatenation in the constructor of `SqlCommand`, `OleDbCommand`, `OdbcCommand`, `NpgsqlCommand`, `MySqlCommand` (and `…DataAdapter`) or in a `CommandText` assignment | If input reaches ADO.NET query text, it is SQL injection (B1.2). Safe pattern: `@parameter` + `Parameters` |
+| `xss-html-raw` | both | `Html.Raw(` (every call), `Request` data inside `Response.Write(` or `<%=` | Unencoded output: reflected/stored XSS (B4). Safe pattern: Razor's default encoding, `Html.Encode`, `<%:` |
+| `open-redirect` | both | The file has `Redirect(variable)`, `Response.Redirect(variable, true|false)`, `Redirect(a + b)` or `RedirectPermanent(variable)` and no `Url.IsLocalUrl` or `LocalRedirect` (file level) | Open redirect: phishing and the OAuth `redirect_uri` chain (B4, B2.2). Safe pattern: a `Url.IsLocalUrl` check or `LocalRedirect` |
+| `authz-no-authorize` | both | A class deriving from `Controller`, `ControllerBase` or `ApiController` exists and the file has no `[Authorize` at all (file level) | An unauthenticated endpoint is the precondition of IDOR/BOLA (B3). A global filter, `FallbackPolicy` or a base class may cover it: verify by hand |
+| `authz-allowanonymous` | both | `[AllowAnonymous` with no sign-in/registration/error/health name (`Login`, `Register`, `Reset`, `Error`, `Health` …) in the 3 lines after it | An endpoint whose authorization was switched off on purpose; outside sign-in, registration and error endpoints it is usually surplus (B3) |
+| `csrf-antiforgery` | both | The file has `[HttpPost`, `[HttpPut`, `[HttpDelete` or `[HttpPatch` and neither `ValidateAntiForgeryToken` nor `AutoValidateAntiforgeryToken`; also every `[IgnoreAntiforgeryToken` | A cookie-authenticated, state-changing endpoint is open to CSRF (B4). A global antiforgery filter may sit in another file; a bearer-token-only API does not need it: verify by hand |
+| `cors-any-credentials` | Core | The file has `SetIsOriginAllowed(… => true)` together with `AllowCredentials` (every `Origin` is reflected) | Credentialed requests allowed from every origin: the .NET form of reflecting `Origin` (B4.1). `AllowAnyOrigin` + `AllowCredentials` throws at startup in ASP.NET Core (not open) and `AllowAnyOrigin` alone is credential-less: neither is `FOUND`. Safe pattern: a fixed `WithOrigins(...)` allowlist |
+| `jwt-validation-off` | both | `ValidateIssuerSigningKey`, `ValidateLifetime`, `ValidateIssuer`, `ValidateAudience`, `RequireSignedTokens` or `RequireHttpsMetadata` = `false` (`.cs`, `.json`, `.config`; the string form `"false"` included) | With a validation step off, a forged, expired or other-audience token is accepted; `RequireHttpsMetadata = false` lowers key discovery to plain HTTP (B2) |
+| `deser-binaryformatter` | both | Use of `BinaryFormatter`, `LosFormatter`, `ObjectStateFormatter`, `NetDataContractSerializer`, `SoapFormatter` | Unsafe serializers: if untrusted bytes reach them, the class reaches as far as code execution (B1.3). `LosFormatter` and `ObjectStateFormatter` sit on the classic WebForms ViewState path |
+| `deser-typenamehandling` | both | Newtonsoft `TypeNameHandling` set to `All`, `Auto`, `Objects` or `Arrays` (`.cs`, `.json`, `.config`) | The type name is read from the payload: polymorphic instantiation (B1.3). Safe pattern: `None` (the default) |
+| `xml-dtd` | both | `DtdProcessing.Parse`, `ProhibitDtd = false`, `XmlResolver = new XmlUrlResolver` | XXE: external entities/DTD open (B1, B1.3). Safe pattern: `DtdProcessing.Prohibit` and `XmlResolver = null` |
+| `process-start` | both | `Process.Start(` with a non-constant first argument, or interpolation/concatenation | Command and argument injection (B1.3). Safe pattern: a fixed executable + `ArgumentList` |
+| `path-combine` | both | A variable part inside `Path.Combine(` (after string literals and trusted roots — `WebRootPath`, `ContentRootPath`, `BaseDirectory`, `Server.MapPath()`, `Path.GetTempPath()` … — are removed; an interpolated `$"…{x}…"` string counts as a variable part, not as a literal) | Path traversal (B1): `Path.Combine` discards what came before when it meets a rooted part. Safe pattern: `GetFullPath` + a check that the result stays under the root |
+| `devexception-page` | Core | `UseDeveloperExceptionPage(` with no `IsDevelopment` / `"Development"` on the same line or the 4 lines before | Stack traces and configuration leak in production (B5.1) |
+| `swagger-prod` | Core | `UseSwagger`, `UseSwaggerUI` or `MapSwagger(` with no `IsDevelopment` / `"Development"` on the same line or the 4 lines before | The API schema map stays open in production (B5). Not probed on a live host; only on a local copy (`aktif-denetim.md` §4) |
+| `mass-assignment` | both | `TryUpdateModel`, `TryUpdateModelAsync`, `UpdateModel`, `UpdateModelAsync` with a single argument (no allowed-field list) | Mass assignment: fields such as `role`, `user_id` are written from the request (B3). Safe pattern: a field list or a DTO |
+| `classic-validaterequest` | classic | `ValidateRequest="false"`, `[ValidateInput(false` or `[AllowHtml]` (in page, `.master` and code files) | Classic request validation is off: input carrying HTML/script gets through (B4); output encoding is measured separately |
+| `classic-viewstatemac` | classic | `EnableViewStateMac="false"` (in page, `.master`, code and `.config` files) | An unsigned ViewState: client-side state can be changed and it combines with the deserialization class (B1.3). The ViewState MAC must stay on |
+
+**How to read it (every line is a SIGNAL, not a verdict).**
+1. **Every hit is a sink, not a finding.** A finding is born once the trace from the sink back to the input is written (`kod-inceleme-guvenlik.md` §0): evidence type `STATIC`, `etkilenen` = `file:line`, `poc_girdi` = the EXACT input or command that triggers it (`kanit-ve-rapor.md` §4: a real single-quoted value for SQLi, a real tag for XSS, a real URL for an open redirect; if no input can be formed, `file:line` + a sentence stating the trigger condition), the chain from the input to the sink in `tekrar_uretim`. The "no exploit string is written" rule belongs ONLY to the version-precondition class (`kod-inceleme-guvenlik.md` §2.2.1); in a sink finding the PoC input IS written. If the trace could not be done, the evidence type is `NOT MEASURED` and the verdict `needs_validation`.
+2. **Line content is not printed.** The script prints only `path:line`; you open the line from the file yourself, and no secret value is written into the report.
+3. **File-level combinations and global scope are verified by hand.** `open-redirect`, `authz-no-authorize`, `csrf-antiforgery` and `cors-any-credentials` decide per file (the location is the FIRST trigger line in the file; count the triggers in the file by hand) and CANNOT SEE global scope: a global authorization filter or `FallbackPolicy`, a base controller class, a global antiforgery filter, protection in middleware. These lines do not become `confirmed` until the scope is verified.
+4. **Line-based matching.** Patterns are searched on a single line: a call split across several lines (`FromSqlRaw(` on one line, the concatenation on the next) is MISSED. `validateRequest` is searched only in page and code files; for its `web.config`-level counterpart the `.config` file is read by hand. So `NONE` means "pattern not found", NOT "clean".
+5. **Out of scope.** Version and patch level (`kod-inceleme-guvenlik.md` §2.2) and configuration and shipped-artifact hygiene (E8, `serit-E-artefakt.md`) are not in this script.
+6. **Read-only.** The script writes no file, does not build the target, does not restore packages, does not touch the network (SKILL.md §1 K2 install ban); bash is required and `ROOT` is given in the same Bash call.
+7. **VB.NET sources are NOT scanned by this script.** `*.vb`, `*.aspx.vb` and `*.vbhtml` files are not read: on a site with VB.NET code-behind the code sinks print `NONE`, and that is NOT clean. If the tree has `.vb` files, write "VB.NET sources were not scanned" under NOT MEASURED (with the file count); VB sinks are read by hand or with another scanner.
+8. **`NOT_APPLICABLE` and `NOT_MEASURED` are written differently.** `NOT_APPLICABLE` is structural (no file of that type, or a row outside the family): in the report it is collapsed into ONE line as `UYGULANMAZ` and the JSON `kapsam` is `mimari-yok`; it does not go under NOT MEASURED. `NOT_MEASURED` (an unreadable file, a missing `ROOT`, an unmeasured family) is NOT MEASURED: it goes under the NOT MEASURED section and into a `kapsam` `olculmedi` line.
+9. **Duration.** On Windows (Git Bash) with about 5800 scanned files the script takes minutes in one call (2026-12-13 measurement: 85-130 s; Linux ~10 s); to avoid the Bash tool's default 120 s timeout, raise the call's timeout on a large tree (e.g. `timeout: 600000`) or run the script in the background. On a timeout the ids are written NOT MEASURED, never `NONE`.
+
+**Mutant (K4):** in a copy, turn a safe pattern into an unsafe one (e.g. `FromSqlInterpolated` into `FromSqlRaw` + `+` concatenation, delete `[ValidateAntiForgeryToken]`, turn `WithOrigins(...)` into `SetIsOriginAllowed(_ => true)` + `AllowCredentials()`) → the matching id must print `FOUND`; if it does not, the script is blind in that class and that id is written NOT MEASURED. Near-miss (safe pattern) lines must stay `NONE`; if they do not, the script produces false positives.
+
+**Script** (English; each check's call line appears once):
+
+```bash
+# dotnet-sink.sh: READ-ONLY ASP.NET / ASP.NET Core sink inventory over a source tree; one line per check (19); it prints only file:line (or the file), NEVER the text of a line
+# set before running (same Bash call): ROOT=<source root>; scans *.cs *.cshtml *.razor *.aspx *.ascx *.ashx *.asmx *.master *.svc *.config *.json (bin/ obj/ node_modules/ .git/ skipped); *.vb is NOT scanned; UTF-16 or binary files are not read (NOT_MEASURED, never NONE); a hit is a SINK, not proof
+(
+export LC_ALL=C
+nm() { printf '%s: NOT_MEASURED %s\n' "$1" "$2"; }
+un() { nm "$1" "$U file(s) not text (UTF-16 or binary), not scanned"; }
+FA=(); FR=(); FU=(); NO=""; [ -n "${ROOT:-}" ] && cd "$ROOT" 2>/dev/null || NO="ROOT is not set or not a directory"
+[ -n "$NO" ] || while IFS= read -r f; do FA+=("$f"); done < <(find . \( -iname bin -o -iname obj -o -iname node_modules -o -iname .git \) -prune -o -type f -print 2>/dev/null | grep -iE '\.(cs|cshtml|razor|aspx|ascx|ashx|asmx|master|svc|config|json)$' | sort)
+[ -n "$NO" ] || [ "${#FA[@]}" -gt 0 ] || NO="no scannable file under ROOT"
+set -f
+for ((k = 0; k < ${#FA[@]}; k += 100)); do P=("${FA[@]:k:100}"); while IFS= read -r f; do FR+=("$f"); done < <(grep -lI '' "${P[@]}" 2>/dev/null); while IFS= read -r f; do [ -s "$f" ] && FU+=("$f"); done < <(grep -LI '' "${P[@]}" 2>/dev/null); done
+sel() { S=($(printf '%s\n' "${FR[@]}" | grep -iE "$1")); U=$(printf '%s\n' "${FU[@]}" | grep -ciE "$1"); [ "${#S[@]}" -gt 0 ]; }
+rep() { local n=0 s="" l p="" b IFS=$'\n'; for l in $R; do case $l in *:*) b=${l#*:}; l=${l%%:*}:${b%%:*} ;; esac; l=${l#./}; [ "$l" != "$p" ] || continue; p=$l; n=$((n+1)); [ "$n" -le 5 ] && s="$s $l"; done; [ "$n" -gt 5 ] && s="$s ..."; if [ "$n" -gt 0 ]; then printf '%s: FOUND n=%s at%s - %s\n' "$1" "$n" "$s" "$2"; elif [ "$U" -gt 0 ]; then un "$1"; else printf '%s: NONE\n' "$1"; fi; }
+# chk <id> <mode> <file regex> <trigger> <guard> <description> [always-trigger]; modes: g line | f file has trigger, no guard | k file has trigger and guard | w no guard 4 lines before | x no guard 3 lines after | s line minus string literals and trusted roots
+chk() { local id=$1 m=$2 t=$4 g=$5 d=$6 u=${7:-} i a=0 b=0 P C W IFS=$'\n'; R=""; [ "$m" = x ] && a=3; [ "$m" = w ] && b=4
+  [ -z "$NO" ] || { nm "$id" "$NO"; return; }
+  sel "$3" || { [ "$U" -gt 0 ] && un "$id" || printf '%s: NOT_APPLICABLE no file of this type under ROOT\n' "$id"; return; }
+  for ((i = 0; i < ${#S[@]}; i += 100)); do P=("${S[@]:i:100}")
+    case $m in
+      g) R+=$'\n'$(grep -nHaE -- "$t" "${P[@]}" 2>/dev/null) ;;
+      f|k) [ -z "$u" ] || R+=$'\n'$(grep -nHaE -m1 -- "$u" "${P[@]}" 2>/dev/null)
+         C=($(grep -laE -- "$t" "${P[@]}" 2>/dev/null)); [ "${#C[@]}" -gt 0 ] || continue
+         if [ "$m" = f ]; then W=($(grep -LaE -- "$g" "${C[@]}" 2>/dev/null)); else W=($(grep -laE -- "$g" "${C[@]}" 2>/dev/null)); fi
+         [ "${#W[@]}" -eq 0 ] || R+=$'\n'$(grep -nHaE -m1 -- "$t" "${W[@]}" 2>/dev/null) ;;
+      w|x) R+=$'\n'$(T=$t G=$g A=$a B=$b awk 'function fl(z, k) { for (k in p) if (z || FNR - k > ENVIRON["A"] + 0) { if (!y[k]) print fn ":" k; delete p[k]; delete y[k] } } FNR == 1 { fl(1); fn = FILENAME; split("", h) } { h[FNR] = $0; fl(0) } $0 ~ ENVIRON["T"] { p[FNR] = 1; for (i = FNR - ENVIRON["B"]; i < FNR; i++) if (i > 0 && h[i] ~ ENVIRON["G"]) y[FNR] = 1 } { for (k in p) if ($0 ~ ENVIRON["G"]) y[k] = 1 } END { fl(1) }' "${P[@]}") ;;
+      s) R+=$'\n'$(T=$t G=$g awk '{ l = $0; gsub(/[$]@?"[^"]*[{][^"]*"/, "V", l); gsub(/@?"[^"]*"/, "", l); gsub(ENVIRON["G"], "", l); if (l ~ ENVIRON["T"]) print FILENAME ":" FNR }' "${P[@]}") ;;
+    esac
+  done; rep "$id" "$d"; }
+CS='\.(cs|cshtml|razor|aspx|ascx|ashx|asmx|master|svc)$'
+INTERP='(\$@?"|@?"\s*\+|\+\s*@?\$?"|string\.Format)'
+DEVGUARD='IsDevelopment|"Development"'
+chk sqli-efcore g "$CS" "(FromSqlRaw|ExecuteSqlRaw|ExecuteSqlRawAsync)\s*\(.*$INTERP" '' 'EF Core raw SQL built by interpolation or concatenation'
+chk sqli-sqlcommand g "$CS" "(Sql|OleDb|Odbc|Npgsql|MySql)(Command|DataAdapter)\s*\(.*$INTERP|CommandText\s*=\s*(\\\$@?\"|.*\"\s*\+)" '' 'ADO.NET command text built by interpolation or concatenation'
+chk xss-html-raw g "$CS" '@?Html\.Raw\s*\(|Response\.Write\s*\([^;]*Request(\.|\[)|<%=[^%]*Request(\.|\[)' '' 'unencoded output of data (Html.Raw, Response.Write, <%=)'
+chk open-redirect f "$CS" '(^|[^A-Za-z0-9_])Redirect(Permanent)?\s*\(\s*[A-Za-z_][A-Za-z0-9_.]*(\[[^]]*\])?(\s*\+[^,)]*)?(\s*,\s*(true|false))?\s*\)' 'IsLocalUrl|LocalRedirect' 'redirect to a variable, no IsLocalUrl or LocalRedirect in the file'
+chk authz-no-authorize f '\.cs$' 'class\s+[A-Za-z0-9_]+\s*:\s*([A-Za-z0-9_]+\.)*(Controller|ControllerBase|ApiController)([^A-Za-z0-9_]|$)' '\[Authorize' 'controller with no [Authorize] in the file (a global filter may cover it)'
+chk authz-allowanonymous x '\.cs$' '\[AllowAnonymous' '(Login|Logout|SignIn|SignOut|Register|SignUp|Forgot|Reset|Confirm|AccessDenied|Error|Health)' '[AllowAnonymous] outside sign-in, registration and error endpoints'
+chk csrf-antiforgery f '\.cs$' '\[Http(Post|Put|Delete|Patch)' 'ValidateAntiForgeryToken|AutoValidateAntiforgeryToken' 'state-changing action with no antiforgery attribute, or [IgnoreAntiforgeryToken]' '\[IgnoreAntiforgeryToken'
+chk cors-any-credentials k '\.cs$' 'SetIsOriginAllowed\s*\([^)]*=>\s*true\s*\)' 'AllowCredentials' 'every origin is reflected and credentials are allowed (AllowAnyOrigin alone only throws)'
+chk jwt-validation-off g '\.(cs|json|config)$' '(ValidateIssuerSigningKey|ValidateLifetime|RequireHttpsMetadata|RequireSignedTokens|ValidateIssuer|ValidateAudience)"?\s*[:=]\s*"?[Ff]alse' '' 'token validation switched off'
+chk deser-binaryformatter g "$CS" '(^|[^A-Za-z0-9_])(BinaryFormatter|LosFormatter|ObjectStateFormatter|NetDataContractSerializer|SoapFormatter)([^A-Za-z0-9_]|$)' '' 'unsafe formatter in use'
+chk deser-typenamehandling g '\.(cs|json|config)$' 'TypeNameHandling\.(All|Auto|Objects|Arrays)|"TypeNameHandling"\s*:\s*"?(All|Auto|Objects|Arrays|[1-4])([^A-Za-z0-9_]|$)' '' 'Newtonsoft TypeNameHandling is not None'
+chk xml-dtd g "$CS" 'DtdProcessing\.Parse|ProhibitDtd\s*=\s*false|XmlResolver\s*=\s*new\s+XmlUrlResolver' '' 'XML parsed with DTD processing or an external resolver'
+chk process-start g "$CS" "Process\.Start\s*\(\s*[^\")[:space:]]|Process\.Start\s*\(.*$INTERP" '' 'Process.Start with a non-literal argument or a built string'
+chk path-combine s "$CS" 'Path\.Combine[[:space:]]*\([^)]*[A-Za-z_]' '[A-Za-z_.]*(WebRootPath|ContentRootPath|BaseDirectory)|Server\.MapPath\(\)|Path\.GetTempPath\(\)|Directory\.GetCurrentDirectory\(\)|Environment\.CurrentDirectory' 'Path.Combine with a variable part (traversal if request data)'
+chk devexception-page w '\.cs$' 'UseDeveloperExceptionPage[[:space:]]*\(' "$DEVGUARD" 'developer exception page with no IsDevelopment guard just before'
+chk swagger-prod w '\.cs$' '(UseSwagger|UseSwaggerUI|MapSwagger)[[:space:]]*\(' "$DEVGUARD" 'Swagger endpoint with no IsDevelopment guard just before'
+chk mass-assignment g '\.cs$' '(TryUpdateModel|TryUpdateModelAsync|UpdateModel|UpdateModelAsync)\s*\(\s*[A-Za-z_][A-Za-z0-9_.]*\s*\)' '' 'model binding with no include list (over-posting)'
+chk classic-validaterequest g "$CS" '[Vv]alidateRequest\s*=\s*"[Ff]alse"|\[ValidateInput\(\s*false|\[AllowHtml\]' '' 'request validation switched off'
+chk classic-viewstatemac g '\.(aspx|ascx|ashx|asmx|master|config|cs)$' '[Ee]nableViewStateMac\s*=\s*"?[Ff]alse' '' 'ViewState MAC switched off'
+)
+```
+
+---
+
 ## B2 — Authentication (AuthN)
 
 - **Password storage:** `bcrypt`/`argon2id`/`scrypt` — what's the cost parameter?
@@ -665,3 +764,4 @@ The security angle is **accidental sharing:**
     reachable (B1.2)?**
 26. Did a self-mutant run in at least two areas, and did it bite?
 27. If there is a PHP signature, was the runtime version written WITH ITS SOURCE, or else the fixed NOT MEASURED line with the verdict MEASURE FIRST (`kod-inceleme-guvenlik.md` §2.1)?
+28. If T2a said ASP.NET / ASP.NET Core, was the family measured first; were the 19 lines of `dotnet-sink.sh` written into the report (`FOUND` hits traced from the sink back to the input, `NONE` not counted as "clean", `classic` rows written N/A in Core); if `server-level` is NOT MEASURED, is the verdict MEASURE FIRST (B-NET, `kod-inceleme-guvenlik.md` §2.2.1)?

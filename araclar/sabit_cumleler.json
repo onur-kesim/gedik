@@ -634,8 +634,8 @@
     {
       "id": "pasif-surum-baslik-dogrulanmadi",
       "dosya": "references/pasif-denetim.md",
-      "tr": "sürüm başlığından, doğrulanmadı",
-      "en": "from the version header, not verified"
+      "tr": "<başlık ya da etiket>: <ürün>/<sürüm> — sürüm başlığından, doğrulanmadı",
+      "en": "<header or tag>: <product>/<version> — from the version header, not verified"
     },
     {
       "id": "pasif-surum-ek-yol-yok",
@@ -894,6 +894,132 @@
       "dosya": "references/aktif-denetim.md",
       "tr": "giriş yolu YALNIZ sunucu tarafı kanıtla yazılır; kanıt yoksa `giriş yolu: ÖLÇÜLEMEDİ — TAHMİN: <sınıf>` yazılır",
       "en": "the entry path is written ONLY from server-side evidence; without it write `entry path: NOT MEASURED — GUESS: <class>`"
+    },
+    {
+      "id": "dotnet-core-etkilenmez",
+      "dosya": "references/kod-inceleme-guvenlik.md",
+      "tr": "ASP.NET Core ve .NET 5+ bu sınıftan etkilenmez; klasik ASP.NET ile Core ayrımı ölçülmeden hüküm yazılmaz",
+      "en": "ASP.NET Core and .NET 5+ are not affected by this class; no verdict is written until classic ASP.NET and Core have been told apart by measurement"
+    },
+    {
+      "id": "dotnet-sunucu-varsayilan-site",
+      "dosya": "references/kod-inceleme-guvenlik.md",
+      "tr": "Uygulama C#/ön-derlemeli olsa da sunucunun varsayılan sitesi üzerinden etkilenme mümkündür: sunucu düzeyi ÖLÇÜLEMEDİ",
+      "en": "Even if the application is C#/precompiled, the server can still be affected through its default site: server level is NOT MEASURED"
+    },
+    {
+      "id": "dotnet-ayri-guncelleme",
+      "dosya": "references/kod-inceleme-guvenlik.md",
+      "tr": "Bir .NET güncellemesi ile Windows toplu güncellemesi ayrıdır: biri ötekini kapsamaz",
+      "en": "A .NET update and a Windows cumulative update are separate: neither covers the other"
+    },
+    {
+      "id": "dotnet-machinekey-yenile",
+      "dosya": "references/kod-inceleme-guvenlik.md",
+      "tr": "`machineKey` sızmış olabilir: yamadan sonra da yenile",
+      "en": "The `machineKey` may have leaked: rotate it after patching too"
+    },
+    {
+      "id": "dotnet-yama-duzeyi-olculemedi",
+      "dosya": "references/kod-inceleme-guvenlik.md",
+      "tr": "Yama düzeyi depodan ÖLÇÜLEMEDİ: sunucuda `System.Web.dll` sürümü ve yeniden başlatma sonrası yüklü sürüm okunur; `Get-HotFix` tek başına kanıt değildir",
+      "en": "The patch level is NOT MEASURED from the repository: read the `System.Web.dll` version on the server and the version loaded after a restart; `Get-HotFix` alone is not proof"
+    },
+    {
+      "id": "dotnet-poc-on-kosul",
+      "dosya": "references/kod-inceleme-guvenlik.md",
+      "tr": "Bu sınıfta PoC ön koşul kanıtıdır (`dosya:satır` + sürüm satırı); istismar dizgisi yazılmaz",
+      "en": "In this class the PoC is the precondition evidence (`file:line` + the version line); no exploit string is written"
+    },
+    {
+      "id": "dotnet-uzun-yol-hicbir-yerde-yok",
+      "dosya": "references/kod-inceleme-guvenlik.md",
+      "tr": "Bu sınıfta uzun yol ya da Unicode kodlu yol denemesi HİÇBİR yerde yapılmaz: canlıda YASAK, yerel kopyada da",
+      "en": "In this class a long-path or Unicode-encoded-path trial is made NOWHERE: it is FORBIDDEN on a live target and on a local copy too"
+    },
+    {
+      "id": "dotnet-yama-olculemedi-once-olc",
+      "dosya": "references/kod-inceleme-guvenlik.md",
+      "tr": "Bu ölçüm sunucuda yapılana kadar karar `ÖNCE ÖLÇ` olur",
+      "en": "Until this is measured on the server the verdict is `MEASURE FIRST`"
+    },
+    {
+      "id": "dotnet-server-level-once-olc",
+      "dosya": "references/kod-inceleme-guvenlik.md",
+      "tr": "`server-level` ÖLÇÜLEMEDİ iken karar `ÖNCE ÖLÇ` olur",
+      "en": "While `server-level` is NOT MEASURED the verdict is `MEASURE FIRST`"
+    },
+    {
+      "id": "dotnet-na-uygulama-sunucu-degil",
+      "dosya": "references/kod-inceleme-guvenlik.md",
+      "tr": "`NOT_APPLICABLE` \"uygulama bu sınıfın dışında\" demektir, \"sunucu sınıfın dışında\" DEMEK DEĞİLDİR",
+      "en": "`NOT_APPLICABLE` means \"the application is outside this class\", NOT \"the server is outside it\""
+    },
+    {
+      "id": "iis-4c-yok-temiz-degil",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "`YOK` temiz demek DEĞİLDİR: yalnız listelenen türler ve klasörler ölçülür",
+      "en": "`NONE` does NOT mean clean: only the listed kinds and folders are measured"
+    },
+    {
+      "id": "iis-4c-gunluk-govdesi-okunmaz",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "Web kökü kopyasında `App_Data`, `uploads` ve günlük klasörlerinin GÖVDESİ okunmaz ve rapora girmez",
+      "en": "In a web-root copy the BODY of `App_Data`, `uploads` and log folders is not read and does not enter the report"
+    },
+    {
+      "id": "iis-4c-since-takvim",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "takvimde olmayan bir tarihse (ör. 30 Şubat) tarihe bağlı denetimler ÖLÇÜLEMEDİ olur, `YOK` yazılmaz",
+      "en": "not a real calendar date (e.g. 30 February), the date-bound checks are NOT MEASURED and never `NONE`"
+    },
+    {
+      "id": "iis-4b-diyez-satiri-veridir",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "common/combined'da `#` ile başlayan satır VERİDİR (yutulmaz)",
+      "en": "in common/combined a line starting with `#` is DATA (it is not swallowed)"
+    },
+    {
+      "id": "iis-izin-reddi-kosu-durur",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "koşu orada durur (yerel kopyanın kurulumu ve kopyaya yönelik aktif denemeler biter; statik analiz ve rapor yazımı sürer)",
+      "en": "the run stops there (the local-copy setup and the active tests on that copy end; static analysis and report writing continue)"
+    },
+    {
+      "id": "iis-aspnet-yollari-canlida-yok",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "canlıda ve pasif kipte bu yollara istek ATILMAZ",
+      "en": "no request is sent to these paths on live or in passive mode"
+    },
+    {
+      "id": "iis-aspnet-yollari-kopya-yoksa-olculemedi",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "Kopya kurulamazsa bu üç yol ÖLÇÜLEMEDİ olur (madde 4) ve canlıda DENENMEZ.",
+      "en": "set up these three paths are NOT MEASURED (item 4) and are NOT tried on live."
+    },
+    {
+      "id": "e8-acilis-t9-ya-da-aile",
+      "dosya": "references/serit-E-artefakt.md",
+      "tr": "E8: T9 EVET YA DA T2a ailesi `classic-aspnet|aspnet-core|static-iis|mixed` ise açılır (kaynak ağacında .NET imzası varsa `kaynak-kod` etiketiyle de koşar)",
+      "en": "E8: opens when T9 is YES OR the T2a family is `classic-aspnet|aspnet-core|static-iis|mixed` (with a .NET signature in a source tree it also runs, labeled `kaynak-kod`)"
+    },
+    {
+      "id": "bnet-vbnet-taranmaz",
+      "dosya": "references/serit-B-sunucu.md",
+      "tr": "VB.NET kaynakları bu betikte TARANMAZ",
+      "en": "VB.NET sources are NOT scanned by this script"
+    },
+    {
+      "id": "php-kopya-htaccess-ipucu",
+      "dosya": "references/kod-inceleme-guvenlik.md",
+      "tr": "Kopya adlı `.htaccess` (`.htaccess.bak`, `.htaccess.old` gibi) yalnız ipucudur (`kopya_surumleri`)",
+      "en": "A copy-named `.htaccess` (such as `.htaccess.bak`, `.htaccess.old`) is only a hint (`kopya_surumleri`)"
+    },
+    {
+      "id": "gunluk-yol-normallesmez",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "Yol normalleştirilmez: çift eğik çizgili (`//`) ya da farklı büyük/küçük harfli istek",
+      "en": "The path is not normalized: a request written with a double slash (`//`) or in a different letter case"
     }
   ]
 }

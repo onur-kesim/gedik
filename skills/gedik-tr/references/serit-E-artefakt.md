@@ -1,6 +1,6 @@
 # ŞERİT E — SEVK EDİLEN ARTEFAKT HİJYENİ
 
-**Ne zaman koşar:** T9 EVET ise (sevk edilen bir artefakt var).
+**Ne zaman koşar:** T9 EVET ise (sevk edilen bir artefakt var); tek istisna E8'in açılış koşuludur (E8'e bak).
 
 **Ekseni:** Kaynakta ne yazdığı değil, **sevk edilen dosyada ne olduğu.** Kullanıcının
 eline geçen şey artefakttır; kaynak değildir. Bu yüzden *"kaynakta düzelttim"* bir bulguyu
@@ -23,7 +23,7 @@ Zip tabanlıysa aç ve **dosya envanteri çıkar**: ad, boyut, adet. Envanter ol
 neyin taranmadığını bilmeyen tarama "temiz" diyemez.
 
 Kaynak ağacındaki dosyaya bakmak bu şeridin işi **değildir**; o ŞERİT A/B ve kod incelemesinin
-işidir. Buradaki her bulgu artefaktın içinden çıkar.
+işidir. Buradaki her bulgu artefaktın içinden çıkar; tek istisna E8'dir: kaynak ağacında .NET imzası varsa E8 betiği `kaynak-kod` etiketiyle koşar ve bu satırlar artefakt yerine SAYILMAZ.
 
 ---
 
@@ -133,12 +133,88 @@ Burada yalnız "artefaktta ne var" ölçülür, sonuç oraya devredilir.
 
 ---
 
+## E8 — ASP.NET / IIS yapılandırma ve artefakt hijyeni (v2.16.0)
+
+**Ne zaman:** E8: T9 EVET YA DA T2a ailesi `classic-aspnet|aspnet-core|static-iis|mixed` ise açılır (kaynak ağacında .NET imzası varsa `kaynak-kod` etiketiyle de koşar). **Ölçüm yeri sevk edilen artefakttır:** yayın çıktısı (IIS'e kopyalanan klasör, `.zip`, `.nupkg`) `ROOT` olarak verilir; kaynak ağacında koşan betik satırları `kaynak-kod` etiketiyle yazılır ve artefakt yerine SAYILMAZ. Klasik projede `Web.Release.config` dönüşümü yayın çıktısındaki `web.config`'i kaynaktakinden farklı yapabilir: kaynak ile artefakt AYRI ölçülür ve "kaynakta düzelttim" bulguyu kapatmaz (bu şeridin ekseni).
+
+Betik `ROOT` altında `*.config` (XML yorumları ayıklanır) ve `*.json` dosyalarının İÇERİĞİNİ (dosya adları büyük/küçük harfe bakmaz; `bin/`, `obj/`, `node_modules/`, `.git/` atlanır) ve üç denetimde dosyanın yalnız ADINI (`bin/` içi dahil, `obj/` atlanır; içerik okunmaz) tarar; on denetimin her biri için TEK satır basar: `FOUND n=<isabet> at <yol:satır>` (ada bakan üç denetimde yalnız `<yol>`), `NONE`, `NOT_APPLICABLE` ya da `NOT_MEASURED` + sebep. Türkçe raporda etiketler `BULUNDU` / `YOK` / `UYGULANMAZ` / `ÖLÇÜLEMEDİ — sebep` olur.
+
+| Kimlik | Ne arar | Neden önemli |
+|---|---|---|
+| `custom-errors-off` | `web.config`'te `customErrors mode="Off"` | Hata ayrıntısı (yığın izi, dosya yolu, sürüm) her istemciye gider (B5.1). Güvenli kalıp: `RemoteOnly` ya da `On` |
+| `compilation-debug` | `<compilation debug="true">` | Üretimde hata ayıklama derlemesi: hata ayrıntısını artırır, zaman aşımı ve derleme davranışını değiştirir. Güvenli kalıp: `false` |
+| `trace-enabled` | `<trace enabled="true">` | ASP.NET izleme çıktısı (istek, oturum, çerez, sunucu değişkenleri) açıksa okunabilir; `localOnly` değeri ayrıca elle okunur |
+| `http-errors-detailed` | `<httpErrors errorMode="Detailed">` | IIS'in ayrıntılı hata sayfası uzak istemciye de gider. Güvenli kalıp: `DetailedLocalOnly` ya da `Custom` |
+| `machinekey-in-repo` | Depoda ya da yayın çıktısında sabit `machineKey` (`validationKey` / `decryptionKey`, 16+ karakter; `AutoGenerate` sayılmaz) | **DEĞER BASILMAZ.** Dosyadaki anahtar sızmış sayılır: onunla imzalanan ve şifrelenen ViewState ve kimlik doğrulama çerezi üretilebilir. Döndür (`kod-inceleme-guvenlik.md` §2.2.1) |
+| `version-header` | `enableVersionHeader="true"` (öznitelik hiç yazılı değilse varsayılan `true`'dur) | Yanıt başlığı ASP.NET sürümünü duyurur (canlıda yanıt başlığı olarak `pasif-denetim.md`'de görülür). Güvenli kalıp: `false` |
+| `appsettings-secret` | `appsettings*.json` içinde bağlantı dizesi parolası ya da adında `password`/`pwd`/`secret`/`apikey`/`token`/`signingkey`/`jwtkey` gibi bir sözcük geçen alanda gerçek görünümlü değer (boş ve yer tutucu — `<…>`, `${…}`, `changeme`, `https://…` — sayılmaz; yer tutucu dışlaması yalnız DEĞERE uygulanır) | **DEĞER BASILMAZ.** Sır depoya ve yayın çıktısına girmez: ortam değişkeni ya da gizli kasa; bulunduysa döndür (E1) |
+| `ship-development-settings` | Ağaçta `appsettings.Development.json` adlı dosya (içeriği okunmaz) | Geliştirme ayarı sevk edilmez (E2): ayrıntılı günlük, geliştirme uçları, yerel bağlantı dizesi |
+| `ship-pdb` | Ağaçta `*.pdb` dosyası (adıyla; `bin/` içi dahil) | Sembol dosyası kaynak yollarını ve yöntem adlarını açığa çıkarır (E3 gibi iç mantık sızıntısı); sevk edilmez |
+| `dataprotection-key` | Ağaçta `key-*.xml` dosyası ya da `DataProtection-Keys/` yolu (içeriği okunmaz) | ASP.NET Core DataProtection anahtarı çerez, antiforgery ve token korumasının anahtarıdır; sevk edilen ya da depoya giren anahtar sızmış sayılır, döndür |
+
+**Nasıl okunur (hepsi SİNYALDİR, hüküm DEĞİL).**
+1. **DEĞER BASILMAZ.** `machineKey` ve `appsettings` sır satırlarında betik `(value not printed)` yazar ve yalnız `yol:satır` basar; rapora da değer girmez, konum ve "değer var" yeter. Rapor satırında `kanıt` alanı `yol:satır`dır.
+2. **`NONE`, "bu dosyada yok" demektir, "temiz" DEĞİL.** `web.config`'te bir ayarın bulunmaması varsayılana ya da kalıtılan değere düşer (üst klasördeki `web.config`, `machine.config`, `applicationHost.config`); bunlar artefaktta yoksa sunucu düzeyi ÖLÇÜLEMEDİ yazılır. `version-header` için varsayılan `enableVersionHeader="true"`'dur (başlık gönderilir): `NONE` "başlık kapalı" DEMEK DEĞİL, "açıkça `true` yazılı değil" demektir; kapalı olması için `enableVersionHeader="false"` yazılı olmalıdır.
+3. **Dosya türü yoksa `NOT_APPLICABLE`** (ör. `*.config` ve `appsettings*.json` yok; `UYGULANMAZ`): yapısaldır, madde madde liste yazılmaz, tek satırda toplanır ve JSON'da `kapsam` `mimari-yok` yazılır; ÖLÇÜLMEYENLER'e girmez. `NOT_MEASURED` ise ÖLÇÜLEMEDİ'dir ve oraya girer.
+4. **Yalnız dosya okunur.** Çalışan sunucuda hata, izleme ya da API şema sayfası yoklamak canlıda YAPILMAZ (yalnız yerel kopyada, `aktif-denetim.md` §4): bu satırlar "ayar var" der, "ayar etkili" DEMEZ.
+5. **Satır tabanlı sınır.** Öznitelikler tek satırda ve çift ya da tek tırnaklı aranır; birkaç satıra bölünmüş bir öznitelik (`<compilation` bir satırda, `debug="true"` sonrakinde) GÖRÜNMEZ ve `NONE` "temiz" DEĞİLDİR; o `.config` dosyası elle okunur. XML yorumları (`<!-- … -->`) ayıklanır: yorumdaki ayar sayılmaz.
+6. **`web.config` sırları BU betikte ölçülmez.** bağlantı dizeleri (`<connectionStrings>`) parolaları ve `<appSettings>` anahtarları (klasik ASP.NET'te sırların asıl yeri) okunmaz: elle ya da gizli-anahtar tarayıcısıyla oku, bulunduğunu sayıyla yaz, değeri yazma. `appsettings*.json` yoksa ama `*.config` varsa `appsettings-secret` `NOT_APPLICABLE` değil `NOT_MEASURED` basar ("sır yok" demek DEĞİLDİR). Adında `password`/`secret`/`token` gibi bir sözcük geçen her alan sır adayıdır; ilke adı gibi sır olmayan bir değer yanlış-pozitif verebilir: elle bak.
+7. **Okunamayan dosya sessizce atlanmaz.** UTF-16 (BOM'lu) ya da ikili dosya okunmaz: o dosya türüne bağlı kimlik `NONE` değil `NOT_MEASURED` yazar ve sebepte okunamayan dosya sayısı bulunur; dosya UTF-8'e çevrilip yeniden koşulmadan "temiz" denmez.
+
+**Betik** (İngilizce; her denetimin çağrı satırı bir kez geçer; bash gerekir, `ROOT` aynı Bash çağrısında verilir):
+
+```bash
+# dotnet-yapilandirma.sh: READ-ONLY ASP.NET / IIS configuration and shipped-artifact check over a source tree or a published folder; one line per check (10); it prints only file:line (or the file), NEVER a value (machineKey, passwords, secrets: "value not printed")
+# set before running (same Bash call): ROOT=<source root or published folder>; content checks read *.config (XML comments removed) and *.json (bin/ obj/ node_modules/ .git/ skipped; names case-insensitive); file checks (appsettings.Development.json, *.pdb, data-protection keys) also look inside bin/ (obj/ skipped); a UTF-16 or binary file is never read (NOT_MEASURED, never NONE); an attribute split over several lines is NOT seen; web.config connectionStrings and appSettings are NOT read
+(
+export LC_ALL=C
+nm() { printf '%s: NOT_MEASURED %s\n' "$1" "$2"; }
+un() { nm "$1" "$U file(s) not text (UTF-16 or binary), not scanned"; }
+FA=(); FB=(); FR=(); FU=(); NO=""; [ -n "${ROOT:-}" ] && cd "$ROOT" 2>/dev/null || NO="ROOT is not set or not a directory"
+[ -n "$NO" ] || while IFS= read -r f; do FA+=("$f"); done < <(find . \( -iname bin -o -iname obj -o -iname node_modules -o -iname .git \) -prune -o -type f -print 2>/dev/null | grep -iE '\.(config|json)$' | sort)
+[ -n "$NO" ] || while IFS= read -r f; do FB+=("$f"); done < <(find . \( -iname obj -o -iname node_modules -o -iname .git \) -prune -o -type f -print 2>/dev/null | sort)
+[ -n "$NO" ] || [ "${#FB[@]}" -gt 0 ] || NO="no file under ROOT"
+set -f
+for ((k = 0; k < ${#FA[@]}; k += 100)); do P=("${FA[@]:k:100}"); while IFS= read -r f; do FR+=("$f"); done < <(grep -lI '' "${P[@]}" 2>/dev/null); while IFS= read -r f; do [ -s "$f" ] && FU+=("$f"); done < <(grep -LI '' "${P[@]}" 2>/dev/null); done
+sel() { S=($(printf '%s\n' "${FR[@]}" | grep -iE "$1")); U=$(printf '%s\n' "${FU[@]}" | grep -ciE "$1"); [ "${#S[@]}" -gt 0 ]; }
+rep() { local n=0 s="" l p="" b IFS=$'\n'; for l in $R; do case $l in *:*) b=${l#*:}; l=${l%%:*}:${b%%:*} ;; esac; l=${l#./}; [ "$l" != "$p" ] || continue; p=$l; n=$((n+1)); [ "$n" -le 5 ] && s="$s $l"; done; [ "$n" -gt 5 ] && s="$s ..."; if [ "$n" -gt 0 ]; then printf '%s: FOUND n=%s at%s - %s%s\n' "$1" "$n" "$s" "$2" "${3:-}"; elif [ "$U" -gt 0 ]; then un "$1"; else printf '%s: NONE\n' "$1"; fi; }
+STRIP='FNR == 1 { c = 0 } { l = $0; o = ""; while (1) { if (c) { i = index(l, "-->"); if (!i) { l = ""; break } l = substr(l, i + 3); c = 0 } i = index(l, "<!--"); if (!i) break; o = o substr(l, 1, i - 1); l = substr(l, i + 4); c = 1 } print FILENAME ":" FNR ":" o l }'
+# chk <id> <mode> <file regex> <trigger> <exclusion> <description> [note] [reason when only *.config files exist]; modes: g line of a *.config with XML comments removed | o each matched value of a *.json, case-insensitive, minus matches of the exclusion | e a file whose NAME matches (content is never read)
+chk() { local id=$1 m=$2 t=$4 g=$5 d=$6 x=${7:-} i f P IFS=$'\n'; R=""; U=0; S=()
+  [ -z "$NO" ] || { nm "$id" "$NO"; return; }
+  if [ "$m" = e ]; then R+=$'\n'$(printf '%s\n' "${FB[@]}" | grep -iE "$3"); rep "$id" "$d"; return; fi
+  sel "$3" || { [ "$U" -gt 0 ] && un "$id" || { [ -n "${8:-}" ] && sel '\.config$' && nm "$id" "$8" || printf '%s: NOT_APPLICABLE no file of this type under ROOT\n' "$id"; }; return; }
+  for ((i = 0; i < ${#S[@]}; i += 100)); do P=("${S[@]:i:100}")
+    case $m in
+      g) R+=$'\n'$(awk "$STRIP" "${P[@]}" 2>/dev/null | grep -aE -- "$t") ;;
+      o) R+=$'\n'$(grep -noHaiE -- "$t" "${P[@]}" 2>/dev/null | grep -viE -- "$g") ;;
+    esac
+  done; rep "$id" "$d" "$x"; }
+Q="[\"']"; N="[^\"']"
+SECRET='"[A-Za-z0-9_.:-]*(password|pwd|passwd|secret|apikey|api_key|token|accesskey|privatekey|signingkey|jwtkey|encryptionkey|sharedkey)[A-Za-z0-9_.:-]*"\s*:\s*"[^"]+"|(password|pwd)\s*=\s*[^;"[:space:]]+'
+HOLDER='(:\s*"|(password|pwd)\s*=\s*)(<|\{|\$\{|%|__|change|your|replace|x{3,}|\*{3,}|todo|https?:)'
+chk custom-errors-off g '\.config$' "customErrors[^>]*mode\s*=\s*${Q}[Oo]ff${Q}" '' 'customErrors mode is Off: error details reach every client'
+chk compilation-debug g '\.config$' "<compilation[^>]*debug\s*=\s*${Q}[Tt]rue${Q}" '' 'compilation debug is true: a debug build in production'
+chk trace-enabled g '\.config$' "<trace\s[^>]*enabled\s*=\s*${Q}[Tt]rue${Q}" '' 'ASP.NET tracing is enabled'
+chk http-errors-detailed g '\.config$' "httpErrors[^>]*errorMode\s*=\s*${Q}Detailed${Q}" '' 'IIS httpErrors errorMode is Detailed (not DetailedLocalOnly)'
+chk machinekey-in-repo g '\.config$' "(validationKey|decryptionKey)\s*=\s*${Q}(A[^u\"']|[^A\"']${N})${N}{14,}${Q}" '' 'a fixed machineKey is in the tree: treat it as leaked and rotate it' ' (value not printed)'
+chk version-header g '\.config$' "enableVersionHeader\s*=\s*${Q}[Tt]rue${Q}" '' 'enableVersionHeader is true: the framework version is announced'
+chk appsettings-secret o '(^|/)appsettings[^/]*\.json$' "$SECRET" "$HOLDER" 'a secret or a connection-string password with a real-looking value' ' (value not printed)' 'no appsettings*.json, but web.config connectionStrings and appSettings are NOT read here: read them by hand'
+chk ship-development-settings e '(^|/)appsettings\.development\.json$' '' '' 'appsettings.Development.json is in the tree (it must not ship)'
+chk ship-pdb e '\.pdb$' '' '' 'a .pdb symbol file is in the tree (it must not ship)'
+chk dataprotection-key e '(^|/)key-[^/]*\.xml$|(^|/)DataProtection-Keys/' '' '' 'an ASP.NET Core data-protection key file is in the tree (a key must not ship or be committed)'
+)
+```
+
+---
+
 ## KÖR KAPI (K4) — bu şeritte zorunlu
 
 En az iki mutant, artefaktın **kopyasına**:
 
 1. Sahte anahtar göm (E1) → tarama ısırmalı
 2. `debuggable` / `__DEV__` bayrağını aç (E2) → tarama ısırmalı
+3. ASP.NET / IIS yapılandırması varsa (E8): bilerek kirli bir yapılandırma kur (ör. `customErrors mode="Off"` ve bir `*.pdb` dosyası) → `dotnet-yapilandirma.sh` ilgili kimliklerde `FOUND` vermeli; temiz kopyada `NONE` kalmalı. `FOUND` vermiyorsa betik kördür: alan temiz değil, **ölçüm yok**.
 
 Isırmıyorsa alan temiz değil, **ölçüm yok**. Temiz kopyada da koş — yanlış-pozitif üretmemeli.
 

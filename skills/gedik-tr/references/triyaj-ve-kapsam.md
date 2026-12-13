@@ -46,6 +46,76 @@ rg -n -i "^\s*FROM\s+(--\S+\s+)*(\S+/)*php:|image:\s*['\"]?(\S+/)*php:" -g 'Dock
 çalışan sürümü göstermez. Yalnız `composer.json` varsa (sunucu giriş noktası ya da çatı yoksa) kütüphane olabilir:
 Şerit B'nin sunucu maddeleri uygulanmayabilir, sürüm ve paket denetimi yine koşar.
 
+## T2a — .NET / ASP.NET / IIS imzası
+
+T2'de .NET imzası da aranır (PHP imzasının yanında). Aşağıdaki betik **salt-okumadır**: her imza için bir satır basar, kanıt yalnız dosya yolu ya da `yol:satır`'dır; dosya GÖVDESİ ve gömülü değer (parola, anahtar) ne çıktıya ne rapora girer. `bin/`, `obj/`, `node_modules/` ve `.git/` taranmaz. Aile kararı için bir WEB KANITI yeter; proje ya da paket dosyası tek başına yetmez:
+- proje ve paket dosyaları: `*.csproj`, `*.sln`, `packages.config`, `packages.lock.json` — bir .NET İZİDİR ama aile ya da sunucu kanıtı DEĞİLDİR (konsol, masaüstü ve kütüphane projeleri de taşır); yalnız bunlar varsa aile ÖLÇÜLEMEDİ kalır. `appsettings*.json` da tek başına imza değildir (konsol ve worker projeleri de taşır)
+- klasik ASP.NET: `web.config` (`<system.web>` içeren), `Global.asax`, `*.aspx`, `*.ascx`, `*.ashx`, `*.asmx`, `*.master`, `*.svc`, `App_Code/`, `PrecompiledApp.config`; `*.csproj` ise yalnız `System.Web` başvurusu (ya da web proje türü) ile birlikte `TargetFrameworkVersion`/`net4x` taşıyorsa
+- ASP.NET Core: `Sdk.Web` SDK'lı `*.csproj` (`netcoreapp` ya da `net5.0` ve üstü), IIS'te `web.config` içinde `<aspNetCore>`, web kurucusu (`WebApplication`, `UseStartup`) taşıyan `Program.cs`
+- kapsayıcı: Dockerfile'da `FROM mcr.microsoft.com/dotnet/` (`framework/aspnet` klasik, `aspnet`/`sdk` Core)
+- sunucu rolleri: Exchange OWA (`owa/`, `ecp/`), RD Web Access (`RDWeb/`), WSUS (`ClientWebService/`, `SimpleAuthWebService/`) dizin yolları (dizin adı TAM eşleşir ve altında IIS içeriği bulunur: `*.aspx`/`*.ashx`/`*.asmx`/`*.svc`/`*.config`; yalnız kaynak kodu taşıyan `src/ecp/` gibi bir klasör rol sayılmaz)
+
+Betiği aynı Bash çağrısında `ROOT=<kök>` vererek çalıştır (kök: depo ya da yayındaki sitenin kopyası):
+
+```bash
+# dotnet-triyaj.sh: READ-ONLY .NET / ASP.NET / IIS triage; one line per signature, evidence is a path or path:line (never a file body); the LAST line is the family
+# set before running (same Bash call): ROOT=<repository root, or a copy of the deployed site>
+(   # sub-shell: no variable, cd or shell option leaks into the caller; set -e / -u of the caller cannot stop it early
+set +eu; export LC_ALL=C; UT=0
+nm() { printf '%s: NOT_MEASURED %s\n' "$1" "$2"; }
+W=""; [ -d "${ROOT:-}" ] && cd -- "$ROOT" || W="ROOT is not a directory"
+[ -n "$W" ] || { FA=$(find . -mindepth 1 \( -type d \( -iname bin -o -iname obj -o -iname node_modules -o -iname .git \) -prune \) -o -type f -print 2>&1)
+  UE=$(printf '%s\n' "$FA" | grep -ac '^find:'); FL=$(printf '%s\n' "$FA" | grep -a '^\./' | sed 's|^\./||' | sort)   # UE = paths find could not read
+  [ -n "$FL" ] || W="ROOT holds no readable files (nothing to read)"; }
+[ -z "$W" ] || { for i in sig-classic sig-core sig-static role family; do nm "$i" "$W"; done; exit 0; }
+fl() { printf '%s\n' "$FL" | grep -aiE "$1"; }   # files whose path matches
+sc() { case "$(head -c2 "$1" | od -An -tx1 | tr -d ' \n')" in fffe|feff) iconv -f UTF-16 -t UTF-8 "$1" ;; *) cat "$1" ;; esac 2>/dev/null |   # UTF-16 decoded; XML comments dropped, line numbers kept
+  awk '{ s = $0; o = ""; while (s != "") { if (c) { i = index(s, "-->"); if (!i) break; s = substr(s, i + 3); c = 0 } else { i = index(s, "<!--"); if (!i) { o = o s; break }; o = o substr(s, 1, i - 1); s = substr(s, i + 4); c = 1 } } print o }'; }
+hit() { fl "$1" | while IFS= read -r f; do [ -r "$f" ] || { echo "!$f"; continue; }   # first file:line whose body matches $2 (and $3); "!file" = unreadable
+    T=$(sc "$f" 2>/dev/null); [ -z "${3:-}" ] || printf '%s\n' "$T" | grep -qaEi -- "$3" || continue
+    n=$(printf '%s\n' "$T" | grep -naEi -m1 -- "$2" | cut -d: -f1); [ -n "$n" ] && { echo "$f:$n"; break; }; done; }
+rp() { V=$(printf '%s\n' "$2" | grep -av '^!' | grep -a .); U=$(printf '%s\n' "$2" | grep -ac '^!'); U=$((U + UE)); UT=$((UT + U))
+  if [ -n "$V" ]; then printf '%s: FOUND %s\n' "$1" "$(printf '%s\n' "$V" | head -4 | tr '\n' ' ' | sed 's/ $//')"
+  elif [ "$U" -gt 0 ]; then nm "$1" "$U path(s) unreadable under ROOT: no hit is not proof"; else echo "$1: NONE"; fi; }
+DF='(^|/)([^/]*\.)?dockerfile[^/]*$'; FROM='^[[:space:]]*FROM[[:space:]]+(--[^[:space:]]+[[:space:]]+)?mcr\.microsoft\.com/dotnet/'
+c_sig_classic() { CL=$({ hit '(^|/)web\.config$' '<system\.web([[:space:]/>]|$)'   # web evidence is required: a bare .csproj may be a console or desktop app
+    hit '\.csproj$' 'TargetFrameworkVersion|<TargetFrameworks?>[^<]*net4[0-9]+' 'Include="System\.Web[",.]|349C5851-65DF-11DA-9384-00065B846F21|<UseIISExpress|Microsoft\.AspNet\.(Mvc|WebApi|WebPages|Web)'
+    hit "$DF" "${FROM}framework/"
+    fl '(^|/)(global\.asax|precompiledapp\.config)$|\.(aspx|ascx|ashx|asmx|master|svc)$|(^|/)app_code/' | head -3; }); rp sig-classic "$CL"; CL=$V; }
+c_sig_core() { CO=$({ hit '\.csproj$' '<TargetFrameworks?>[^<]*(net(5|6|7|8|9|1[0-9])\.[0-9]|netcoreapp)' 'Sdk[^>]*Microsoft\.NET\.Sdk\.Web'
+    hit '(^|/)web\.config$' '<aspNetCore([[:space:]/>]|$)'
+    hit "$DF" "${FROM}(aspnet|sdk)"
+    hit '(^|/)program\.cs$' 'WebApplication\.|Microsoft\.AspNetCore|UseStartup|ConfigureWebHost|UseKestrel'; }); rp sig-core "$CO"; CO=$V; }
+c_sig_static() { W=$(fl '(^|/)web\.config$' | head -1); S=$(fl '\.(html?|css|js)$' | head -1); ST=""   # a web.config plus static content and NO classic / Core signature
+  [ -n "$W" ] && [ -n "$S" ] && [ -z "$CL$CO" ] && ST=$(printf '%s\n%s\n' "$W" "$S"); rp sig-static "$ST"; ST=$V; }
+c_role() { R=""; E=""   # a role directory counts only with IIS content inside (.aspx/.ashx/.asmx/.svc/.config), not a source folder of that name
+  for d in 'exchange-owa:(^|/)(owa|ecp)/' 'rd-web-access:(^|/)rdweb/' 'wsus:(^|/)(clientwebservice|simpleauthwebservice)/'; do
+    f=$(fl "${d#*:}([^/]+/)*[^/]*\.(aspx|ashx|asmx|svc|config)\$" | head -1); [ -n "$f" ] && { R="$R,${d%%:*}"; E="$E $f"; }
+  done
+  if [ -n "$R" ]; then echo "role: FOUND ${R#,}$E"; elif [ "$UE" -gt 0 ]; then nm role "$UE path(s) unreadable under ROOT: no hit is not proof"; else echo "role: NONE"; fi; }
+c_family() { PJ=$(fl '\.(csproj|sln)$|(^|/)packages\.(config|lock\.json)$' | head -1)
+  if [ -n "$CL" ] && [ -n "$CO" ]; then F=mixed; elif [ -n "$CL" ]; then F=classic-aspnet; elif [ -n "$CO" ]; then F=aspnet-core; elif [ -n "$ST" ]; then F=static-iis
+  elif [ "$UT" -gt 0 ]; then nm family "$UT path(s) unreadable under ROOT: no family can be ruled out"; return
+  elif [ -n "$PJ" ]; then nm family "project or package file $PJ without a web signature (console, desktop or library?): not shown to be a server"; return
+  else nm family "no .NET / ASP.NET / IIS signature under ROOT (T2 .NET: NO)"; return; fi
+  echo "family: $F"; }
+c_sig_classic
+c_sig_core
+c_sig_static
+c_role
+c_family
+)
+```
+
+Çıktı biçimi `<kimlik>: <HÜKÜM> <ayrıntı>`; Türkçe raporda `FOUND` / `NONE` / `NOT_MEASURED` etiketleri `BULUNDU` / `YOK` / `ÖLÇÜLEMEDİ — sebep` olur. **Son satır `family:` aileyi verir; üç aile AYRI satırdır ve biri ötekinin yerine yazılmaz:**
+- `family: classic-aspnet` = **klasik ASP.NET** (`System.Web`, .NET Framework)
+- `family: aspnet-core` = **ASP.NET Core** (.NET 5 ve üstü)
+- `family: static-iis` = **statik IIS** (`web.config` + statik içerik, ASP.NET kodu yok)
+- `family: mixed` = klasik ve Core imzası birlikte: tek aile yazılmaz, her proje klasörü için betik ayrı koşulur
+- `family: NOT_MEASURED <sebep>` = **ÖLÇÜLEMEDİ + sebep** (betik sebebi parantezsiz yazar), aile TAHMİN edilmez. Üç durum ayrılır: (1) ağaç boş ya da dosyalar okunamıyor: sebep bunu söyler; (2) HİÇ .NET imzası yok (`no .NET / ASP.NET / IIS signature … (T2 .NET: NO)`): raporda **T2 .NET: HAYIR (imza yok)** yazılır, bu ÖLÇÜLEMEDİ değil olumsuz bir sonuçtur; (3) yalnız proje/paket dosyası var, web kanıtı yok (`project or package file … without a web signature`): sunucu olduğu gösterilmedi, T2 .NET kararı elle verilir (konsol, masaüstü ya da kütüphane olabilir)
+
+**.NET imzası (`classic-aspnet`, `aspnet-core`, `mixed`) bulunursa** T2 = EVET (.NET): Şerit B açılır; çalışma zamanı ve paket denetimi (`references/kod-inceleme-guvenlik.md` §2.2), klasik ailede ön koşul denetimi (§2.2.1) ve sink envanteri (`references/serit-B-sunucu.md`) koşar. `static-iis` ise sunucu kodu yoktur: Şerit B'nin sunucu maddeleri uygulanmaz; yapılandırma ve olay izi (`references/aktif-denetim.md` §4c) yine geçerlidir. Şerit E'nin E8 kolu şu durumda açılır: T9 EVET YA DA T2a ailesi classic-aspnet|aspnet-core|static-iis|mixed ise (kaynak ağacında .NET imzası varsa kaynak etiketiyle de koşar; etiket `kaynak-kod`). Betik okunamayan dosya ya da dizin bulursa ilgili `NONE` yerine `NOT_MEASURED` yazar (sebepte sayı), UTF-16 (BOM'lu) `web.config` dosyasını çözer, XML yorumlarını yok sayar, `bin/ obj/ node_modules/ .git/` dizinlerini büyük/küçük harf fark etmeden atlar ve alt kabukta koşar (çağıranın değişkenleri ve dizini değişmez). `role:` satırı OWA / RD Web Access / WSUS yolu bulursa bunlar kodu bize ait olmayan Microsoft sunucu rolleridir: yalnız yapılandırma ve sürüm kanıtı ölçülür, yama hükmü üreticinin advisory'sine bırakılır.
+
 ## T3 — Veritabanı var mı?
 ```
 rg -n -i "SELECT .* FROM|INSERT INTO|UPDATE .* SET|DELETE FROM"
@@ -195,6 +265,7 @@ içeriği ya da bulut SDK bağımlılığı varsa EVET.
 | Statik tanıtım sitesi (form yok) | Evet (CDN) | Hayır | Hayır | Hayır | Şerit A (dar) + tedarik zinciri |
 | Next.js + Postgres + giriş | Evet | Evet | Evet | Evet | Şerit A + Şerit B (tam) |
 | Laravel + MySQL + giriş (PHP) | Evet | Evet (PHP) | Evet | Evet | Şerit A + Şerit B (tam) + PHP çalışma zamanı/paket denetimi |
+| ASP.NET (klasik) + IIS + SQL Server + giriş | Evet | Evet (.NET) | Evet | Evet | Şerit A + Şerit B (tam) + .NET çalışma zamanı/paket denetimi |
 | Yerel masaüstü aracı, dosya okur | Hayır | Hayır | Hayır | Hayır | Şerit A (dosya/deserileştirme ağırlıklı) |
 
 Sunucusuz projede rapor Şerit B'yi **tek satırda** kapatır:

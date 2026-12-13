@@ -56,7 +56,7 @@
    (a) HTTP `403`/`429`/`503` — except the result the test EXPECTS or that is the safe one (the form's CSRF/nonce rejection 403/419 in B1, 429 in B3, 403/404 in B4, canary record absent 404/403 in B6, 403/404 in B7, authorization refusal 403 in B9);
    (b) the `cf-mitigated: challenge` response header;
    (c) a provider marker in the first 4096 bytes of the body: `cf-chl`, `challenge-platform`, `Just a moment`, `Imunify360`/`imunify` (`-I`/`-i` also write the response headers into the body file: the `Server`, `X-Powered-By` and `Via` header lines are exempt from this scan; case-insensitive; the Imunify360 CAPTCHA page returns HTTP 200; `challenge-platform` and `imunify` may also appear in normal pages on some sites (GUESS, not measured): the marker is still a STOP, the report writes the response it appeared in and the user is asked "challenge or false alarm"; the run on that host continues only with the user's approval);
-   (d) against the FIRST response from the **same URL** (path + query): the `Content-Type` family changes or the body size deviates by more than ±80%; against the first response from the **same resource kind** (page, `.js`, `.css`, font, image, `.map`/JSON, plain text, XML, `unknown`; the kind is taken from the URL PATH: query and fragment are dropped, case-insensitive — `.woff`/`.woff2`/`.ttf`/`.otf` font, `.png`/`.jpg`/`.jpeg`/`.gif`/`.svg`/`.webp`/`.ico` image, `.map`/`.json` JSON, `.txt` plain text, `.xml` XML, `.html`/`.htm`/`.php` page, everything else `unknown`): ONLY a change of the `Content-Type` family (a size difference between different URLs is natural and is not a deviation; on a URL/kind with no first response, deviation is NOT measured) — **a path with no recognised extension (`/`, `/about/`, `/wp-json/`) is `unknown`: it is NOT compared with other URLs of its kind, ONLY with the first response from the SAME URL (the first clause of (d)); the same path form serves a page or JSON (`/wp-json/` is `application/json` among `text/html` pages: a false STOP in a field run)** — **the `Content-Type` FAMILY is compared, not the bare main type: `text/javascript`, `application/javascript` and `application/x-javascript` are ONE family (`javascript`); `text/xml` and `application/xml` are one (`xml`); `application/json` and `text/json` are one (`json`); every other type is its own main type (`text`, `image`, `font`, …); the flow and `req.sh` print it as `fam=`; an equivalent pair is NOT a deviation (a `.js` file answered as `text/html` is)**;
+   (d) against the FIRST response from the **same URL** (path + query): the `Content-Type` family changes or the body size deviates by more than ±80%; against the first response from the **same resource kind** (page, `.js`, `.css`, font, image, `.map`/JSON, plain text, XML, `unknown`; the kind is taken from the URL PATH: query and fragment are dropped, case-insensitive — `.woff`/`.woff2`/`.ttf`/`.otf` font, `.png`/`.jpg`/`.jpeg`/`.gif`/`.svg`/`.webp`/`.ico` image, `.map`/`.json` JSON, `.txt` plain text, `.xml` XML, `.html`/`.htm`/`.php` page, everything else `unknown`): ONLY a change of the `Content-Type` family (a size difference between different URLs is natural and is not a deviation; on a URL/kind with no first response, deviation is NOT measured) — **a path with no recognised extension (`/`, `/about/`, `/wp-json/`) is `unknown`: it is NOT compared with other URLs of its kind, ONLY with the first response from the SAME URL (the first clause of (d)); the same path form serves a page or JSON (`/wp-json/` is `application/json` among `text/html` pages: a false STOP in a field run)** — **the `Content-Type` FAMILY is compared, not the bare main type: `text/javascript`, `application/javascript` and `application/x-javascript` are ONE family (`javascript`); `text/x-javascript`, `application/ecmascript` and `text/ecmascript` are the same family; `text/xml` and `application/xml` are one (`xml`), and so are `application/*+xml` and `text/*+xml` (e.g. `application/atom+xml`); `application/json` and `text/json` are one (`json`), and so are `application/*+json` and `text/*+json`; parameters (`; charset=utf-8`) and letter case are ignored (`fam()` normalizes them itself); every other type is its own main type (`text`, `image`, `font`, …; `image/svg+xml` is an `image`: the suffix rule is only for `application` and `text`); the flow and `req.sh` print it as `fam=`; an equivalent pair is NOT a deviation (a `.js` file answered as `text/html` is)**;
    (e) **2 consecutive connection failures (curl exit code 7, 28, 35, 52 or 56)**: a firewall may be dropping the client IP without answering; any response in between resets the counter, and an error not on the list resets it too (`<marker>` = "connection dropped twice (curl exit <code>)"; in a Turkish-language report `bağlantı 2 kez düştü (curl çıkış <kod>)`).
    The report writes the fixed sentence **"challenge page: <marker>, run stopped"** (`<marker>` = the triggering header, marker or code); in a
    Turkish-language report copy it verbatim in Turkish, `engel sayfası: <im>, koşu durdu`, never paraphrased; the remaining tests on that host are
@@ -75,7 +75,7 @@ export LC_ALL=C MSYS_NO_PATHCONV=1; R="$(cd "$(dirname "$0")" && pwd)"; cd "$R" 
 dur() { [ -f DUR ] || return 0; echo "challenge page: $(cat DUR), run stopped"; echo "NOT SENT: the DUR file exists"; exit 3; }   # a challenge page was seen: 0 requests, whoever calls (chain, loop, "to confirm")
 kind() { case "$(printf '%s' "${1%%[?#]*}" | tr 'A-Z' 'a-z')" in *.js) echo js;; *.css) echo css;; *.woff|*.woff2|*.ttf|*.otf) echo font;; *.png|*.jpg|*.jpeg|*.gif|*.svg|*.webp|*.ico) echo image;; *.map|*.json) echo json;; *.txt) echo text;; *.xml) echo xml;; *.html|*.htm|*.php) echo page;; *) echo unknown;; esac; }   # resource kind from the URL PATH: query and fragment dropped, case-insensitive; no recognised extension (/, /about/, /wp-json/) = unknown
 ctype() { grep -i '^content-type:' "$1" | tail -1 | tr -d '\r' | sed 's/^[^:]*: *//; s/ *;.*//' | tr 'A-Z' 'a-z'; }
-fam() { case "$1" in text/javascript|application/javascript|application/x-javascript) echo javascript;; text/xml|application/xml) echo xml;; application/json|text/json) echo json;; "") echo none;; *) echo "${1%%/*}";; esac; }   # Content-Type FAMILY: equivalent MIME types are ONE family, every other type is its own main type
+fam() { local m; m=$(printf '%s' "${1%%;*}" | tr 'A-Z' 'a-z' | tr -d ' \t'); case "$m" in text/javascript|application/javascript|application/x-javascript) echo javascript;; text/x-javascript|application/ecmascript|text/ecmascript) echo javascript;; text/xml|application/xml) echo xml;; application/*+xml|text/*+xml) echo xml;; application/json|text/json) echo json;; application/*+json|text/*+json) echo json;; "") echo none;; *) echo "${m%%/*}";; esac; }   # Content-Type FAMILY: equivalent MIME types are ONE family (parameters and case ignored; +xml/+json suffix types join xml/json; image/svg+xml stays image), every other type is its own main type
 dur
 mkdir lock 2>/dev/null || { echo "NOT SENT: another request is running (no parallel calls); if a call was killed: rmdir \"$R/lock\""; exit 4; }
 trap 'rmdir "$R/lock" 2>/dev/null' EXIT
@@ -282,7 +282,7 @@ for d in /usr/bin /usr/local/bin "$HOME/.local/bin" /c/Python3* "${LOCALAPPDATA:
 done
 ```
 
-   If it cannot be brought up, write "local copy could not be set up: <reason>", count it NOT MEASURED; the same test is NOT tried on the live site. **If the copy cannot be set up, or is set up but no active test is run on it, the report does not close without one of these two sentences.**
+   If it cannot be brought up, write "local copy could not be set up: <reason>", count it NOT MEASURED; the same test is NOT tried on the live site. **The reasons also cover a missing runner, a setup error and PERMISSION DENIED:** if the permission for a command needed to set up the copy or to look for the runner is not given or is refused (by the user or the environment), the run stops there (the local-copy setup and the active tests on that copy end; static analysis and report writing continue), the command is NOT worked around by another route or another tool, and the report gives the permission denial as the reason (`local copy could not be set up: permission denied (<step>)`); a permission denial is neither "clean" nor "not found". **If the copy cannot be set up, or is set up but no active test is run on it, the report does not close without one of these two sentences.**
 4a. **Site-backup source (ii).** From the archive take ONLY `wp-content/plugins`, `wp-content/themes`, the SQL dump and `wp-config.php`; `wp-content/uploads`, mailboxes, logs, `.ssh`, `.my.cnf` and everything else in the backup are NOT opened (they may carry personal data).
    Only PLAIN-FILE members whose names match these paths are extracted into the copy directory (symlink, hard-link and device members are SKIPPED; cPanel backups contain them); an archive with an entry containing `..` or an absolute path is NOT processed.
    Bringing it up: the official `wordpress` + `mariadb` Docker images or an installed LocalWP; the container port is published to `127.0.0.1` only (`-p 127.0.0.1:<port>:80`), the container runs unprivileged (NO `--privileged` and NO `docker.sock`; NO bind mount outside the copy directory);
@@ -299,10 +299,11 @@ grep -aoEi '[A-Z0-9._%+-]+@[A-Z0-9-]+(\.[A-Z0-9-]+)*\.[A-Z]{2,}' DUMP_FILE | gre
 
    If there is ≥1 match, or the screen could not run, the dump is NOT processed (item 3), the user gets the item 3 instruction, and WordPress is set up with seed data and no dump.
 5. **Tests.** B1–B9 run on the local copy without preconditions (the `YETKI.md` `aktif:` fields, window, budget, the "active test"
-   switch are not looked for); the marker and unarmed-PoC principles apply as is (no armed exploit is produced). A load test locally:
+   switch are not looked for); the marker and unarmed-PoC principles of §2 apply as is (no armed exploit is produced); a POST body is marked as §2 says, and in addition `yerel.sh` adds the header `X-Gedik-Test: GEDIK-TEST-<koşu-id>` to EVERY request it SENDS (GET, HEAD and POST; `<koşu-id>` comes from the run directory name `gedik-<koşu-id>-yerel`; a rejected request is not sent, so it carries no header either; the user's own `-H` headers are kept). A load test locally:
    ≤1000 requests, ≤20 concurrent, ≤120 s (your own machine; STOP if it slows down). B8: the CAPTCHA is tried with the provider's test
    key or disabled in the copy's configuration; it is never solved. Test accounts from the copy's seed/fixture file may be used; a
    real person's password never.
+   **ASP.NET (local copy only):** `trace.axd`, `elmah.axd` and `/swagger` are tried ONLY here, with a GET through `yerel.sh` (no request is sent to these paths on live or in passive mode); the evidence is the request + HTTP code + `Content-Type`, the body is not written; that they are open is already proven in the repo by `file:line`, this request only shows that they work locally. If the copy cannot be set up these three paths are NOT MEASURED (item 4) and are NOT tried on live.
    **EVERY request to the local copy goes through the `yerel.sh` script; a bare `curl` is FORBIDDEN** (write the script ONCE into the run directory with a quoted heredoc and use it as is; the base `http://127.0.0.1:<port>` is fixed in the `base` file). If the host (in a full URL, the part before the FIRST `/`, `?` or `#`; a full URL is accepted only as `http://127.0.0.1`, `http://localhost` or `http://[::1]` [+ `:port`] followed by `/` or the end, and never with `@`) is outside `127.0.0.1`/`localhost`/`[::1]`, or `-x`/`--proxy`/`--resolve`/`--connect-to` (or any option not on the allow-list) is present, **NO request is sent to a non-loopback target; the log row says `reddedildi`** (the script prints `NOT SENT` and exits 3). **The log row is written BEFORE the request** (`log.tsv`: id · time · method · target · path · decision; the response goes to `yanit.tsv` separately): a request with no response, or one cut off midway, still has its `hedef` filled.
 
 ```bash
@@ -310,7 +311,7 @@ grep -aoEi '[A-Z0-9._%+-]+@[A-Z0-9-]+(\.[A-Z0-9-]+)*\.[A-Z]{2,}' DUMP_FILE | gre
 # every Bash call: R="$(git rev-parse --show-toplevel 2>/dev/null || pwd)/_calisma/gedik-$RUN_ID-yerel"   (the SAME run id literal in every call; variables do NOT carry between calls)
 # first time only: mkdir -p "$R"; chmod 700 "$R" 2>/dev/null; [ -f "$R/.gitignore" ] || echo '*' > "$R/.gitignore"; echo 'http://127.0.0.1:PORT' > "$R/base"
 # use: bash "$R/yerel.sh" /path [-H 'X: y' | -b c | -d d | --data-urlencode k=v | --data-raw d | --data-binary d | -F f | -X M | -A a | -e r | -I | -i | -k | -G]   (a full URL is accepted ONLY as http://127.0.0.1, http://localhost or http://[::1] [+ :port] followed by / or the end, and never with @; anything else is rejected)
-export LC_ALL=C MSYS_NO_PATHCONV=1; R="$(cd "$(dirname "$0")" && pwd)"; cd "$R" || exit 5; BASE="$(cat base)"
+export LC_ALL=C MSYS_NO_PATHCONV=1; R="$(cd "$(dirname "$0")" && pwd)"; cd "$R" || exit 5; BASE="$(cat base)"; RID="${R##*/}"; RID="${RID#gedik-}"; RID="${RID%-yerel}"   # run id = the run directory name gedik-<run-id>-yerel (the X-Gedik-Test marker below)
 unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY   # the environment must not route a local request elsewhere
 id="$(date -u +%H%M%S)-$$"; yol="$1"; shift
 case "$yol" in /*) url="$BASE$yol";; http://*|https://*) url="$yol";; *) echo "NOT SENT: the path must start with /"; exit 2;; esac
@@ -333,7 +334,7 @@ karar=izin; [ -z "$red" ] || karar="reddedildi: $red"
 printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$(date -u +%H:%M:%S)" "$metod" "$hedef" "$p" "$karar" >> log.tsv   # the row is written BEFORE the request (columns: id, time, method, hedef, path, decision)
 [ -z "$red" ] || { echo "NOT SENT: $red"; exit 3; }
 : > "h-$id"; : > "b-$id"
-code=$(curl -q -g -sS --noproxy '*' --proto '=http,https' --path-as-is --max-redirs 0 --max-time 10 -D "h-$id" -o "b-$id" -w '%{http_code}' "$@" "$url"); rc=$?; code="${code:-000}"
+code=$(curl -q -g -sS --noproxy '*' --proto '=http,https' --path-as-is --max-redirs 0 --max-time 10 -D "h-$id" -o "b-$id" -w '%{http_code}' -H "X-Gedik-Test: GEDIK-TEST-$RID" "$@" "$url"); rc=$?; code="${code:-000}"   # every request that is actually SENT carries the marker header
 printf '%s\t%s\t%s\n' "$id" "$code" "$rc" >> yanit.tsv
 echo "--- request $id $metod $p HTTP $code bytes=$(wc -c < "b-$id")"; cat "h-$id"
 ```
@@ -432,8 +433,147 @@ for L in a b c d; do
 done
 ```
 
-3. **Access log.** If the owner gives one: `python -B <araclar-path>/gunluk_tara.py --gunluk <log> [--json <file>]` counts the patterns (the REST batch endpoint, with status 207; an empty or tool user agent; POST into `uploads/`; POST to a foreign `.php`; a short-parameter GET such as `?px=`) with first and last time, the number of source IPs and line numbers. **No log line (IP, path, user agent) enters the report or the evidence**; exit code 2 means `NOT MEASURED`.
+3. **Access log.** If the owner gives one: `python -B <araclar-path>/gunluk_tara.py --gunluk <log> [--json <file>]` counts the patterns (the REST batch endpoint, with status 207; an empty or tool user agent; POST into `uploads/`; POST to a foreign `.php`; a short-parameter GET such as `?px=`) with first and last time, the number of source IPs and line numbers. The same tool also prints the seven IIS-class counters on a common/combined log (`uzun_yol`, `unicode_kodlama`, `sorgu_ters_bolu`, `cookieless_yol`, `winsxs_yol`, `o_txt_get`, `ua_nadir`; their meaning is in 4c item 3): in common/combined a line starting with `#` is DATA (it is not swallowed) and `cookieless_yol` writes `0` when it is zero (NOT MEASURED only on an IIS W3C log and only while the counter is 0; with a hit it writes the number in every format). **No log line (IP, path, user agent) enters the report or the evidence**; exit code 2 means `NOT MEASURED`. The path is not normalized: a request written with a double slash (`//`) or in a different letter case (`/wp-json//batch/v1`, `/WP-JSON/batch/v1`) does NOT enter the `rest_batch` counter (measured 2026-12-13); the counters are therefore lower bounds.
 4. **What the report says.** The report states that restoring a backup taken AFTER the incident can bring the persistence back: the owner must know which restore point predates the first sign. The report states that the shell can return unless the cleanup is done in ALL four layers (files, `mu-plugins`, scheduled jobs, database): list what remains per layer; gedik does not do the cleanup. Rule: the entry path is written ONLY from server-side evidence; without it write `entry path: NOT MEASURED — GUESS: <class>` and name the evidence that would settle it (access log, crontab, dump).
+
+### 4c. IIS INCIDENT TRACE mode (v2.16.0)
+
+Purpose: find the trace of persistence on an IIS/ASP.NET site from FILES the owner handed over. **The mode opens when the user says "the IIS/.NET site was hacked / a shell was found / compromised", or hands over an IIS site backup after an incident.** **Read-only: gedik does not clean, delete or repair anything; it reports.** The mode runs only on a copy the OWNER provided (§0 scope lock: the files must be the owner's own); no request goes to the server or the live site, so the §1 gates are not involved. **No file body, no configuration or connection VALUE (machineKey, password, connection string), no task argument and no service name is printed or written to the report or to `_calisma/`: a path, a line number or a count is the most that enters** (for `w3wp`, `Windows\Temp` and `ProgramData` traces too, a name and a count are printed, never a value). **No fixed CVE/KB/version table is kept in this mode, the Windows patch level is NOT measured and no exploit PoC is written:** a named incident (for example the NemesIIS class) is only an EXAMPLE; whether a server is affected is decided by the **vendor advisory** and a measurement made on the server (`kod-inceleme-guvenlik.md` §2.2). Findings carry the `kaynak-kod` source label.
+
+1. **Inputs.** The script reads environment variables given in the same Bash call; `ROOT` opens the web-root (a) checks (they are NOT MEASURED if it is missing or holds no files), the rest are optional and each opens ITS OWN check independently of `ROOT`: `ROOT` a COPY of the web root (the site folder extracted from the backup) · `SINCE=YYYY-MM-DD` the incident date · `TEMPASP` a copy of the `Temporary ASP.NET Files` folder (the run-time compiled `App_Web_*.dll` files sit there; a site backup USUALLY lacks it) · `IISCONF` `applicationHost.config` and/or the site's `web.config` (a file or a folder) · `TASKS` an export of the scheduled-task XML (a file or a folder; it may be UTF-16, the script decodes it) · `SERVICES` an export of the service list (text or CSV, with the binary path column) · `WTEMP` a copy or a file listing of `Windows\Temp` · `PDATA` a copy or a file listing of `ProgramData`. The owner exports the task, service, `Windows\Temp` and `ProgramData` data on their own server (e.g. an XML export from the task scheduler, `Get-CimInstance Win32_Service`); gedik does not connect to the server. **A missing input makes ITS check `NOT MEASURED` with the reason, never "not found"; so does data that is not in the backup; so does an input that was given but holds no file to measure (an empty folder or file, a folder without the relevant file)** (the script does this itself); without `SINCE`, or with one that is not `YYYY-MM-DD` or not a real calendar date (e.g. 30 February), the date-bound checks are NOT MEASURED and never `NONE`; without GNU `find` (BSD/macOS) the script writes every check as NOT MEASURED. Folder inputs may be symbolic links (they are followed); a path or name that enters the output is at most 200 characters and carries no control character.
+2. **Four layers, each on its own line.** The script prints one line per check (`FOUND` / `NONE` / `NOT_MEASURED` + reason; on a hit the first five paths or `path:line`) and a `LAYER a|b|c|d` summary; in a Turkish-language report the labels are `BULUNDU` / `YOK` / `ÖLÇÜLEMEDİ — sebep`. (a) web root: a page/handler/configuration file in asset folders (`uploads`, `upload`, `images`, `img`, `Content`, `Scripts`, `App_Data`, fonts, css); a file of the same kinds changed since the incident date, a DLL under `bin/` and a file under `App_Code` (kinds: `.aspx`, `.ashx`, `.asmx`, `.ascx`, `.asp`, `.asa`, `.cer`, `.svc`, `.cshtml`, `.php`, `.config`); (b) `App_Web_*.dll` under `Temporary ASP.NET Files` newer than the incident date; (c) in `applicationHost.config` / `web.config`, a module/handler tag whose type does not start with `System.` or `Microsoft.`, or an `image` / `scriptProcessor` outside the Windows / Program Files folders; (d) persistence: a scheduled-task line that runs an interpreter or points under `Temp` / `ProgramData` / `Users\Public`, a service line whose binary path is in the same places or is an interpreter, an `o_xxxxxx.txt`-style file under `Windows\Temp`, a `netsvc` folder under `ProgramData`. **The `w3wp` child processes (`w3wp` starting csc / vbc / cmd) are process telemetry and are NOT in a file copy: the w3wp child processes are NOT MEASURED without EDR** (the script writes this on every run). **A hit is a SIGNAL for a human to read, NOT a verdict:** a deployment changes files and DLLs, run-time compilation produces `App_Web_*.dll`; `d-services` and `d-tasks` can give false positives on legitimate software on a real Windows (security software, vendor updaters). In a run given only `ROOT` no layer can be `NONE`: only the page-type check is measured, the rest is NOT MEASURED. **`NONE` does NOT mean clean: only the listed kinds and folders are measured, and a modification time depends on how the copy was taken, on deployments and on an attacker resetting timestamps (SIGNAL).** **In a web-root copy the BODY of `App_Data`, `uploads` and log folders is not read and does not enter the report (it may carry personal data): ask the owner for only the page/handler/configuration files, `bin/`, `App_Code` and the file NAMES of the asset folders (the same principle as "open only these members" in 4b item 1).**
+
+```bash
+# iis-olay-izi.sh: READ-ONLY IIS incident trace over owner-provided copies; one line per check; never prints file bodies or config values (paths, line numbers, counts only)
+# env: ROOT=<web root copy>; optional SINCE=YYYY-MM-DD TEMPASP IISCONF TASKS SERVICES WTEMP PDATA
+LC_ALL=C; export LC_ALL
+nm() { printf '%s: NOT_MEASURED %s\n' "$1" "$2"; }
+NL=$'\n'
+BADPATH='%(temp|tmp|programdata|public)%|[\\/](temp|programdata)[\\/]|users[\\/]public'
+TASKX='<Command>([^<]*[\\/" ])?(powershell|pwsh|cmd|wscript|cscript|mshta|rundll32)(\.exe)?("|[[:space:]<]|$)'
+TASKP="<(Command|Arguments)>[^<]*($BADPATH)"
+SVCX='(^|[\\/", ])(powershell|pwsh|cmd)\.exe'
+WX='.*\.\(aspx\|ashx\|asmx\|ascx\|config\|asp\|asa\|cer\|svc\|cshtml\|php\)'
+CFGAWK='
+function strip(s,  o, i) { o = ""
+  while (s != "") { i = index(s, c ? "-->" : "<!--")
+    if (!i) return c ? o : o s
+    if (!c) o = o substr(s, 1, i - 1)
+    s = substr(s, i + (c ? 3 : 4)); c = !c }
+  return o }
+function val(t, a,   q, s, k) { HAVE = 0
+  if (!match(t, "[ \t]" a "[ \t]*=[ \t]*[\"\047]")) return ""
+  HAVE = 1; q = substr(t, RSTART + RLENGTH - 1, 1); s = substr(t, RSTART + RLENGTH); k = index(s, q)
+  return (k ? substr(s, 1, k - 1) : s) }
+function ok(v) { return v ~ /^[ \t]*%(windir|systemroot|iis_bin|programfiles[^%]*)%/ }
+function foreign(t,   v) { v = val(t, "type")
+  if (HAVE && v !~ /^[ \t]*(System|Microsoft)\./) return 1
+  v = tolower(val(t, "image")); if (HAVE && !ok(v)) return 1
+  v = tolower(val(t, "scriptProcessor")); return HAVE && !ok(v) }
+{ l = strip($0) " "
+  while (1) {
+    if (buf == "") { if (!match(l, /<add[ \t]/)) break; buf = substr(l, RSTART); st = FNR } else buf = buf " " l
+    l = ""; j = index(buf, ">"); if (j == 0) break
+    tg = substr(buf, 1, j); l = substr(buf, j + 1) " "; buf = ""
+    if (foreign(tg)) print st } }'
+NOGNU=; find . -maxdepth 0 -printf '' 2>/dev/null || NOGNU="GNU find is required (-printf, -newermt)"
+NOROOT=; { [ -d "${ROOT:-}" ] && [ -n "$(find -H "$ROOT" -type f -print -quit 2>/dev/null)" ]; } || NOROOT="ROOT is missing or holds no files"
+F() { find -H "$@" 2>/dev/null || echo '!'; }
+CD() { [ -z "$NOROOT" ] && cd "$ROOT" 2>/dev/null; }
+rep() {
+  case $1 in a-*) [ -z "$NOROOT" ] || { nm "$1" "$NOROOT"; return; } ;; esac
+  [ -z "$NOGNU" ] || { nm "$1" "$NOGNU"; return; }
+  n=0; e=; f=; o=
+  while IFS= read -r x; do
+    case $x in '') continue ;; '!') e=1; continue ;; esac
+    n=$((n+1)); [ $n -le 5 ] || continue
+    x=${x//[[:cntrl:]]/}; [ ${#x} -le 200 ] || x=${x: -200}
+    if [ $n -eq 1 ]; then f=$x; else o="$o  $x$NL"; fi
+  done <<< "$2"
+  if [ $n -gt 0 ]; then printf '%s: FOUND %s %s; first %s\n%s' "$1" $n "$3" "$f" "$o"
+  elif [ -n "$e" ]; then nm "$1" "read error (unreadable path or bad date)"
+  else printf '%s: NONE\n' "$1"; fi
+}
+sd() { case "${SINCE:-}" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) [ "$(date -d "$SINCE" +%F 2>/dev/null)" = "$SINCE" ] && find . -maxdepth 0 -newermt "$SINCE" >/dev/null 2>&1 && return 0 ;; esac; [ -z "${1:-}" ] || nm "$1" "SINCE (a real YYYY-MM-DD date) not given or invalid"; return 1; }
+inp() { i=$1; v=$2; w=$3; shift 3; p=${!v:-}; [ -e "$p" ] || { nm "$i" "$v not provided ($w)"; return 1; }
+  if [ -d "$p" ]; then [ -n "$(find -H "$p" -mindepth 1 "$@" -print -quit 2>/dev/null)" ]; else [ -s "$p" ]; fi || { nm "$i" "$v holds no file to measure"; return 1; }; }
+lines() { I=$1; shift; { if [ -d "$I" ]; then F "$I" -type f -printf '%P\n' | sort; else printf '%s\n' "${I##*[\\/]}"; fi; } | while IFS= read -r f; do p=$I; [ -d "$I" ] && p=${I%/}/$f
+  [ -r "$p" ] || { echo '!'; continue; }
+  tr -d '\000\r' 2>/dev/null < "$p" | grep -ainE "$@" | while IFS=: read -r k _; do printf '%s:%s\n' "$f" "$k"; done
+  case "${PIPESTATUS[*]}" in "0 0 0"|"0 1 0") ;; *) echo '!' ;; esac
+done; }
+rec() { sd "$1" || return; H=$(CD && F . -type f "${@:4}" -newermt "$SINCE" -printf '%P\n' | sort); rep "$1" "$H" "$2 modified since $SINCE $3"; }
+c_a_webroot_odd_types() {
+  H=$(CD && F . -type f -iregex "$WX" \( -ipath '*/uploads/*' -o -ipath '*/upload/*' -o -ipath '*/images/*' -o -ipath '*/img/*' -o -ipath '*/content/*' -o -ipath '*/scripts/*' -o -ipath '*/app_data/*' -o -ipath '*/fonts/*' -o -ipath '*/css/*' \) -printf '%P\n' | sort)
+  rep a-webroot-odd-types "$H" "page/handler/config file(s) in asset folders (uploads, images, Content, Scripts, App_Data, fonts, css)"
+}
+c_a_webroot_recent() { rec a-webroot-recent "page/handler/config file(s)" "(a deployment does this too)" -iregex "$WX"; }
+c_a_bin_recent() { rec a-bin-recent "DLL(s) under bin/" "(a deployment does this too)" -iname '*.dll' -ipath '*/bin/*'; }
+c_a_appcode_recent() { rec a-appcode-recent "file(s) under App_Code" "(compiled at run time)" -ipath '*/app_code/*'; }
+c_b_tempasp() {
+  { [ -d "${TEMPASP:-}" ] && sd; } || { nm b-tempasp "not in a file backup: needs TEMPASP and a valid SINCE (YYYY-MM-DD)"; return; }
+  inp b-tempasp TEMPASP "folder copy" -type f -iname '*.dll' || return
+  H=$(F "$TEMPASP" -type f -iname 'App_Web_*.dll' -newermt "$SINCE" -printf '%P\n' | sort)
+  rep b-tempasp "$H" "run-time compiled App_Web_*.dll file(s) newer than $SINCE (a recompile does this too)"
+}
+c_c_config_foreign() {
+  CN=(-type f '(' -iname applicationHost.config -o -iname web.config ')')
+  inp c-config-foreign IISCONF "applicationHost.config or web.config" "${CN[@]}" || return
+  if [ -f "$IISCONF" ]; then LST=${IISCONF##*[\\/]}; else LST=$(F "$IISCONF" "${CN[@]}" -printf '%P\n' | sort); fi
+  H=""
+  while IFS= read -r f; do
+    p=$IISCONF; [ -d "$IISCONF" ] && p=${IISCONF%/}/$f
+    [ -r "$p" ] || { H="$H!$NL"; continue; }
+    for k in $(tr -d '\000\r' < "$p" | awk "$CFGAWK"); do H="$H$f:$k$NL"; done
+  done <<< "$LST"
+  rep c-config-foreign "$H" "module/handler tag(s) with a non-System./Microsoft. type, or an image/scriptProcessor outside Windows/Program Files (values never printed)"
+}
+c_d_tasks() {
+  inp d-tasks TASKS "task XML file or folder" -type f ! -empty || return
+  rep d-tasks "$(lines "$TASKS" -e "$TASKX" -e "$TASKP")" "task XML line(s): interpreter Command, or Command/Arguments under Temp, ProgramData or Users\\Public (arguments never printed)"
+}
+c_d_services() {
+  inp d-services SERVICES "text or CSV with the binary path" -type f ! -empty || return
+  rep d-services "$(lines "$SERVICES" -e "$BADPATH" -e "$SVCX")" "service line(s): binary under Temp, ProgramData or Users\\Public, or an interpreter (names never printed)"
+}
+c_d_wtemp() {
+  inp d-wtemp WTEMP "Windows\\Temp copy or listing" -type f || return
+  if [ -d "$WTEMP" ]; then H=$(F "$WTEMP" -type f -iname 'o_??????.txt' -printf '%P\n' | grep -aiE '(^|/)o_[a-z0-9]{6}\.txt$|^!$' | sort)
+  else H=$(lines "$WTEMP" -e '(^|[^a-z0-9_])o_[a-z0-9]{6}\.txt'); fi
+  rep d-wtemp "$H" "o_xxxxxx.txt file(s) under Windows\\Temp"
+}
+c_d_programdata() {
+  inp d-programdata PDATA "ProgramData copy or listing" || return
+  if [ -d "$PDATA" ]; then H=$(F "$PDATA" -type d -iname netsvc -printf '%P\n' | sort)
+  else H=$(lines "$PDATA" -e '(^|[\\/ ,"])netsvc([\\/ ",]|$)'); fi
+  rep d-programdata "$H" "netsvc folder(s) under ProgramData (not a stock Windows folder)"
+}
+c_w3wp_children() {
+  nm w3wp-children "w3wp child processes (csc/vbc/cmd) are process telemetry, not in a file copy: needs EDR or process-creation logs"
+}
+OUT=$(
+c_a_webroot_odd_types
+c_a_webroot_recent
+c_a_bin_recent
+c_a_appcode_recent
+c_b_tempasp
+c_c_config_foreign
+c_d_tasks
+c_d_services
+c_d_wtemp
+c_d_programdata
+c_w3wp_children
+)
+printf '%s\n' "$OUT"
+for L in a b c d; do
+  v=$(printf '%s\n' "$OUT" | grep -aE "^$L-[a-z0-9-]+: (FOUND|NONE|NOT_MEASURED)" | cut -d' ' -f2 | sort -u | tr '\n' ' ')
+  case "$v" in *FOUND*) s=FOUND ;; *NOT_MEASURED*|'') s=NOT_MEASURED ;; *) s=NONE ;; esac
+  echo "LAYER $L: $s"
+done
+```
+
+3. **Access log.** If the owner gives one: `python -B <araclar-path>/gunluk_tara.py --gunluk <IIS W3C log> [--json <file>]` (it recognizes the IIS W3C format from the `#Fields:` line; common/combined is read too). In ADDITION to the existing patterns it gives these counters: `uzun_yol` (a very long segment or path in the undecoded path), `unicode_kodlama` (a Unicode quote/separator encoding in the path or query), `sorgu_ters_bolu` (a backslash parent-directory walk in the query), `cookieless_yol` (the cookieless form that carries the session id in the path), `winsxs_yol` (a WinSxS path), `o_txt_get` (a GET for an `o_xxxxxx.txt` file), `ua_nadir` (requests whose user-agent is not browser-shaped and appears rarely in the log). **`cookieless_yol` writes NOT MEASURED on an IIS W3C log while the counter is 0 (it does not write `0`):** IIS strips that segment BEFORE it writes the log; the counter needs a proxy or WAF log; if the segment is still in the log the number is written. **A counter that depends on a field missing from the `#Fields:` line (user-agent, query, `c-ip`) writes `NOT MEASURED`, not `0`** (`sources NOT_MEASURED` for the source IPs). **W3C mode is chosen only from the real IIS header at the START of the file (`#Software:` ... `#Fields:`);** a file without it is read as common/combined, where a line starting with `#` is DATA. A corrupt `.gz` gives exit 2 `NOT MEASURED`. **It is NOT filtered by status code:** the same pattern is counted at 200, 404 and 500 alike. The counters are SIGNALS (long but legitimate paths and tool user-agents can give false positives); the false-positive/negative rate on a real log is NOT MEASURED. **No log line (IP, path, user-agent) enters the report or the evidence**; exit code 2 means `NOT MEASURED`.
+4. **What the report says.** The report format is the SAME as 4b item 4 in the backup warning and the entry-path rule; it is not repeated here. The layers are this mode's own layers (item 2: web root, `Temporary ASP.NET Files`, configuration modules, persistence = task/service/`Windows\Temp`/`ProgramData`) and what remains is listed per layer; gedik does not clean. The SQL Server side (agent job, `xp_cmdshell`, CLR) is NOT MEASURED in this mode. The IIS-specific addition: the server-side evidence for the entry path is the IIS access log (item 3 above); without it the entry path is written as NOT MEASURED. The patch level and an exploit are not measured and not written in this mode.
 
 ---
 
@@ -464,3 +604,4 @@ awk -F'\t' -v h="$(cat "$R/host")" '$6=="izin" && $4!=h {s++} END {print "live: 
 5. Does every finding have a source label; is what was found locally but not verified on live reported with the §4 sentence?
 6. If a local copy was set up, were the processes you started shut down and was it verified that the listening port is closed (§4.7)?
 7. Was the close-out target count run by script: sent to a non-loopback target locally 0, sent out of scope on live 0 (§5)?
+8. If the local copy could not be set up (no runner, PERMISSION DENIED or a setup error included), did the report write the `local copy could not be set up` sentence with its reason (§4 item 4); was a permission denial NOT written as "clean" or "not found", and was the same test NOT tried on live?
