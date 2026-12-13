@@ -343,10 +343,10 @@ def oz_test_vakalari():
           ("gunluk_mutant_sizdiran", _sizinti_var(sizdiran, sat) and _sizinti_var(sizdiran, w3c), True, "D2-c ham satırı kopyalayan mutant KIRMIZI (pozitif kontrol; common + IIS W3C)")]
     return v + _olculemedi_vakalari(w3c)
 def _uzun_satir_sn(ns, n=20000):
-    """Kapanis tirnagi OLMAYAN n karakterlik tek satirin `_common` suresi (sn): dogrusal regex ms; eski (geri izlemeli) regex n=20000'de ~1 sn (O(n^2))."""
-    t, satir = time.perf_counter(), '192.0.2.1 - - [09/Sep/2026:10:00:00 +0300] "GET /' + "a" * n
-    ns["_common"](satir)
-    return time.perf_counter() - t
+    """Kapanis tirnagi OLMAYAN n karakterlik tek satirin `_common` suresi (sn): dogrusal regex ms; eski (geri izlemeli) regex O(n^2): n=20000'de Windows ~0.6 sn, Linux 2 vCPU ~0.2 sn (platforma BAGLI)."""
+    t, satir = time.perf_counter(), '192.0.2.1 - - [09/Sep/2026:10:00:00 +0300] "GET /' + "a" * n; ns["_common"](satir); return time.perf_counter() - t
+def _ussel(ns, ref, n=20000, mutlak=False):  # esikler EK 5: PLATFORMDAN BAGIMSIZ O(n^2) olcutu = ayni n'de 3 olcumun en kucugu, `ns` suresi / `ref` suresi >= 50; mutlak=True: eski mutlak esik (>= 0.3 sn), bilerek KOR mutant
+    en = lambda m: min(_uzun_satir_sn(m, n) for _ in range(3)); return en(ns) >= 0.3 if mutlak else en(ns) >= 50 * max(en(ref), 1e-6)  # noqa: E731
 def _tavan_vakalari():
     """R3 bellek sinirlari + bozuk .gz + regex suresi (D1: her biri bozulmus kopyayla KIRMIZI)."""
     z, ns = "09/Sep/2026:10:00:00 +0300", sys.modules[__name__].__dict__
@@ -362,11 +362,11 @@ def _tavan_vakalari():
             try: return m["kos"](str(d / "bozuk.gz"), yaz=cikti.append) == 2 and cikti[0].startswith("NOT_MEASURED")
             except Exception: return False  # noqa: BLE001
     v = [("gunluk_tavan_ua", ua(ns), True, "R3 UA tablosu sınırı aşılınca ua_nadir ÖLÇÜLEMEDİ (bellek sınırlı)"), ("gunluk_tavan_ip", ip(ns), True, "R3 kaynak IP kümesi sınırı: sayı sınırda kesilir ve `sources N+` yazılır"),
-         ("gunluk_gz_bozuk", gz(ns), True, "R3 bozuk .gz (zlib.error) → çıkış 2 NOT_MEASURED, traceback yok"), ("gunluk_regex_dogrusal", _uzun_satir_sn(ns) < 0.3, True, "R3 kapanış tırnağı olmayan 20000 karakterlik satır < 0.3 sn (doğrusal regex)")]
+         ("gunluk_gz_bozuk", gz(ns), True, "R3 bozuk .gz (zlib.error) → çıkış 2 NOT_MEASURED, traceback yok"), ("gunluk_regex_dogrusal", _uzun_satir_sn(ns) < 0.3, True, "R3 kapanış tırnağı olmayan 20000 karakterlik satır < 0.3 sn (doğrusal regex)"), ("gunluk_ussel_olcut_dogrusal", not _ussel(ns, ns), True, "EK 5 doğrusal regex verilince süre-oranı ölçütü YAKMAZ (oran ≈ 1 < 50)")]
     mm = [("tavan_ua_yok", "R3 UA tablosu sınırsız büyürse KIRMIZI", _mutant("len(ua) < " + "tavan", "True"), ua), ("tavan_ip_yok", "R3 IP kümesi sınırsız büyürse KIRMIZI", _mutant("len(h[3]) < " + "tavan", "True"), ip),
           ("gz_zlib_yakalanmaz", "R3 zlib.error yakalanmazsa KIRMIZI", _mutant("(OSError, EOFError, zlib." + "error)", "(OSError, EOFError)"), gz)]
     eski = _mutant('"(.*?)" (' + r"\d{3})", r'"([A-Z]+) (\S+)[^"]*" (' + r"\d{3})")  # eski regex: kapanis tirnagi yokken O(n^2) geri izleme
-    return v + [(f"gunluk_mutant_{ad}", not f(m), True, e) for ad, e, m, f in mm] + [("gunluk_mutant_regex_ussel", _uzun_satir_sn(eski) >= 0.3, True, "R3 örtüşen regex (O(n²)) 20000 karakterde ≥ 0.3 sn: süre ölçüsü bunu KIRMIZI yakar")]
+    return v + [(f"gunluk_mutant_{ad}", not f(m), True, e) for ad, e, m, f in mm] + [("gunluk_mutant_regex_ussel", _ussel(eski, ns), True, "EK 5 örtüşen regex (O(n²)): doğruya göre süre oranı ≥ 50× (platformdan bağımsız) KIRMIZI yakar"), ("gunluk_ussel_yavas_makine", _ussel(eski, ns, 4000), True, "EK 5 yavaş makine eşdeğeri n=4000 (mutlak süre ≪ 0.3 sn): oran ölçütü O(n²) regex'i YİNE yakar"), ("gunluk_mutant_olcut_mutlak", not _ussel(eski, ns, 4000, True), True, "EK 5 ölçütü mutlak süreye (≥ 0.3 sn) çeviren KÖR mutant n=4000'de O(n²) regex'i KAÇIRIR → KIRMIZI")]
 def _olculemedi_vakalari(w3c):
     with gecici_dizin("gunluk-") as d:
         (d1, bek), cikti, c3, cg3, cb3, j3 = kirli_log(), [], [], [], [], d / "u.json"
