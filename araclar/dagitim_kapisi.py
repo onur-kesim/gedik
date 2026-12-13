@@ -76,8 +76,14 @@ def _surum_ve_aciklamalar(m):
     return surum, aciklama
 
 
+def changelog_ihlalleri(changelog, surum):
+    """release.yml Release notlarini CHANGELOG.md'deki `## [x.y.z]` bolumunden alir (AYNI duzenli ifade); surumun bolumu YOKSA ya da BOSSA ihlal (yoksa Release govdesi 'bolum yok - OLCULEMEDI' olur, is yesil biter; v2.16.0 V4-19)."""
+    m = re.search(r"^## \[" + re.escape(surum) + r"\][^\n]*\n(.*?)(?=^## \[|\Z)", changelog, re.S | re.M)
+    return [] if m and m.group(1).strip() else [f"CHANGELOG.md'de `## [{surum}]` bölümü yok ya da boş (Release notları buradan gelir; yoksa gövde 'bölüm yok - OLCULEMEDI' olur, iş yeşil biter)"]
+
+
 def manifest_ihlalleri(m, beklenen=None):
-    """Aciklama sinirlari (500/1024 karakter) + surum esitligi. Donus: (ihlaller, surumler)."""
+    """Aciklama sinirlari (500/1024 karakter) + surum esitligi (+ `CHANGELOG.md` anahtari verilmisse surumun bolumu). Donus: (ihlaller, surumler)."""
     try:
         surum, aciklama = _surum_ve_aciklamalar(m)
     except (KeyError, ValueError, IndexError, TypeError, AttributeError) as e:
@@ -90,6 +96,8 @@ def manifest_ihlalleri(m, beklenen=None):
         elif len(a) > sinir:
             ihlal.append(f"{yer}: description {len(a)} karakter > {sinir} (claude.ai yüklemeyi REDDEDER)")
     degerler = set(surum.values())
+    if "CHANGELOG.md" in m and len(degerler) == 1 and None not in degerler:
+        ihlal += changelog_ihlalleri(m["CHANGELOG.md"], next(iter(degerler)))
     if None in degerler:
         ihlal.append("sürüm okunamadı: " + ", ".join(y for y, v in surum.items() if v is None))
     elif len(degerler) > 1:
@@ -178,7 +186,7 @@ def _oku(kok, yol):
 
 
 def repo_ihlalleri(kok):
-    m = {y: _oku(kok, y) for y in (PLUGIN, MARKET, SKILL_EN, SKILL_TR)}
+    m = {y: _oku(kok, y) for y in (PLUGIN, MARKET, SKILL_EN, SKILL_TR, "CHANGELOG.md")}
     ihlal, surum = manifest_ihlalleri(m)
     skill = {y: m[y] for y in RAPOR_SATIRI}
     ihlal += rapor_ve_readme_ihlalleri(skill, {y: _oku(kok, y) for y in README_CUMLE})
@@ -241,6 +249,8 @@ def oz_test_vakalari():
     zip_ok = {PLUGIN: m[PLUGIN], MARKET: m[MARKET], SKILL_EN: m[SKILL_EN], SKILL_TR: m[SKILL_TR], "LICENSE": "x"}
     zip_bozuk = [{**zip_ok, "_calisma/x.md": "y"}, {**zip_ok, ".github/w.yml": "y"}, {"gedik-9/" + n: v for n, v in zip_ok.items()},
                  {**zip_ok, PLUGIN: json.dumps({"version": "9.9.8", "description": "p"})}]
+    cl_bozuk = ["# x\n## [9.9.8]\n- y\n", "# x\n## [9.9.9] — taslak\n\n## [9.9.8]\n- y\n", "# x\n## [9.9.90]\n- y\n", "# x\n## [9x9x9]\n- y\n", "# x\n## [Unreleased]\n- y\n", ""]
+    cl_temiz = "# x\n## [Unreleased]\n\n## [9.9.9] — 2026-01-01 (TASLAK)\n### a\n- y\n\n## [9.9.8]\n- z\n"
     return butunluk_vakalari() + surum_kapisi.oz_test_vakalari() + [("bozuk_aciklama_surum", all(manifest_ihlalleri(b)[0] for b in bozuk), True, "H1 açıklama 501/1025 ve sürüm ayrımı: KIRMIZI"),
             ("temiz_aciklama_sinir", bool(manifest_ihlalleri(m, "9.9.9")[0]), False, "H1 yanlış-pozitif: tam 500/1024 + eşit sürüm temiz"),
             ("bozuk_rapor_readme", all(bozuk_rapor + bozuk_readme), True, "H1 rapor satırı / README cümlesi silinince KIRMIZI"),
@@ -248,7 +258,9 @@ def oz_test_vakalari():
             ("bozuk_iz", all(ihlalli(s) for s in iz_bozuk), True, "H5 -B'siz python / mktemp / TMPDIR / /tmp/ KIRMIZI"),
             ("temiz_iz", any(ihlalli(s) for s in iz_temiz), False, "H5 yanlış-pozitif (-B, düz yazı, _calisma)"),
             ("bozuk_zip", all(zip_ihlalleri(_zip_bellek(z), "9.9.9") for z in zip_bozuk), True, "H1 zip: _calisma/.github/sarmalayıcı/sürüm KIRMIZI"),
-            ("temiz_zip", bool(zip_ihlalleri(_zip_bellek(zip_ok), "9.9.9")), False, "H1 zip yanlış-pozitif")]
+            ("temiz_zip", bool(zip_ihlalleri(_zip_bellek(zip_ok), "9.9.9")), False, "H1 zip yanlış-pozitif"),
+            ("bozuk_changelog", all(manifest_ihlalleri(_sentetik(**{"CHANGELOG.md": c}))[0] for c in cl_bozuk), True, "V4-19 CHANGELOG'da sürüm bölümü yok / boş / başka sürüm (9.9.90; 9x9x9: nokta joker değil) / yalnız [Unreleased]: KIRMIZI"),
+            ("temiz_changelog", bool(manifest_ihlalleri(_sentetik(**{"CHANGELOG.md": cl_temiz}))[0]), False, "V4-19 yanlış-pozitif: taslak başlıklı ama gövdesi dolu bölüm temiz")]
 
 
 def pozitif_kontrol():

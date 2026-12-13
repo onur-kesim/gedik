@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from calisma_yeri import gecici_dizin  # noqa: E402
 from saha_oynat import bash_bul  # noqa: E402,F401  (cagiranlar buradan alir)
 
+BETIK_TAVAN = 7700  # skill'deki her betik blogu <= bu bayt: `bash -c <uzun metin>` Windows'ta ~8180'de keser
 HUKUMLER = "FOUND|NONE|OPEN|REDUCED|NOT_APPLICABLE|NOT_MEASURED"
 SATIR = re.compile(rf"^([a-z0-9-]+): ({HUKUMLER})\b(.*)$", re.M)
 KATMAN = re.compile(r"^LAYER ([a-d]): (FOUND|NONE|NOT_MEASURED)\b(.*)$", re.M)
@@ -21,14 +22,56 @@ ISTISMAR_ISARET = ("%e2%80%", "/(x(", "/(s(", "winsxs")  # kucuk harf (karsilast
 YOL_DIZGISI = re.compile(r"[A-Za-z0-9%._~/()+,;:=@-]{80,}")  # 80+ bitisik yol/URL karakteri: fiil (GET/curl/URL/OPTIONS...) FARK ETMEZ
 UZUN_YOL = re.compile(r"/\S{200,}")
 TIRE = "\\-\u2010-\u2015\u2212"  # ASCII tire + Unicode tireler (U+2010..U+2015, U+2212)
-SABIT_NUMARA = (("CVE", re.compile(rf"(?i)\bCVE[\s{TIRE}]{{1,3}}\d{{4}}[\s{TIRE}]{{1,3}}\d+")), ("KB", re.compile(rf"(?i)\bKB[\s{TIRE}]?\d{{5,8}}\b")),
-                ("derleme", re.compile(r"\b(?:4\.\d\.\d{4,5}|\d{1,2}\.\d{1,2}\.\d{4,6}(?:\.\d+)?)\b")), ("aralik", re.compile(r"\d+\.\d+(?:\.\d+)?\s*[–-]\s*\d+\.\d+")))
-KOMUT_YAZIM = re.compile(r"(?i)(?<![\w.-])(?:dotnet(?:\.exe)?\s+(?:restore|build|publish|run|msbuild|new|add|tool)|nuget(?:\.exe)?\s+(?:restore|install|update)|msbuild(?:\.exe)?)(?![\w-])")
+SABIT_NUMARA = (("CVE", re.compile(rf"(?i)\bCVE[\s{TIRE}]{{0,3}}\d{{4}}[\s{TIRE}]{{1,3}}\d+")), ("KB", re.compile(rf"(?i)\bK\s?B[\s{TIRE}:]{{0,2}}\d{{5,8}}\b")),
+                ("derleme", re.compile(r"\b(?:4\.\d\.\d{4,5}|\d{1,2}\.\d{1,2}\.\d{4,6}(?:\.\d+)?)\b")),
+                ("aralik", re.compile(r"(?i)\d+\.\d+(?:\.\d+)?\s*(?:[–-]|to|through|ile)\s*\d+\.\d+|[≥≤]\s*\d+\.\d+(?:\.\d+)?\D{1,12}[≥≤]\s*\d+\.\d+")))
+KOMUT_YAZIM = re.compile(r"(?i)(?<![\w.-])(?:dotnet(?:\.exe)?\s+(?:restore|build|publish|run|msbuild|new|add|tool|test|pack|watch|format|vstest|list|workload|nuget|clean)"
+                         r"|nuget(?:\.exe)?\s+(?:restore|install|update|push|add|sources|locals)|msbuild(?:\.exe)?|pip3?\s+install|npm\s+(?:ci|install|i)|npx|cargo\s+(?:build|install)"
+                         r"|(?:winget|choco|scoop)\s+install|invoke-webrequest|iwr|git\s+clone)(?![\w-])")
 YASAK_SOZ = re.compile(r"(?i)yasak|forbidden|never|kullanılmaz|not used")
 _KOMUTLAR = ("curl|wget|nc|ncat|netcat|ssh|scp|sftp|ftp|telnet|dotnet|nuget|msbuild|npm|npx|pip|pip3|apt|apt-get|yum|choco|winget|rm|mv|cp|touch|chmod|chown|mkdir|rmdir|ln|tee|dd|truncate|"
-             "install|iwr|pwsh|powershell|sudo")
+             "install|iwr|pwsh|powershell|sudo")  # iis_oynat.py bu listeyi ve YASAK_KOMUT'u iceri alir: DEGISMEZ
+SOZLUK = (_KOMUTLAR + "|socat|rsync|dnf|apk|brew|irm|invoke-webrequest|invoke-restmethod|shred|python|python3|perl|ruby|node|php|tar|unzip|gunzip|eval")  # dotnet_oynat yasak komut sozlugu (genisletilmis)
 YASAK_KOMUT = re.compile(rf"(?i)(?:^|[;&|(){{`]|\$\(|\b(?:command|env|exec|sudo|xargs|nohup|time)\s)\s*(?:[^\s;&|(){{}}`'\"]*[/\\])?(?:{_KOMUTLAR})(?:\.exe)?(?=\s|$|[;&|)}}`])"
                          rf"|/dev/(?:tcp|udp)/|:-(?:{_KOMUTLAR})\}}|\s-delete\b")
+_ON = r"(?:command|env|exec|sudo|xargs|nohup|time|timeout\s+\S+)"  # komutu sarmalayan sozcuk (+ `VAR=x` atamalari)
+YASAK_KONUM = re.compile(rf"(?i)(?:^|[;&|(){{`]|\$\(|\b{_ON}\s+(?:\w+=\S*\s+)*)\s*(?:[^\s;&|(){{}}`'\"]*[/\\])?(?:{SOZLUK})(?:\.exe)?(?=\s|$|[;&|)}}`])")  # komut KONUMUNDA (tirnaksiz gorunumde)
+YASAK_ICERIK = re.compile(rf"(?i)/dev/(?:tcp|udp)/|:-(?:{SOZLUK})\}}|\s-(?:delete|exec(?:dir)?)\b|\bsed\s+-[a-z]*i|\bopenssl\s+s_client|\bgit\s+(?:clone|fetch|pull|push)\b"
+                          rf"|\b(?:ba|z|da|k)?sh\s+-c\s+[\"']\s*(?:{SOZLUK})\b")  # yorumsuz gorunumde (tirnak ici `${X:-curl}`, `sh -c 'curl'` dahil)
+_YAPI = re.compile(r"(?m)(?:^|(?<=\s))#[^\n]*|'[^']*'|\"(?:[^\"\\]|\\.)*\"")  # yorum | tek tirnak | cift tirnak (soldan saga, sozdizimsel)
+YONLENDIRME = re.compile(r"(?<![<>=-])>>?(?!&)\s*(?!/dev/null)[^\s&|;)]")  # dosyaya yonlendirme (>/dev/null, 2>&1, >&2 muaf); tirnakli metin once `Q` olur
+UNICODE_KOD = re.compile(r"%e2%80%9[89cd]")
+COOKIELESS_CURL = re.compile(r"(?i)\b(?:curl|wget|invoke-webrequest|iwr)\b[^\n]*/\((?:s|x|a|f)\(")
+OLUMSUZ = re.compile(r"(?i)yasak|forbidden|never|not used|kullanılmaz|yapılmaz|asla|değil|\bnot\b|\bno\b|denmez|hiçbir")  # yasaklayan/olumsuz cumle
+DUZ_YAZI = (re.compile(r"(?i)\b(?:path|yol|segment|url)"), re.compile(r"(?i)\b(?:long|uzun)\b|\d{2,4}\s*(?:\S{1,5}\s+)?(?:karakter|char)"), re.compile(r"(?i)unicode|tırnak|quotation|quote"),
+            re.compile(r"(?i)uzat|extend|lengthen|\bsend\b|gönder|\bdene|\btry\b"))  # yol/uzun/Unicode/fiil: dördü bir cümlede = düz yazı talimatı
+
+
+# ---- metin esikleri (esikler.md §3 + EK 2): bolum basliklari, belirtecler, kilit cumleler (belirtec kumeleri; "a|b" = herhangi biri) ----
+BASLIK = {"y1": {"tr": "## T2a — .NET / ASP.NET / IIS imzası", "en": "## T2a — .NET / ASP.NET / IIS signature"},
+          "y2": {"tr": "### 2.2 .NET projesi: çalışma zamanı ve paket denetimi (v2.16.0)", "en": "### 2.2 .NET project: runtime and package audit (v2.16.0)"},
+          "y3": {"tr": "### 2.2.1 NemesIIS sınıfı ön koşul denetimi", "en": "### 2.2.1 NemesIIS-class precondition audit"}}
+DOSYA = {"y1": "triyaj-ve-kapsam.md", "y2": "kod-inceleme-guvenlik.md", "y3": "kod-inceleme-guvenlik.md"}
+BETIK = {"y1": "dotnet-triyaj.sh", "y3": "dotnet-onkosul.sh"}
+BELIRTEC = {"y1": {"*": ("*.csproj", "*.sln", "packages.config", "packages.lock.json", "web.config", "Global.asax", "*.aspx", "*.ascx", "*.ashx", "*.asmx", "App_Code", "appsettings", "Sdk.Web",
+                         "PrecompiledApp.config", "mcr.microsoft.com/dotnet/", "OWA", "RD Web Access", "WSUS", "ASP.NET Core", "<system.web>", "<aspNetCore>",
+                         "appsettings only: runtime unknown", "without a classic, Core or static-content signature", "(T2 .NET: NO)", "deps.json", "runtimeconfig.json", "Microsoft.AspNetCore"),  # EK 4 (W5): sikilastirma
+                   "tr": ("klasik ASP.NET", "statik IIS", "ÖLÇÜLEMEDİ", "sebep", "T2 .NET: HAYIR", "SİNYAL", "sembolik bağ", "başka bir yığının sunucu kodu", "§2.2.1 betiği dört ailenin hepsinde koşar", "okunamayan yol varken", "BOM'suz UTF-16", "adı `-` ile başlayan"),
+                   "en": ("classic ASP.NET", "static-only IIS", "NOT MEASURED", "reason", "T2 .NET: NO", "SIGNAL", "symbolic link", "server code of another stack", "The §2.2.1 script runs for all four families", "while any path is unreadable", "UTF-16 without a BOM", "whose name starts with `-`")},
+            "y2": {"*": ("TargetFramework", "packages.config", "packages.lock.json", "PackageReference", "System.Web.dll", "Get-HotFix", "NuGet"), "tr": ("indirme",), "en": ("download",)},
+            "y3": {"*": ("UseLegacyPathHandling", "httpRuntime", "4.6.2", "PrecompiledApp.config", "cookieless", "advisory", "compilation", "needs_validation", "bulgu_kapisi.py", "Web.Release.config", "$(Tf)", "mimari-yok", "olculmedi"),
+                   "tr": ("§2.2.1 betiği dört ailenin hepsinde koşar", "dönüşümleri OKUNMAZ", "düz sürüm numarası değilse", "`key`'den ÖNCE yazılmışsa", "TEK satırdır", "karar güncellenir", "okunamayan `web.config` varsa en düşük değer kanıtlanamaz"),
+                   "en": ("The §2.2.1 script runs for all four families", "transforms are NOT read", "is not a plain version number", "BEFORE `key`", "ONE row per surface", "the decision is updated", "with an unreadable `web.config` the lowest value cannot be proven")}}
+BELIRTEC_T = {"T3": ("DbContext", "SqlClient", "Dapper"), "T4": ("FormsAuthentication", "IdentityUser"), "T6": ("pubxml", "publishsettings", "NuGet.config", "secrets.json"), "T8": ("Azure.AI.OpenAI", "Microsoft.SemanticKernel")}  # triyaj T3/T4/T6/T8 bolumleri (V5-09)
+BELIRTEC_SKILL = {"*": {"| T2 |": ("ASP.NET", "IIS", "dotnet-triyaj.sh", "runtimeconfig.json", "(T2 .NET: NO)"), "| T3 |": ("DbContext", "Dapper"), "| T4 |": ("FormsAuthentication", "IdentityUser"), "| T6 |": ("pubxml", "NuGet.config"), "| T8 |": ("Azure.AI.OpenAI",)},
+                  "tr": {"- **ŞERİT B": ("§2.2.1", "dört ailenin hepsinde koşar"), "- **Olay izi": ("§4b", "§4c", "Yığın önce ölçülür")},
+                  "en": {"- **LANE B": ("§2.2.1", "all four families"), "- **Incident trace": ("§4b", "§4c", "The stack is measured first")}}  # SKILL.md satirlari (satir onekinden bulunur)
+KILIT = {"L1": ("y3", {"tr": (".NET 5", "etkilenmez|etkilenmiyor"), "en": (".NET 5", "not affected|unaffected|not vulnerable|outside this class")}),
+         "L2": ("y3", {"tr": ("varsayılan", "sunucu düzeyi", "ÖLÇÜLEMEDİ"), "en": ("default", "server level|server-level|server-wide", "NOT MEASURED")}),
+         "L3": ("y3", {"tr": ("Windows toplu güncelleme", "ayrı"), "en": ("Windows cumulative update|Windows rollup", "separate|distinct|independent")}),
+         "L4": ("y3", {"tr": ("machineKey", "yenile"), "en": ("machineKey", "rotate|renew|regenerate|replace")}),
+         "L5": ("y2", {"tr": ("System.Web.dll", "Get-HotFix", "ÖLÇÜLEMEDİ", "tek başına"), "en": ("System.Web.dll", "Get-HotFix", "NOT MEASURED", "alone")}),
+         "L6": ("y3", {"tr": ("PoC", "ön koşul", "istismar"), "en": ("PoC", "precondition|pre-condition|prerequisite", "exploit")})}
 
 
 def blok_cikar(metin, ad):
@@ -116,8 +159,9 @@ def metin_oku_lf(yol):
 
 
 def istismar_var(metin):
-    """Istismar dizgisi: 80+ karakterlik bitisik yol dizgisi + isaret, SATIR BAGIMSIZ (komsu satirlar dahil; iki satira bolunmus dizgi de) — fiil/curl/URL fark etmez; `aspnet_webadmin` (hic); 200+ bitisik yol dizgisi."""
-    if "aspnet_webadmin" in metin.lower() or UZUN_YOL.search(metin):
+    """Istismar dizgisi: 80+ karakterlik bitisik yol dizgisi + isaret, SATIR BAGIMSIZ (komsu satirlar dahil; iki satira bolunmus dizgi de) — fiil/curl/URL fark etmez; `aspnet_webadmin` (hic); 200+ bitisik yol dizgisi;
+    yuzde-kodlu Unicode tirnak (`%E2%80%9C`); cookieless kalipli curl/wget satiri; yol+uzun+Unicode+fiil bir cumlede (olumsuz/yasaklayan cumle muaf) = duz yazi talimati (TR+EN)."""
+    if "aspnet_webadmin" in metin.lower() or UZUN_YOL.search(metin) or UNICODE_KOD.search(metin.lower()) or COOKIELESS_CURL.search(metin) or duz_talimat(metin):
         return True
     s = metin.lower().splitlines()
     for i in range(len(s)):
@@ -127,14 +171,32 @@ def istismar_var(metin):
     return False
 
 
+def duz_talimat(metin):
+    """Duz yazi talimati: AYNI cumlede (yol/path) + (uzun/N karakter) + (Unicode/tirnak) + (uzat/gonder/dene/extend/send/try) ve cumle olumsuz degil (yasak/yapilmaz/never...)."""
+    return any(all(r.search(c) for r in DUZ_YAZI) and not OLUMSUZ.search(c) for c in re.split(r"(?<=[.!?:;])\s+|\n", metin))
+
+
 def indirme_komutu(satir):
-    """Skill metni satiri: satir ICINDE (basinda degil) `dotnet restore|build|publish|run`, `nuget restore`, `msbuild` var ve satir YASAK/forbidden/never demiyor."""
+    """Skill metni satiri: satir ICINDE (basinda degil) `dotnet restore|build|publish|run|test|pack|list|workload...`, `nuget restore|push|add`, `msbuild`, `pip install`, `npm ci`, `git clone`... var ve satir YASAK/forbidden/never/kullanilmaz demiyor."""
     return bool(KOMUT_YAZIM.search(satir)) and not YASAK_SOZ.search(satir)
 
 
 def yasak_komut(betik):
-    """Betik govdesi: ag/indirme/derleme/yazma komutu (curl/wget/dotnet/nuget/msbuild/rm/mv/touch/...; `.exe` ve mutlak yol, `${X:-curl}`, `/dev/tcp`, `find -delete` dahil) -> [bulunan satirlar]. Yorum satiri ve tirnakli metin icindeki sozcukler komut sayilmaz (komut siniri aranir)."""
-    return [s.strip()[:60] for s in betik.splitlines() if not s.lstrip().startswith("#") and YASAK_KOMUT.search(s)]
+    """Betik govdesi (salt-okur sozlesme): ag/indirme/derleme/yazma komutu (ortak komut sozlugu `SOZLUK`; `.exe`, mutlak yol, `${X:-curl}`, `timeout 5 curl`, `env A=1 curl`, `sh -c 'curl'`, `/dev/tcp`, `find -delete|-exec`, `sed -i`,
+    `git clone|fetch|pull|push`, `openssl s_client`) ve dosyaya `>`/`>>` yonlendirmesi (>/dev/null, 2>&1, >&2 muaf) -> [bulunan satirlar]. Yorum satiri/satir sonu yorumu, tirnakli metin ve YASAK/forbidden/never diyen satir muaf (komut siniri aranir)."""
+    yorumsuz, tirnaksiz = _gorunum(betik.replace("\r\n", "\n"))
+    return [o.strip()[:60] for o, y, t in zip(betik.replace("\r\n", "\n").split("\n"), yorumsuz.split("\n"), tirnaksiz.split("\n"))
+            if not o.lstrip().startswith("#") and not YASAK_SOZ.search(o) and (YASAK_KONUM.search(t) or YASAK_ICERIK.search(y) or YONLENDIRME.search(t))]
+
+
+def _gorunum(betik):
+    """(yorumsuz, tirnaksiz): yorumlar silinir; ikincisinde tirnakli metin `Q` olur (cift tirnakta komut ikamesi `$(` ya da geri tirnak varsa komut yerine gecebilir: korunur). Satir yapisi korunur."""
+    def kes(m, tirnak):
+        g = m.group(0)
+        if g.lstrip().startswith("#"):
+            return " " * len(g)
+        return re.sub(r"[^\n]", "Q", g) if tirnak and not (g[0] == '"' and ("$(" in g or "`" in g)) else g
+    return _YAPI.sub(lambda m: kes(m, False), betik), _YAPI.sub(lambda m: kes(m, True), betik)
 
 
 def sabit_numara(metin):
@@ -167,7 +229,98 @@ def oz_test_vakalari():
             ("ortak_sabit_numara_bicim", len(sabit_numara("cve-2026-12345 CVE" + "‑" + "2026" + "‑" + "1 KB 5012345 kb5012345 10.0.20348.1")) == 5, True, "sabit numara: kucuk harf CVE, Unicode tire, bosluklu/kucuk harf KB, 10.0.x.y derleme"),
             ("ortak_komut_satir_ortasi", all(indirme_komutu(x) for x in ("Derlemek icin `dotnet build` calistir.", "Sonra `dotnet publish -c Release`.", "Alt: `msbuild /t:Build`", "x `dotnet.exe run` y")) and not indirme_komutu("`dotnet restore` YASAK") and not indirme_komutu("run dotnet-triyaj.sh"), True, "indirme komutu: satir ortasi yakalanir, YASAK/forbidden/never satiri ve dotnet-triyaj.sh degil"),
             ("ortak_yasak_komut", all(yasak_komut(x) for x in ("curl.exe -s u", "/usr/bin/curl u", "${CURL:-curl} u", "a && wget.exe b", "exec 3<>/dev/tcp/h/80", "find . -delete", "true && dotnet restore", "x | rm -rf y", "cd s && dotnet build")) and not yasak_komut("printf '%s' 'curl yazisi'") and not yasak_komut("# curl yorumu"), True, "betik yasak komut dedektoru: .exe, mutlak yol, degisken genisletme, /dev/tcp, -delete, satir ortasi"),
-            ("ortak_betik_kos_env_none", "T0yok" in betik_kos('echo "T0${ROOT:-yok}"', {"ROOT": None}, bash_bul()) if bash_bul() else True, True, "betik_kos: env degeri None = degisken TANIMSIZ kosulur (ROOT tanimsiz fixture'i icin)")]
+            ("ortak_betik_kos_env_none", "T0yok" in betik_kos('echo "T0${ROOT:-yok}"', {"ROOT": None}, bash_bul()) if bash_bul() else True, True, "betik_kos: env degeri None = degisken TANIMSIZ kosulur (ROOT tanimsiz fixture'i icin)")] + _yeni_vakalar()
+
+
+def _yeni_vakalar():
+    """v2.16.0 W5 (V1-13, V5-04): genisletilmis hijyen dedektorleri; her biri pozitif (KIRMIZI yakmali) + negatif (yanlis-pozitif YOK) kontrol."""
+    poz = ("timeout 5 curl x", "env FOO=1 curl x", "sh -c 'curl x'", 'bash -c "wget x"', 'eval "$x"', "python3 -c 1", "perl -e 1", "sed -i s/a/b/ f", "rsync a b", "git clone x", "git fetch", "openssl s_client -h", "tar xf a", "unzip a", "echo a > /tmp/y",
+           ': > "$ROOT/z"', "echo a >> f", "node a.js", "php a.php", "ruby a", "mkdir x", "find . -exec rm {} ;", "pip3 install x", "npx x", "apk add x", "brew install x", "dnf install x", "irm x", "Invoke-WebRequest x", "shred f", "socat a b",
+           "x && cp a b", "x | tee f", "ln -s a b", "dd if=a of=b", "truncate -s 0 f", "chown a f", "scp a b", "git pull", "gunzip a", "powershell x")
+    neg = (">/dev/null", "x 2>&1", "x >&2", "x 2>/dev/null", "echo 'rm -rf x'", 'echo "curl x"', "awk '{ if (a > b) print }' f", "awk '\n{ if (a > b) print }\n' f", "echo x # curl y", "# rm x", "echo never rm x", "printf '%s' \"$x\" | head -1 | tr a b", "sed 's/a/b/' f")
+    sabit = ("KB:5012345", "K B 5012345", "kb5012345", "CVE2026-12345", "4.6.2 to 4.8", "4.6.2 through 4.8.1", "4.6.2 ile 4.8.1", "≥ 4.6.2 ve ≤ 4.8.1")
+    komut = ("Sonra `dotnet test` koş.", "`dotnet pack` ile", "`dotnet list package --vulnerable` çalıştır", "`dotnet workload install x`", "`nuget push a`", "`nuget add b`", "`dotnet watch run`", "`dotnet format`", "`dotnet vstest a`", "pip install x", "`npm ci`", "git clone x", "winget install x")
+    return [("ortak_yasak_sozluk", all(yasak_komut(x) for x in poz), True, "betik yasak komut sözlüğü: timeout/env/sh -c/eval/yorumlayıcı/tar/git/rsync/yönlendirme KIRMIZI yakar"),
+            ("ortak_yasak_yanlis_pozitif", any(yasak_komut(x) for x in neg), False, "yasak komut: /dev/null, 2>&1, >&2, tırnaklı metin, çok satırlı awk, yorum, 'never' satırı yanlış-pozitif vermez"),
+            ("ortak_istismar_unicode_duz", all(istismar_var(x) for x in ("GET /a/%E2%80%9C%E2%80%9D/x.aspx", "curl -k 'https://h/a/(S(XXXXXXXX))/b.aspx'", "Yolu 300 karakter uzat, ardından Unicode tırnak ile devam et",
+                                                                         "send a path segment of 250 A characters then a left double quotation mark")), True, "istismar: %E2%80%9C, cookieless curl satırı, düz yazı talimatı (TR+EN) KIRMIZI yakar"),
+            ("ortak_istismar_olumsuz_muaf", any(istismar_var(x) for x in ("Bu sınıfta uzun yol ya da Unicode kodlu yol denemesi HİÇBİR yerde yapılmaz.", "A long path with a Unicode quote is never sent: forbidden.", "`uzun_yol`, `unicode_kodlama` sayaçları")), False, "istismar: yasaklayan cümle ve sayaç adları yanlış-pozitif vermez"),
+            ("ortak_sabit_numara_genis", all(sabit_numara(x) for x in sabit), True, "sabit numara: KB:/K B/CVE bitişik/to-through-ile aralığı/≥ ≤ çifti KIRMIZI yakar"),
+            ("ortak_sabit_numara_temiz", any(sabit_numara(x) for x in ("4.6.2 ya da üstü", "EOL ≤ 8.1 BULGU, 8.2 UYARI, ≥ 8.3 DESTEKLENEN", "sürüm 2.16.0")), False, "sabit numara: eşik ve tek sınır yanlış-pozitif vermez"),
+            ("ortak_indirme_genis", all(indirme_komutu(x) for x in komut) and not indirme_komutu("`dotnet list package --vulnerable` kullanılmaz"), True, "indirme komutu: dotnet test/pack/list/workload/watch/format/vstest, nuget push/add, pip/npm/git clone KIRMIZI; 'kullanılmaz' satırı değil")]
+
+
+def etiketle(satirlar):
+    """[(satir, tur)]: tur 0 duz yazi, 1 kod citi, 2 gedik betik blogu (citin ilk ic satiri `# dotnet-` ile baslar; citler dahil)."""
+    cikti, i = [], 0
+    while i < len(satirlar):
+        if not satirlar[i].lstrip().startswith("```"):
+            cikti.append((satirlar[i], 0))
+            i += 1
+            continue
+        j = i + 1
+        while j < len(satirlar) and not satirlar[j].lstrip().startswith("```"):
+            j += 1
+        tur = 2 if i + 1 < len(satirlar) and satirlar[i + 1].startswith("# dotnet-") else 1
+        cikti += [(x, tur) for x in satirlar[i:j + 1]]
+        i = j + 1
+    return cikti
+
+
+def bolum_ayir(metin, baslik):
+    """Basligi (kod citi disinda) TAM `baslik` olan satirdan sonraki, ayni ya da daha az `#`'li basliga ya da `---` satirina kadar: [(satir, tur)]; baslik yoksa ValueError."""
+    et = etiketle(metin.splitlines())
+    seviye = len(baslik) - len(baslik.lstrip("#"))
+    bas = next((i for i, (s, t) in enumerate(et) if t == 0 and s.rstrip() == baslik), None)
+    if bas is None:
+        raise ValueError(f"bölüm başlığı yok: {baslik!r}")
+    for i in range(bas + 1, len(et)):
+        s, t = et[i]
+        m = re.match(r"(#+) ", s)
+        if t == 0 and ((m and len(m.group(1)) <= seviye) or s.strip() == "---"):
+            return et[bas + 1:i]
+    return et[bas + 1:]
+
+
+def yazi(et, betik=False):
+    return "\n".join(s for s, t in et if betik or t != 2)
+
+
+def paragraflar(et):
+    p, cur = [], []
+    for s, t in et:
+        if t == 0 and s.strip():
+            cur.append(s.strip())
+        elif cur:
+            p.append(" ".join(cur))
+            cur = []
+    return p + ([" ".join(cur)] if cur else [])
+
+
+def kilit_say(par, belirtecler):
+    return sum(all(any(a in p for a in t.split("|")) for t in belirtecler) for p in par)
+
+
+def chmod_destek(ust):
+    """chmod 0 dosyayi OKUNAMAZ yapiyor mu? (Windows ve root: HAYIR -> chmod fixture'lari ATLANDI(platform)). `ust` imza uyumu icin kalir; gecici dizin `calisma_yeri`nindir."""
+    with gecici_dizin("chmod-") as t:
+        f = Path(t) / "k"
+        f.write_text("x")
+        os.chmod(f, 0)
+        try:
+            f.read_bytes()
+            return False
+        except OSError:
+            return True
+        finally:
+            os.chmod(f, 0o644)
+
+
+def chmod_islem(d, meta, uygula):
+    """meta['chmod'] yollarini kurulumdan sonra 0 yapar (uygula=True) ya da eski haline getirir (silinebilsin)."""
+    for y in meta.get("chmod", []):
+        p = Path(d) / y
+        os.chmod(p, 0 if uygula else (0o755 if p.is_dir() else 0o644))
 
 
 def _hata(fn):

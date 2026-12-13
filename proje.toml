@@ -26,4 +26,4 @@ dosya_satir_tavan = 400
 karmasiklik_tavan = 15
 belge_kod_oran_tavan = 0    # 0 = kapalı: gedik'in ürünü de belgedir (skill = markdown talimat)
 nabiz_gun_tavan = 7
-taban_dosya_ihlal = 2        # dondurulmuş taban: serit-B-sunucu.md TR+EN, 400 satırı asan bilinen/kabul edilmiş 2 dosya (Dilim 2 sonunda ölçüldü)
+taban_dosya_ihlal = 0        # dondurulmuş taban = 0 (2026-12-13 ölçüldü: .md dosyaları KOD_UZANTI'da yok, kapı saymaz; eski taban 2 iki YENİ ihlali gizliyordu — V4-03)

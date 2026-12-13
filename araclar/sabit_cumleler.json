@@ -1020,6 +1020,174 @@
       "dosya": "references/aktif-denetim.md",
       "tr": "Yol normalleştirilmez: çift eğik çizgili (`//`) ya da farklı büyük/küçük harfli istek",
       "en": "The path is not normalized: a request written with a double slash (`//`) or in a different letter case"
+    },
+    {
+      "id": "dotnet-anahtar-degeri-basilmaz",
+      "dosya": "references/kod-inceleme-guvenlik.md",
+      "tr": "`validationKey` ve `decryptionKey` değerleri rapora, çıktıya ya da bulgu gövdesine BASILMAZ",
+      "en": "the `validationKey` and `decryptionKey` values are NEVER written into the report, the output or a finding body"
+    },
+    {
+      "id": "e8-deger-basilmaz",
+      "dosya": "references/serit-E-artefakt.md",
+      "tr": "betik `(value not printed)` yazar ve yalnız `yol:satır` basar",
+      "en": "the script writes `(value not printed)` and prints only `path:line`"
+    },
+    {
+      "id": "e8-maskeleme-uygulanmaz",
+      "dosya": "references/serit-E-artefakt.md",
+      "tr": "maskeleme paragrafı E8'e UYGULANMAZ",
+      "en": "masking paragraph does NOT apply to E8"
+    },
+    {
+      "id": "dotnet-siddet-orta-asmaz",
+      "dosya": "references/kod-inceleme-guvenlik.md",
+      "tr": "denmez ve şiddet ORTA'yı aşmaz",
+      "en": "and the severity does not exceed MEDIUM"
+    },
+    {
+      "id": "pasif-aspnet-ek-istek-yok",
+      "dosya": "references/pasif-denetim.md",
+      "tr": "**ek istek ATMAZ ve yeni bir kontrol açmaz** (ek istek YOK)",
+      "en": "**sends no request and opens no new check** (no additional request)"
+    },
+    {
+      "id": "iis-w3wp-edrsiz-olculemedi",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "w3wp alt süreçleri EDR'siz ÖLÇÜLEMEDİ",
+      "en": "the w3wp child processes are NOT MEASURED without EDR"
+    },
+    {
+      "id": "skill-iis-w3wp-edrsiz",
+      "dosya": "SKILL.md",
+      "tr": "`w3wp` alt süreçleri EDR'siz ÖLÇÜLEMEDİ",
+      "en": "the `w3wp` child processes are NOT MEASURED without an EDR"
+    },
+    {
+      "id": "dotnet-list-package-kullanilmaz",
+      "dosya": "references/kod-inceleme-guvenlik.md",
+      "tr": "`dotnet list package --vulnerable` paket kaynağına bağlanır ve geri yükleme ister: kullanılmaz",
+      "en": "`dotnet list package --vulnerable` contacts the package source and needs a restore: it is never used"
+    },
+    {
+      "id": "dotnet-kapsam-tek-satir",
+      "dosya": "references/kod-inceleme-guvenlik.md",
+      "tr": "JSON `kapsam` yüzey başına TEK satırdır",
+      "en": "The JSON `kapsam` has ONE row per surface"
+    },
+    {
+      "id": "dotnet-mimari-yok-her-denetim",
+      "dosya": "references/kod-inceleme-guvenlik.md",
+      "tr": "`mimari-yok` yalnız yüzeydeki HER denetim `NOT_APPLICABLE` iken yazılır",
+      "en": "`mimari-yok` is written only when EVERY check on the surface is `NOT_APPLICABLE`"
+    },
+    {
+      "id": "bnet-mimari-yok-her-kimlik",
+      "dosya": "references/serit-B-sunucu.md",
+      "tr": "`mimari-yok` yalnız yüzeydeki HER kimlik `NOT_APPLICABLE` iken yazılır",
+      "en": "`mimari-yok` only when EVERY id of the surface is `NOT_APPLICABLE`"
+    },
+    {
+      "id": "e8-mimari-yok-her-denetim",
+      "dosya": "references/serit-E-artefakt.md",
+      "tr": "`mimari-yok` yalnız yüzeydeki HER denetim `NOT_APPLICABLE` iken yazılır",
+      "en": "`mimari-yok` only when EVERY check of the surface is `NOT_APPLICABLE`"
+    },
+    {
+      "id": "dotnet-dort-aile-skill",
+      "dosya": "SKILL.md",
+      "tr": "§2.2.1 betiği dört ailenin hepsinde koşar",
+      "en": "§2.2.1 script runs for all four families"
+    },
+    {
+      "id": "dotnet-dort-aile-triyaj",
+      "dosya": "references/triyaj-ve-kapsam.md",
+      "tr": "§2.2.1 betiği dört ailenin hepsinde koşar",
+      "en": "§2.2.1 script runs for all four families"
+    },
+    {
+      "id": "dotnet-dort-aile-kod-inceleme",
+      "dosya": "references/kod-inceleme-guvenlik.md",
+      "tr": "§2.2.1 betiği dört ailenin hepsinde koşar",
+      "en": "§2.2.1 script runs for all four families"
+    },
+    {
+      "id": "skill-yigin-once-olculur",
+      "dosya": "SKILL.md",
+      "tr": "**Yığın önce ölçülür** (T2/T2a)",
+      "en": "**The stack is measured first** (T2/T2a)"
+    },
+    {
+      "id": "bnet-dosya-yoklugu-mimari-degil",
+      "dosya": "references/serit-B-sunucu.md",
+      "tr": "**Dosya yokluğu mimari yokluğu DEĞİLDİR:**",
+      "en": "**A missing file is not a missing architecture:**"
+    },
+    {
+      "id": "e8-dosya-yoklugu-mimari-degil",
+      "dosya": "references/serit-E-artefakt.md",
+      "tr": "Dosya yokluğu mimari yokluğu DEĞİLDİR:",
+      "en": "A missing file is not a missing architecture:"
+    },
+    {
+      "id": "bnet-izin-reddi-okunmaz",
+      "dosya": "references/serit-B-sunucu.md",
+      "tr": "okuma izni olmayan dosya ya da dizin (izin reddi) okunmaz",
+      "en": "a file or directory without read permission (permission denied)"
+    },
+    {
+      "id": "e8-anahtar-key-sir-sayilmaz",
+      "dosya": "references/serit-E-artefakt.md",
+      "tr": "sır adayı sayılmaz (yanlış-negatif): elle bak",
+      "en": "is not counted as a secret candidate (a false negative): look by hand"
+    },
+    {
+      "id": "aktif-4b-wordpress-ozgu",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "Bu kip WordPress'e özgüdür",
+      "en": "This mode is specific to WordPress"
+    },
+    {
+      "id": "aktif-4c-iis-ozgu",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "Bu kip IIS/ASP.NET'e özgüdür",
+      "en": "This mode is specific to IIS/ASP.NET"
+    },
+    {
+      "id": "aktif-4b-json-yalniz-yeni-dosya",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "`--json` YALNIZ yeni bir dosya yazar",
+      "en": "`--json` writes a NEW file only"
+    },
+    {
+      "id": "aktif-4c-girdi-icerik-dogrulanmaz",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "Betik girdinin İÇERİK biçimini doğrulamaz",
+      "en": "The script does not check the FORMAT of an input's content"
+    },
+    {
+      "id": "aktif-4c-ua-20-satir",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "en az 20 istek ister, daha azında `0` değil ÖLÇÜLEMEDİ yazar",
+      "en": "it needs at least 20 requests that carry a user-agent, with fewer it writes NOT MEASURED, never `0`"
+    },
+    {
+      "id": "aktif-4c-restore-asla",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "`dotnet restore` / `nuget restore` ağa çıkar: bu kipte de ASLA koşturulmaz",
+      "en": "`dotnet restore` / `nuget restore` reach the network: they are NEVER run in this mode either"
+    },
+    {
+      "id": "aktif-4c-layer-kesilmis-kosu",
+      "dosya": "references/aktif-denetim.md",
+      "tr": "dört `LAYER` satırı olmayan çıktı KESİLMİŞ koşudur",
+      "en": "an output without the four `LAYER` lines is a TRUNCATED run"
+    },
+    {
+      "id": "php-haric-adiyla-disla",
+      "dosya": "references/kod-inceleme-guvenlik.md",
+      "tr": "Taranmasını istemediğin dizini ADIYLA dışla: `--haric <ad>`",
+      "en": "To leave out a directory you do not want scanned, exclude it BY NAME: `--haric <name>`"
     }
   ]
 }

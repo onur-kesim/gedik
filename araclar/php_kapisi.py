@@ -272,7 +272,7 @@ def olculemedi_sebep(o):
     if o['php'] or not (o.get('dislanan_imza') or o.get('dislanan_kesildi')):
         return ''
     ne = ', '.join(o['dislanan_imza']) if o.get('dislanan_imza') else f'tarama {php_olc.PROBE_SINIR} dosyada kesildi'
-    return f"kapsam dışı dizin: {', '.join(sorted(o['dislanan']))} ({ne}); hedefi uygulama dizinine yönelterek yeniden ölç"
+    return f"kapsam dışı dizin: {', '.join(sorted(o['dislanan']))} ({ne}); hedefi uygulama dizinine yönelterek ya da kapsam dışı bırakmak istediğin dizini `--haric <ad>` ile açıkça dışlayarak yeniden ölç"
 
 
 def _olcum_yaz(o, rapor=False):

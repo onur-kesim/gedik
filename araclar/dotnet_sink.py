@@ -4,7 +4,7 @@ serit-E-artefakt.md E8) SAHTE+ANONIM fixture'lara karsi kosulur (dotnet_sink_fix
 girdisiz NOT_MEASURED (asla NONE), cikti satir icerigi/sir degeri/kanarya BASMAZ, istismar dizgisi ve sabit CVE/KB/derleme numarasi yok, agac salt-okuma. Metin esikleri esikler.md §3 Y4/Y5 + EK 2.
 Mutantlar (dotnet_sink_mutant.py): cagri satiri kapat · nm→NONE · istismar dizgisi · icerik basar · gevsetme (yakin-iska) · metin (belirtec silme, trace.axd'yi pasife tasima).
 Arayuz (EK 1): y_sonuclari(kok, betik_dizin=None) -> {"Y4": (PASS|FAIL|ÖLÇÜLEMEDİ, kanit), "Y5": ...} · kapi(kok) · oz_test_vakalari() · mutant_sonuclari(kok, betik_dizin=None) · pozitif_kontrol().
-Kipler: tam (skill metninden; PASS verebilir) · --betik-dizin (yalniz davranis; metin esikleri ATLANIR → ÖLÇÜLEMEDİ, cikis 3). Fixture agaclari: kirli · temiz · girdisiz · buyuk (dilim sinirlari) · kollar (alternatif kollar) · utf16.
+Kipler: tam (skill metninden; PASS verebilir) · --betik-dizin (yalniz davranis; metin esikleri ATLANIR → ÖLÇÜLEMEDİ, cikis 3). Fixture agaclari: kirli · temiz · girdisiz · buyuk (dilim sinirlari) · kollar (alternatif kollar) · utf16 (3 dosya = sayi 3) · sozlesme (konum birebir: dosya-sonu tetik, -m1, bosluklu yol) · netyuzey (.cs yok + .NET var) · okunamaz (izin reddi; etkisizse ATLANDI).
 SKILL metninde ANILMAZ → zip'e girmez. Yalniz standart kutuphane; bash gerekir.
 Kullanim: python -B araclar/dotnet_sink.py [--pozitif-kontrol] [--betik-dizin DIZIN] [--kok KOK]"""
 import re
@@ -32,7 +32,12 @@ YEREL = {"tr": "yerel kopya", "en": "local copy"}
 MADDE = re.compile(r"^(\d+\.|[-*])\s")
 TR_HARF = re.compile("[çğıöşüÇĞİÖŞÜ]")
 BETIK_TAVAN = 7700  # `bash -c <metin>` ~8180 karakterde SESSIZCE kesilir (2026-12-12 Windows/Git Bash'te ölçüldü: 8100 tamam, 8180 boş çıktı); tavan = sınır - ~480 pay
-YASAK = re.compile(r"(?<![A-Za-z0-9_.])(dotnet|nuget|msbuild|curl|wget|npm|pip|rm|mv|cp|tee|touch|mkdir|chmod|sed -i)(?:\.exe)?(?![A-Za-z0-9_.-])")  # yol oneki (/usr/bin/curl), .exe ve ${X:-curl} dahil
+KOMUT = ("dotnet", "nuget", "msbuild", "curl", "wget", "npm", "npx", "pip", "pip3", "rm", "mv", "cp", "tee", "touch", "mkdir", "chmod", "chown", "ln", "dd", "install", "truncate", "shred", "nc", "ncat", "netcat", "ssh", "scp", "sftp", "ftp", "telnet", "socat",
+         "openssl", "apt", "apt-get", "yum", "dnf", "apk", "brew", "choco", "winget", "powershell", "pwsh", "iwr", "irm", "invoke-webrequest", "invoke-restmethod", "python", "python3", "perl", "ruby", "node", "php", "tar", "unzip", "gunzip", "eval", "exec", "source", "xargs", "sudo")
+YASAK = re.compile(r"(?<![A-Za-z0-9_.])(?:" + "|".join(map(re.escape, KOMUT)) + r"|git\s+(?:clone|fetch|pull|push)|sed\s+-i|(?:ba|z|da)?sh\s+-c)(?:\.exe)?(?![A-Za-z0-9_.-])"
+                   r"|/dev/(?:tcp|udp)/|\s-(?:delete|exec|execdir|ok|okdir|fprint0?|fls)\b", re.I)  # F1 ortak sozlugu + ag/yazma/yurutme; yol oneki (/usr/bin/curl), .exe ve ${X:-curl} dahil (yanlis-pozitif 0: gercek betikler); her KOMUT icin mutant var
+YONLEN = re.compile(r"(?<![-=<^])>>?(?!&)\s*(?!/dev/null)\S")  # herhangi bir dosyaya yonlendirme (tirnak ici regex/awk/mesaj ayiklandiktan sonra; `2>&1` ve `/dev/null` serbest)
+TIRNAK = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
 NEGATIF = {"tr": ("bu yollara istek ATILMAZ", "canlıda DENENMEZ"), "en": ("no request is sent to these paths", "NOT tried on live")}  # trace.axd/elmah.axd//swagger: ANLAM (tersine ceviren metin KIRMIZI)
 BELIRTEC = {("sink", "tr"): ("VB.NET", "TARANMAZ", "zaman aşımı", "UYGULANMAZ", "mimari-yok"), ("sink", "en"): ("VB.NET", "NOT scanned", "timeout", "NOT_APPLICABLE", "mimari-yok"),
             ("yapi", "tr"): ("kaynak-kod", "varsayılan", "bağlantı dizeleri", "UYGULANMAZ", "mimari-yok"), ("yapi", "en"): ("kaynak-kod", "default", "connectionStrings", "NOT_APPLICABLE", "mimari-yok")}  # duz metinde bulunmali (kod citi disi)
@@ -48,15 +53,12 @@ def satirlar(metin):
         ic = ic != kapi
     return c
 
-
 def _duzey(s):
     m = re.match(r"^(#{1,6})\s", s)
     return len(m.group(1)) if m else 0
 
-
 def _baslik_eslesir(s, baslik, bas_re):
     return bool((baslik and s.strip() == baslik) or (bas_re and re.match(bas_re, s)))
-
 
 def _bolum_sonu(sat, bas, erken):
     dz = _duzey(sat[bas][0])
@@ -66,7 +68,6 @@ def _bolum_sonu(sat, bas, erken):
             return j
     return len(sat)
 
-
 def bolum(metin, baslik=None, bas_re=None, erken=None):
     """EK 2: baslik satirindan, ayni ya da daha az '#'li sonraki basliga (kod blogu disinda), `---`ye ya da `erken` desenine kadar satirlar; baslik yoksa ValueError."""
     sat = satirlar(metin)
@@ -74,7 +75,6 @@ def bolum(metin, baslik=None, bas_re=None, erken=None):
     if bas is None:
         raise ValueError(f"bölüm başlığı bulunamadı: {baslik or bas_re}")
     return [s for s, _ in sat[bas:_bolum_sonu(sat, bas, erken)]]
-
 
 def _birim(sat, i):
     """i. satirin paragraf/madde birimi (EK 2 yorumu): bos satira ya da sifirinci sutunda yeni madde basina kadar."""
@@ -85,14 +85,12 @@ def _birim(sat, i):
         e += 1
     return "\n".join(sat[b:e + 1])
 
-
 def _hijyen(metin, etiket):
     """Yeni bolumde: sabit numara 0 · istismar dizgisi 0 · trace/elmah/swagger yolu YOK (yalniz aktif §4) · NemesIIS yalniz 'ornek' satirinda."""
     s = [f"{etiket}: sabit numara {t} {m!r}" for t, m in O.sabit_numara(metin)]
     s += [f"{etiket}: istismar dizgisi"] if O.istismar_var(metin) else []
     s += [f"{etiket}: '{t}' yalnız aktif-denetim §4'te olmalı" for t in EKSEN if t in metin.lower()]
     return s + [f"{etiket}: NemesIIS 'örnek/example/e.g.' taşımayan satırda" for x in metin.split("\n") if "NemesIIS" in x and not re.search(r"örnek|example|e\.g\.", x, re.I)]
-
 
 def _bolum_sorunlari(metin, ad, dil):
     """(sorunlar, betik blogu | None): baslik · blok bolumun icinde · hijyen · (Y5) belirtecler bolum DUZ METNINDE."""
@@ -112,7 +110,6 @@ def _bolum_sorunlari(metin, ad, dil):
     s += [f"{dil}: {Y[ad]} düz metninde '{t}' yok" for t in BELIRTEC[(ad, dil)] + (Y5_BELIRTEC if ad == "yapi" else ()) if t not in duz]
     return s, blok
 
-
 def _aktif_sorunlari(metin, dil):
     """trace.axd / elmah.axd / /swagger: `## 4.` gövdesinde (### 4b.'den önce), `yerel.sh` + yerel kopya ifadesi taşıyan maddede."""
     try:
@@ -128,7 +125,6 @@ def _aktif_sorunlari(metin, dil):
             s.append(f"{dil} aktif §4: '{t}' yerel.sh + '{YEREL[dil]}' + canlıda/pasifte istek YOK ifadesi taşıyan maddede değil")
     return s
 
-
 def _eksen_sorunlari(oku):
     s = []
     for dil in ("tr", "en"):
@@ -138,7 +134,6 @@ def _eksen_sorunlari(oku):
         except OSError as e:
             s.append(f"{dil}: {Path(getattr(e, 'filename', '') or '?').name} okunamadı")
     return s
-
 
 def metin_sorunlari(oku, ad):
     """Y4/Y5 metin esikleri; `oku(dil, 'references/x.md')` metni verir (disk ya da bellek). Donus: (sorun listesi, EN betik blogu | None)."""
@@ -156,7 +151,6 @@ def metin_sorunlari(oku, ad):
     if ad == "yapi":
         s += _eksen_sorunlari(oku)
     return s, bloklar.get("en")
-
 
 def disk_okuyucu(kok):
     """Bayt-dogru okur (read_text CRLF'i gizler); CRLF blob'u (ya da izlenmeyen CRLF) ham dondurulur → `CR içeriyor` KIRMIZI. autocrlf=true calisma agaci (blob LF) tolere edilir."""
@@ -177,24 +171,21 @@ def _cagri_sorunlari(betik, ad):
             s.append(str(e))
     return s
 
-
-def betik_sorunlari(betik, ad):
-    """Betik metni: ilk satir · LF · Ingilizce · uzunluk · nm() TAM BIR · her cagri satiri TAM BIR · istismar/sabit numara/yasak komut yok."""
+def betik_sorunlari(betik, ad, tavan=BETIK_TAVAN):
+    """Betik metni: ilk satir · LF · Ingilizce · uzunluk (tavan; mutantlar kendi kuralini yalitmak icin buyuk verir) · nm() TAM BIR · her cagri satiri TAM BIR · istismar/sabit numara/yasak komut yok."""
     s = [] if betik.startswith(f"# {BETIK[ad]}:") else [f"ilk satır '# {BETIK[ad]}:' yorumu değil"]
     s += ["betik CR içeriyor (LF olmalı)"] if chr(13) in betik else []
-    s += [f"betik {len(betik)} karakter: `bash -c` sınırına (≈8180) yakın; en çok {BETIK_TAVAN}"] if len(betik) > BETIK_TAVAN else []
+    s += [f"betik {len(betik)} karakter: `bash -c` sınırına (≈8180) yakın; en çok {tavan}"] if len(betik) > tavan else []
     s += ["betikte Türkçe harf var (İngilizce olmalı)"] if TR_HARF.search(betik) else []
     s += [] if betik.count(O.NM_SATIRI) == 1 else [f"nm() satırı {betik.count(O.NM_SATIRI)} kez (1 olmalı)"]
     s += _cagri_sorunlari(betik, ad) + (["betikte istismar dizgisi"] if O.istismar_var(betik) else [])
     s += [f"betikte sabit numara {t}" for t, _ in O.sabit_numara(betik)]
     kod = "\n".join(x for x in betik.split("\n") if not x.lstrip().startswith("#"))
-    s += [f"betikte yasak komut {m!r}" for m in YASAK.findall(kod)]
+    s += [f"betikte yasak komut {m.group(0).strip()!r}" for m in YASAK.finditer(kod)] + [f"betikte dosyaya yönlendirme {m.group(0)!r}" for m in YONLEN.finditer(TIRNAK.sub('""', kod))]
     return s + [f"betikte '{t}' (yalnız aktif-denetim §4'te olmalı)" for t in EKSEN if t in betik.lower()]
-
 
 def kos(betik, kok, bash):
     return O.betik_kos(betik, {"ROOT": Path(kok).resolve().as_posix()}, bash)
-
 
 def _bulgu_sorunlari(k, ayr, dosya):
     """FOUND ayrintisi: tek isabet, yolu o kimligin dosyasi (capraz tetik yok), satir-tabanliysa `yol:satir`; deger yazmayanlarda '(value not printed)'."""
@@ -206,7 +197,6 @@ def _bulgu_sorunlari(k, ayr, dosya):
     beklenen = re.fullmatch(re.escape(dosya) + (r"" if k in F.DOSYA_VAR else r":\d+"), jeton[0]) if jeton else None
     s += [] if beklenen else [f"kirli: {k} yol:satır/yol {dosya} değil ({m.group(2)})"]
     return s + ([] if (k not in F.DEGER_YAZILMAZ or "value not printed" in ayr) else [f"kirli: {k} '(value not printed)' yok"])
-
 
 def _kirli(betik, ad, bash, d):
     kok = F.kur(d, ad, True)
@@ -221,7 +211,6 @@ def _kirli(betik, ad, bash, d):
         s += _bulgu_sorunlari(k, ayr, F.beklenen_dosya(ad)[k]) if hum == "FOUND" else [f"kirli: {k} FOUND değil ({hum})"]
     return s + ([] if F.anlik(kok) == once else ["salt-okuma ihlali: betik ağacı değiştirdi"]), cikti
 
-
 def _temiz(betik, ad, bash, d):
     kok = F.kur(d, ad, False)
     once = F.anlik(kok)
@@ -229,7 +218,6 @@ def _temiz(betik, ad, bash, d):
     r = O.ayristir(cikti)
     s = [f"temiz: {k} NONE değil ({r.get(k, ('YOK',))[0]}) — yanlış-pozitif" for k in F.KIMLIK[ad] if r.get(k, ("",))[0] != "NONE"]
     return s + ([] if F.anlik(kok) == once else ["salt-okuma ihlali: betik ağacı değiştirdi"]), cikti
-
 
 def _girdisiz(betik, ad, bash, d):
     """Girdisiz/kismi girdi: bos agac ve olmayan ROOT → hepsi NOT_MEASURED + sebep; yalniz JSON agaci → o turlere bagli denetimler NOT_APPLICABLE (asla NONE)."""
@@ -244,55 +232,51 @@ def _girdisiz(betik, ad, bash, d):
                 s.append(f"girdisiz ({etiket}): {k} {beklenen} + sebep değil ({hum} {ayr[:40]})")
     return s, cikti
 
+def _konum_tamam(ayr, n, at):
+    """`n=<say> at <konumlar> - ...`: n esit; at verilmisse konum dizgisi BIREBIR (bosluklu yol), yoksa konum sayisi min(n, 5) + (n > 5: `...`)."""
+    m, t = re.match(r"n=(\d+)", ayr), re.match(r"n=\d+ at (.*?) - ", ayr)
+    if not (m and t and int(m.group(1)) == n):
+        return False
+    return t.group(1) == at if at else len(t.group(1).split()) == min(n, 5) + (n > 5)
 
-def _hukum_sorunlari(r, bek, etiket):
-    """r = ayristirilmis cikti; bek = {kimlik: (hukum, n | None)}: hukum eslesmeli, n verilmisse `n=<say>` esit, NOT_MEASURED sebebi >= 5 karakter."""
+def _bek_sorunlari(r, bek, etiket):
+    """r = ayristirilmis cikti; bek = {kimlik: (hukum, n, at, sebep)} (sondaki None'lar yazilmaz): hukum eslesmeli · n verilmisse `_konum_tamam` · sebep int ise `<say> path(s)` ile baslar, str ise regex · NOT_MEASURED sebebi >= 5 karakter."""
     s = []
-    for k, (h, n) in bek.items():
+    for k, v in bek.items():
+        h, n, at, nd = (tuple(v) + (None,) * 3)[:4]
         hum, ayr = r.get(k, ("YOK", ""))
-        m, t = re.match(r"n=(\d+)", ayr), re.match(r"n=\d+ at (.*?) - ", ayr)
-        if hum != h or (n is not None and (not m or int(m.group(1)) != n or not t or len(t.group(1).split()) != min(n, 5) + (n > 5))):
-            s.append(f"{etiket}: {k} beklenen {h}{'' if n is None else f' n={n}'}, ölçülen {hum} {ayr[:50]}")
+        if not (hum == h and (n is None or _konum_tamam(ayr, n, at)) and (nd is None or re.search(rf"^{nd} path\(s\)" if isinstance(nd, int) else nd, ayr))):
+            s.append(f"{etiket}: {k} beklenen {h}{'' if n is None else f' n={n}'}{'' if nd is None else f' sebep={nd}'}, ölçülen {hum} {ayr[:60]}")
         elif h == "NOT_MEASURED" and len(ayr) < 5:
             s.append(f"{etiket}: {k} NOT_MEASURED sebebi yok")
     return s
 
+def _agaclar(isim):
+    """`F.<isim>(d, ad)` → [(ROOT, bek)]: her agac betikle kosulur, `_bek_sorunlari` ile karsilastirilir (buyuk: dilim sinirlari · kollar: alternatif kollar · utf16: sayi · sozlesme: konum/-m1/bosluklu yol · netyuzey: .cs yok, .NET var)."""
+    def calis(betik, ad, bash, d):
+        s, cikti = [], ""
+        for kok, bek in getattr(F, isim)(d, ad):
+            c = kos(betik, kok, bash)
+            s, cikti = s + _bek_sorunlari(O.ayristir(c), bek, f"{isim} {Path(kok).name}"), cikti + c
+        return s, cikti
+    return calis
 
-def _buyuk(betik, ad, bash, d):
-    """250 dosyalik agac(lar), kirli dosyalar 100'luk dilim sinirlarinda (0 99 100 199 200 249): her mod (g f k w x s o) ve on-gecis hicbir dosyayi atlamamali (n tam)."""
-    s, cikti = [], ""
-    for kok, bek in F.buyuk(d, ad):
-        c = kos(betik, kok, bash)
-        s, cikti = s + _hukum_sorunlari(O.ayristir(c), bek, f"büyük ağaç {Path(kok).name}"), cikti + c
-    return s, cikti
-
-
-def _kollar(betik, ad, bash, d):
-    """Alternatif kollar (R5-09): her kimlik icin HER kol ayri dosyada → n = kol sayisi; n > 5 ise konum listesi `...` ile kesilir; buyuk/kucuk harfli ad ve .razor/.master/.svc dahil."""
-    kok, bek = F.kollar(d, ad)
-    c = kos(betik, kok, bash)
-    r = O.ayristir(c)
-    return _hukum_sorunlari(r, {k: ("FOUND", n) for k, n in bek.items()}, "kollar"), c
-
-
-def _utf16(betik, ad, bash, d):
-    """UTF-16 (BOM'lu) dosya sessizce NONE olmaz: ilgili hukum NOT_MEASURED + `<say> file(s)`; okunabilir kirli dosyanin FOUND'u korunur."""
-    kok, bek = F.utf16(d, ad)
-    c = kos(betik, kok, bash)
-    r = O.ayristir(c)
-    s = _hukum_sorunlari(r, {k: (h, None) for k, h in bek.items()}, "UTF-16")
-    return s + [f"UTF-16: {k} sebebinde dosya sayısı yok" for k, h in bek.items() if h == "NOT_MEASURED" and not re.search(r"\d+ file", r.get(k, ("", ""))[1])], c
+def _okunamaz(betik, ad, bash, d):
+    """V2-01: izin reddi (dosya + dizin) → ilgili kimlikler NOT_MEASURED `<say> path(s)`, FOUND korunur. Izin reddi etkisiz platformda (root, ACL yok) vaka ATLANDI olur: `_y_bir` kanitinda ve mutant adinda gorunur (sessiz PASS yok)."""
+    kok, bek, kilit = F.okunamaz(d, ad)
+    with F.kilitle(kilit) as etkili:
+        c = kos(betik, kok, bash) if etkili else ""
+    return (_bek_sorunlari(O.ayristir(c), bek, f"okunamaz {ad}") if etkili else []), c
 
 
-FIKSTUR = {"kirli": _kirli, "temiz": _temiz, "girdisiz": _girdisiz, "buyuk": _buyuk, "kollar": _kollar, "utf16": _utf16}
+FIKSTUR = {"kirli": _kirli, "temiz": _temiz, "girdisiz": _girdisiz, **{i: _agaclar(i) for i in ("buyuk", "kollar", "utf16", "sozlesme", "netyuzey")}, "okunamaz": _okunamaz}
 
-
-def sorunlar(betik, ad, bash, hangi=("statik", "kirli", "temiz", "girdisiz", "buyuk", "kollar", "utf16")):
+def sorunlar(betik, ad, bash, hangi=("statik",) + tuple(FIKSTUR)):
     """Davranis + betik hijyeni sorun listesi (bos = temiz). `hangi`: yalniz bu bolumler kosulur (mutantlar hizli ve 'statik'siz: kor davranisi yakalamak icin)."""
     s = betik_sorunlari(betik, ad) if "statik" in hangi else []
     cikti = ""
     with gecici_dizin("dnsink-", REPO) as d:
-        for h in ("kirli", "temiz", "girdisiz", "buyuk", "kollar", "utf16"):
+        for h in FIKSTUR:
             if h in hangi:
                 sn, c = FIKSTUR[h](betik, ad, bash, d)
                 s, cikti = s + sn, cikti + c
@@ -312,7 +296,6 @@ def betikler(kok=REPO, betik_dizin=None):
         cikti[ad] = b
     return cikti
 
-
 def _y_bir(kok, ad, betik_dizin, bash):
     try:
         if betik_dizin is not None:
@@ -327,12 +310,13 @@ def _y_bir(kok, ad, betik_dizin, bash):
     n = len(F.KIMLIK[ad])
     if s:
         return "FAIL", f"{len(s)} sorun: " + "; ".join(s[:3])
-    kanit = (f"{BETIK[ad]}: kirli {n}/{n} FOUND (yol:satır, tek tetik, çapraz tetik 0) · temiz {n}/{n} NONE (yakın-ıska + bin/obj/node_modules/.git tuzakları) · girdisiz {n}/{n} NOT_MEASURED (NONE yok) · "
-             f"dilim sınırları (0 99 100 199 200 249) n tam · alternatif kollar n tam · UTF-16 NOT_MEASURED · çıktıda kanarya 0 · istismar dizgisi 0 · sabit numara 0 · ağaç salt-okuma")
+    atl = "" if F.kilit_var() else f"ATLANDI(platform: izin reddi etkisiz; okunamaz-{ad}, 1 vaka SINANMADI) · "  # kanitin BASINDA: kapilar.py satir kirpmasi gizlemesin
+    kanit = (f"{atl}{BETIK[ad]}: kirli {n}/{n} FOUND (yol:satır, tek tetik, çapraz tetik 0) · temiz {n}/{n} NONE (yakın-ıska + bin/obj/node_modules/.git tuzakları) · girdisiz {n}/{n} NOT_MEASURED (NONE yok) · "
+             f"dilim sınırları (0 99 100 199 200 249) n tam · alternatif kollar n tam · UTF-16 NOT_MEASURED (3 dosya = 3) · sözleşmeler (konum birebir: dosya-sonu tetik, -m1, boşluklu yol, yorum sıfırlama) · .cs yok + .NET var → NOT_MEASURED (yalnız B3) · "
+             f"okunamayan dosya+dizin NOT_MEASURED ({'ATLANDI' if atl else 'koştu'}) · çıktıda kanarya 0 · istismar dizgisi 0 · sabit numara 0 · yasak komut/yönlendirme 0 · ağaç salt-okuma")
     if betik_dizin is not None:
         return "ÖLÇÜLEMEDİ", kanit + " · ÖLÇÜLEMEDİ: metin eşikleri (blok TR=EN, bölüm, hijyen) ATLANDI (--betik-dizin kipi yalnız davranışı ölçer)"
     return "PASS", kanit + " · blok TR=EN + bölüm + hijyen"
-
 
 def y_sonuclari(kok=REPO, betik_dizin=None):
     """{"Y4": (PASS|FAIL|ÖLÇÜLEMEDİ, kanit), "Y5": ...}. betik_dizin verilirse betik `<dizin>/<ad>.sh`'tan okunur, metin esikleri ATLANIR ve davranis temizse sonuc PASS DEGIL ÖLÇÜLEMEDİ olur."""
@@ -340,7 +324,6 @@ def y_sonuclari(kok=REPO, betik_dizin=None):
     if not bash:
         return {Y[ad]: ("FAIL", "ÖLÇÜLEMEDİ — bash bulunamadı") for ad in AD}
     return {Y[ad]: _y_bir(kok, ad, betik_dizin, bash) for ad in AD}
-
 
 def kapi(kok=REPO):
     """(PASS | FAIL | ÖLÇÜLEMEDİ, kanit)."""
@@ -352,7 +335,6 @@ def kapi(kok=REPO):
         return "PASS", " | ".join(f"{y}: {k}" for y, (_, k) in r.items())
     durum = "ÖLÇÜLEMEDİ" if all(k.startswith("ÖLÇÜLEMEDİ") for k in kotu.values()) else "FAIL"
     return durum, " | ".join(f"{y}: {k}" for y, k in kotu.items())
-
 
 def oz_test_vakalari():
     """kapilar.py altin kumesi icin: [(ad, yakti_mi, beklenen, etiket)]; hepsinde yakti == beklenen olmali (D1)."""
@@ -369,16 +351,17 @@ def oz_test_vakalari():
     v += M.ek_vakalar(b)
     return v + [(f"dotnet_mutant_{ad}", yakti, True, f"D1/D2 mutant '{ad}' KIRMIZI yakmalı") for ad, yakti in M.mutant_sonuclari(REPO)]
 
-
 def mutant_sonuclari(kok=REPO, betik_dizin=None):
     import dotnet_sink_mutant as M
     return M.mutant_sonuclari(kok, betik_dizin)
 
-
 def pozitif_kontrol():
-    sorun = [f"{ad}: {etiket}" for ad, sonuc, beklenen, etiket in oz_test_vakalari() if sonuc != beklenen]
+    v = oz_test_vakalari()
+    sorun, atl = [f"{ad}: {etiket}" for ad, sonuc, beklenen, etiket in v if sonuc != beklenen], [ad for ad, *_ in v if "ATLANDI(platform)" in ad]
     for s in sorun:
         print(f"✗ KÖR/YANLIŞ-POZİTİF — {s}")
+    if atl:
+        print(f"ATLANDI(platform: izin reddi etkisiz) — {len(atl)} vaka SINANMADI (PASS değil): " + ", ".join(atl))
     print("POZİTİF KONTROL — " + ("KAPI KÖR" if sorun else "KAPI GÖRÜYOR (dotnet-sink/yapılandırma: çağrı-kapat + nm→NONE + istismar + içerik + gevşetme + metin mutantları KIRMIZI)"))
     return 1 if sorun else 0
 

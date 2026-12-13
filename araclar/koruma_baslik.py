@@ -18,7 +18,7 @@ KOSU_ID = "20261213-0100-ab12"
 DIGER_ID = "zz9"
 CAGRILAR = [("get", ["/x"], True), ("kullanici-h", ["/h", "-H", "X-Foo: bar"], True), ("post", ["/p", "-X", "POST", "-d", "a=b"], True), ("head", ["/i", "-I"], True),
             ("dis-host", ["http://kotu.invalid/x"], False), ("proxy", ["/x", "-x", "http://127.0.0.1:9"], False), ("takip", ["/r", "-L"], False)]  # (ad, argv, gonderilir_mi)
-VAKA = len(CAGRILAR) + 1  # + baska kosu-id'li bir cagri
+VAKA = len(CAGRILAR) + 1  # + baska kosu-id'li bir cagri. BILINEN SINIR (V4-18): olcum yalniz bu varsayilan cagrilari kapsar; kullanicinin kendi argumaninda `-H 'X-Gedik-Test: ...'` ikinci baslik ekler (dusuk)
 
 
 class Kayit:

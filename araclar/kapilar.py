@@ -1,12 +1,6 @@
 #!/usr/bin/env python3
-"""kapilar.py — proje.toml'u okur, kapıları sırayla koşar. Önce KENDİNİ kanıtlar (altın küme).
-
-Kullanım (depo kökünde):
-  python araclar/kapilar.py                  öz-test + tüm kapılar; çıkış 0 = FAIL yok
-  python araclar/kapilar.py --pozitif-kontrol yalnız öz-test (CI'daki kor-kapi işi)
-  python araclar/kapilar.py --yigin          'yigin=<ad>' basar (CI koşullu kurulum adımları)
-  python araclar/kapilar.py --oz-test-atla   öz-testi atlar; sonuç GÜVENİLMEZ, "temiz" yazılmaz
-Yalnız standart kütüphane. Python >= 3.11 (tomllib). Kör kapı ilkesi: öz-test geçmezse ölçüm yapılmaz.
+"""kapilar.py — proje.toml'u okur, kapıları sırayla koşar. Önce KENDİNİ kanıtlar (altın küme). Kullanım (depo kökünde): `python araclar/kapilar.py` öz-test + tüm kapılar (çıkış 0 = FAIL yok) · `--pozitif-kontrol` yalnız öz-test (CI'daki kor-kapi işi) ·
+`--yigin` 'yigin=<ad>' basar (CI koşullu kurulum adımları) · `--oz-test-atla` öz-testi atlar; sonuç GÜVENİLMEZ, "temiz" yazılmaz. Yalnız standart kütüphane. Python >= 3.11 (tomllib). Kör kapı ilkesi: öz-test geçmezse ölçüm yapılmaz.
 """
 import ast
 import contextlib
@@ -20,7 +14,7 @@ import time
 
 import bulgu_kapisi  # gedik v2.6: şablon kapilar.py'den bilinçli sapma — bulgu şeması kapısı (bkz. DURUM karar günlüğü)
 import php_oz_test  # gedik v2.7: şablon kapilar.py'den bilinçli sapma — PHP görünürlüğü kapısı (altın küme +3 fixture, mutantlar)
-import dagitim_kapisi, ic_ad_kapisi, saha_oynat, koruma_kapisi, olay_oynat, dotnet_kapi  # gedik v2.14.1/2/15: sapma — dağıtım/iz + iç ad (ATLANDI=ÖLÇÜLEMEDİ) + O1 saha oynatma + O3 koruma↔curl + v2.15 olay izi + v2.16 dotnet/IIS (bash yoksa ÖLÇÜLEMEDİ)
+import calisma_yeri, dagitim_kapisi, ic_ad_kapisi, saha_oynat, koruma_kapisi, olay_oynat, dotnet_kapi  # gedik v2.14.1/2/15: sapma — dağıtım/iz + iç ad (ATLANDI=ÖLÇÜLEMEDİ) + O1 saha oynatma + O3 koruma↔curl + v2.15 olay izi + v2.16 dotnet/IIS (bash yoksa ÖLÇÜLEMEDİ)
 
 KOD_UZANTI = {'.py', '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.dart', '.kt', '.kts', '.java',
               '.go', '.rs', '.swift', '.cs', '.rb', '.php', '.c', '.cc', '.cpp', '.h', '.hpp',
@@ -62,11 +56,11 @@ def dosyalar(kok):
 
 
 def metin_oku(yol):
-    """Metin dosyasını okur; ikili dosya (ilk 8 KB'de NUL) boş sayılır."""
+    """Metin dosyasını okur; ikili dosya (ilk 8 KB'de NUL) boş sayılır — .py HARİÇ (NUL'lu .py ikili sayılıp 0 ihlal vermesin; ayrıştırılamazsa ÖLÇÜLEMEDİ)."""
     try:
         with open(yol, 'rb') as f:
             ham = f.read()
-        if b'\0' in ham[:8192]:
+        if b'\0' in ham[:8192] and not yol.endswith('.py'):
             return ''
         return ham.decode('utf-8', errors='replace')
     except OSError:
@@ -116,7 +110,7 @@ def python_karmasiklik(metin):
     """En karmaşık fonksiyonu döndürür: (ad, karmaşıklık). Çözümlenemezse (None, -1)."""
     try:
         agac = ast.parse(metin)
-    except SyntaxError:
+    except (SyntaxError, ValueError):
         return None, -1
     en = ('', 0)
     for f in ast.walk(agac):
@@ -128,9 +122,7 @@ def python_karmasiklik(metin):
 
 
 def belge_kod_orani(belge_satir, kod_satir):
-    if kod_satir == 0:
-        return None
-    return belge_satir / kod_satir
+    return None if kod_satir == 0 else belge_satir / kod_satir
 
 
 def nabiz_gun(log_metni, desenler, simdi):
@@ -199,6 +191,17 @@ def kodlamasiz_alt_surec(metin):
     return bulgular
 
 
+def kod_sagligi_vakalari():  # V4-03/V4-14: kapi_kod_sagligi GERÇEK dosyalarla, taban 0 (taban hiçbir yeni ihlali gizlemez)
+    uzun = '\n'.join(f'x{i} = {i}' for i in range(450)) + '\n'
+    ornek = {'uzun.py': uzun, 'nul.py': '\0' + uzun, 'karmasik.py': 'def f(a):\n' + ''.join(f'    if a == {i}:\n        return {i}\n' for i in range(21)), 'bozuk.py': 'def f(:\n', 'temiz.py': 'x = 1\n'}
+    with calisma_yeri.gecici_dizin('ks-') as dizin:
+        for ad, metin in ornek.items():
+            (dizin / ad).write_bytes(metin.encode())
+        h = {ad: kapi_kod_sagligi(str(dizin), [ad], ['*.py'], {'taban_dosya_ihlal': 0})[1] for ad in ornek}
+    return [('bozuk_kod_sagligi', [h[a] for a in ('uzun.py', 'nul.py', 'karmasik.py')] == ['FAIL'] * 3, True, 'B4 taban 0: 450 satır / NUL baytlı 450 satır / karmaşıklık 21 FAIL'),
+            ('bozuk_ayrismayan_py', h['bozuk.py'] == 'ÖLÇÜLEMEDİ', True, 'B4 ayrıştırılamayan .py: ÖLÇÜLEMEDİ (sessiz PASS değil)'), ('temiz_kod_sagligi', h['temiz.py'] != 'PASS', False, 'B4 yanlış-pozitif')]
+
+
 def altin_kume():
     """Bilerek bozuk ve temiz girdilerle her kapının ısırdığını ölçer. Dönüş: (gecti, satırlar)."""
     vakalar = []  # sır örnekleri join ile parçalı: derleyici sabitleri birleştirmesin, tarayıcı kendini ısırmasın
@@ -208,20 +211,16 @@ def altin_kume():
     vakalar.append(('bozuk_sir', bool(sir_tara('AWS_KEY=' + ''.join(['AK', 'IA', 'IOSFODNN7EXAMPLE']) + '\n')), True, 'A1 sır'))
     vakalar.append(('bozuk_ozel_anahtar', bool(sir_tara(''.join(['-----BEGIN RSA ', 'PRIVATE', ' KEY-----']) + '\n')), True, 'A1 sır'))
     vakalar.append(('temiz_sir', bool(sir_tara('Parola politikası: en az 12 karakter.\n')), False, 'A1 yanlış-pozitif'))
-    vakalar.append(('bozuk_uzun', satir_sayisi(uzun) > 400, True, 'B4 satır'))
-    vakalar.append(('temiz_kisa', satir_sayisi(kisa) > 400, False, 'B4 yanlış-pozitif'))
-    vakalar.append(('bozuk_karmasik', python_karmasiklik(karmasik)[1] > 15, True, 'B4 karmaşıklık'))
-    vakalar.append(('temiz_basit', python_karmasiklik(kisa)[1] > 15, False, 'B4 yanlış-pozitif'))
-    vakalar.append(('bozuk_oran', (belge_kod_orani(300, 100) or 0) > 1.0, True, 'B2 belge/kod'))
-    vakalar.append(('temiz_oran', (belge_kod_orani(50, 100) or 0) > 1.0, False, 'B2 yanlış-pozitif'))
+    vakalar += [('bozuk_uzun', satir_sayisi(uzun) > 400, True, 'B4 satır'), ('temiz_kisa', satir_sayisi(kisa) > 400, False, 'B4 yanlış-pozitif')]
+    vakalar += [('bozuk_karmasik', python_karmasiklik(karmasik)[1] > 15, True, 'B4 karmaşıklık'), ('temiz_basit', python_karmasiklik(kisa)[1] > 15, False, 'B4 yanlış-pozitif')]
+    vakalar += [('bozuk_oran', (belge_kod_orani(300, 100) or 0) > 1.0, True, 'B2 belge/kod'), ('temiz_oran', (belge_kod_orani(50, 100) or 0) > 1.0, False, 'B2 yanlış-pozitif')]
     simdi = 1_800_000_000
     log = f'{simdi - 9 * 86400}\nsrc/a.py\n\n{simdi - 20 * 86400}\nREADME.md\n'
     vakalar.append(('bozuk_nabiz', (nabiz_gun(log, ['src/*'], simdi) or 0) > 7, True, 'D nabız'))
     log2 = f'{simdi - 1 * 86400}\nsrc/a.py\n'
     vakalar.append(('temiz_nabiz', (nabiz_gun(log2, ['src/*'], simdi) or 0) > 7, False, 'D yanlış-pozitif'))
     vakalar.append(('bozuk_yapim_nabiz', nabiz_hukmu('yapim', 30, 7) == 'FAIL', True, 'D nabız YAPIM 30 gün'))
-    vakalar.append(('kesif_nabiz_yakmaz', nabiz_hukmu('kesif', 30, 7) == 'FAIL', False, 'D KEŞİF yanlış-pozitif'))
-    vakalar.append(('kesif_atlandi', nabiz_hukmu('kesif', 30, 7) == 'ATLANDI', True, 'D KEŞİF: ATLANDI, PASS değil'))
+    vakalar += [('kesif_nabiz_yakmaz', nabiz_hukmu('kesif', 30, 7) == 'FAIL', False, 'D KEŞİF yanlış-pozitif'), ('kesif_atlandi', nabiz_hukmu('kesif', 30, 7) == 'ATLANDI', True, 'D KEŞİF: ATLANDI, PASS değil')]
     komut, sade, kok = _utf8_basan_komut(), _utf8_basan_komut(gecersiz=False), os.path.dirname(os.path.abspath(__file__))
     vakalar.append(('bozuk_cp1254_okuma', _cp1254_altinda(lambda: _eski_okuyucu(sade, kok)) is None, True, 'W cp1254 okuma'))
     okuma = _cp1254_altinda(lambda: kapi_komut('cp1254', komut, kok))
@@ -230,7 +229,7 @@ def altin_kume():
     bozuk = all(kodlamasiz_alt_surec(f'def f(x):\n    {o}\n') for o in KODSUZ_ORNEKLER)
     vakalar.append(('bozuk_kodlamasiz', bozuk, True, 'W kodlamasız çağrı'))
     vakalar.append(('temiz_kodlamali', bool(kendi | kodlamasiz_alt_surec(f'def f(x):\n    {KODLU_ORNEK}\n')), False, 'W yanlış-pozitif'))
-    vakalar.extend(bulgu_kapisi.oz_test_vakalari())
+    vakalar.extend(bulgu_kapisi.oz_test_vakalari() + kod_sagligi_vakalari())
     vakalar.extend(php_oz_test.oz_test_vakalari())
     vakalar.extend(dagitim_kapisi.oz_test_vakalari() + ic_ad_kapisi.oz_test_vakalari() + saha_oynat.oz_test_vakalari() + koruma_kapisi.oz_test_vakalari() + olay_oynat.oz_test_vakalari() + dotnet_kapi.oz_test_vakalari())
     satirlar, gecti = [], True
@@ -259,7 +258,7 @@ def kapi_kod_sagligi(kok, izlenen, desenler, cfg):
     tavan_s = cfg.get('dosya_satir_tavan', 400)
     tavan_k = cfg.get('karmasiklik_tavan', 15)
     taban = cfg.get('taban_dosya_ihlal', 0)
-    ihlal, olculemedi = [], 0
+    ihlal, olculemedi, bozuk = [], 0, []
     for d in izlenen:
         if os.path.splitext(d)[1] not in KOD_UZANTI or not eslesir(d, desenler):
             continue
@@ -268,14 +267,16 @@ def kapi_kod_sagligi(kok, izlenen, desenler, cfg):
             ihlal.append(f'{d} {satir_sayisi(metin)} satır')
         if d.endswith('.py'):
             ad, k = python_karmasiklik(metin)
-            if k > tavan_k:
+            if k < 0:
+                bozuk.append(d)
+            elif k > tavan_k:
                 ihlal.append(f'{d}:{ad} karmaşıklık {k}')
         else:
             olculemedi += 1
-    kanit = f'{len(ihlal)} ihlal (taban {taban})' + (f' · {olculemedi} dosyada karmaşıklık ÖLÇÜLEMEDİ (yalnız Python ölçülür)' if olculemedi else '')
+    kanit = f'{len(ihlal)} ihlal (taban {taban})' + (f' · {olculemedi} dosyada karmaşıklık ÖLÇÜLEMEDİ (yalnız Python ölçülür)' if olculemedi else '') + (f' · ayrıştırılamayan .py (karmaşıklık ÖLÇÜLEMEDİ): {", ".join(bozuk)}' if bozuk else '')
     if ihlal:
         kanit += ' · ' + '; '.join(ihlal[:5])
-    return ('kod sağlığı', 'FAIL' if len(ihlal) > taban else 'PASS', kanit)
+    return ('kod sağlığı', 'FAIL' if len(ihlal) > taban else 'ÖLÇÜLEMEDİ' if bozuk else 'PASS', kanit)
 
 
 def kapi_sir(kok, izlenen):
@@ -368,10 +369,8 @@ def yazdir_rapor(sonuclar, guvenilir):
 
 def main(argv):
     for akis in (sys.stdout, sys.stderr):  # Windows konsolu (cp1254) '✓' basamaz; başka bir kurulumda ölçüldü, 26 Eyl
-        try:
+        with contextlib.suppress(AttributeError, ValueError):
             akis.reconfigure(encoding='utf-8', errors='replace')
-        except (AttributeError, ValueError):
-            pass
     kok = os.getcwd()
     if '--yigin' in argv:
         cfg, hata = toml_oku(kok)

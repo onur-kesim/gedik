@@ -160,7 +160,7 @@ tarayıcı yoksa "güncel yamalı sürümle karşılaştırma ÖLÇÜLMEDİ" yaz
 **Rapor bloğu (v2.8.0).** PHP bulgusu serbest metin değil, `SKILL.md` ŞERİT B'deki SABİT ALANLI bloktur (`### PHP çalışma zamanı`). Mekanik kapı `php_kapisi.py` her alanı `php_olc` ölçümüyle birebir karşılaştırır: T2 PHP, sürüm+`dosya:satır` (gerçek kaynak; büyük/küçük harf dahil), yama düzeyi, EOL, composer audit (sayı ya da ölçülemedi+sebep ya da uygulanmaz), imaj taraması biçimi. Kapının DOĞRULAYAMADIĞI: (1) sayıların (composer N, tarayıcı N) gerçekliği; (2) `ÖLÇÜLEMEDİ (<sebep>)` / `UYGULANMAZ (<sebep>)` sebep metninin içeriği (yalnız ≥ 3 karakter); (3) serbest metnin tamamı — yalnız `PHP x.y … dosya:satır` kalıbı denetlenir (kaynaksız sürüm, "Dockerfile satır 2", `php` sözcüksüz satır, kısıt sözcüğü geçen satır kaçar; tarayıcı sözcüğü geçen satırda yalnız sürüm muaftır, `dosya:satır` gerçek olmalı; blok dışı alan-etiketli satırlar da bu kalıba girer ama alan DEĞERİ çelişkisi — ör. bölge dışı `EOL: DESTEKLENEN` — denetlenmez). Blok bölgesi: başlıktan ilk boş satıra kadar; bölgenin TÜM satırlarında "temiz/güvenli/risk yok" yasak; altındaki "Notlar:" alan sayılmaz; `T2 PHP` kanıtı hedefte var olan ve en az bir PHP imza dosyası içeren dosya/dizin listesi olmalı.
 
 İsteğe bağlı mekanik denetim: `python -B <araclar-yolu>/php_kapisi.py --hedef <dizin> --rapor <rapor.md>` (`<araclar-yolu>`: `kanit-ve-rapor.md` §4.1).
-Çıkış kodları: 0 PASS · 1 FAIL · 2 kullanım hatası · 3 ÖLÇÜLEMEDİ (rapor okunamadı; ya da PHP imzası yok ama `_calisma`/`venv`/`.venv`/`.svn` altında PHP imzası var ya da tarama 20000 dosyada kesildi: "PHP yok" DENMEZ, PASS sayılmaz). `node_modules`, `vendor`, `.git` ve `__pycache__` taranmaz (sınır). Kopya adlı `.htaccess` (`.htaccess.bak`, `.htaccess.old` gibi) yalnız ipucudur (`kopya_surumleri`): sürüm ve EOL hükmünü etkin kaynak verir; etkin kaynak yoksa sürüm ÖLÇÜLEMEDİ kalır.
+Çıkış kodları: 0 PASS · 1 FAIL · 2 kullanım hatası · 3 ÖLÇÜLEMEDİ (rapor okunamadı; ya da PHP imzası yok ama `_calisma`/`venv`/`.venv`/`.svn` altında PHP imzası var ya da tarama 20000 dosyada kesildi: "PHP yok" DENMEZ, PASS sayılmaz). `node_modules`, `vendor`, `.git` ve `__pycache__` taranmaz (sınır). Kopya adlı `.htaccess` (`.htaccess.bak`, `.htaccess.old` gibi) yalnız ipucudur (`kopya_surumleri`): sürüm ve EOL hükmünü etkin kaynak verir; etkin kaynak yoksa sürüm ÖLÇÜLEMEDİ kalır. Taranmasını istemediğin dizini ADIYLA dışla: `--haric <ad>` (her derinlikte, tekrarlanabilir; yol değil ad); atlanan dizinler çıktıda `excluded: <ad>=<n>, …` satırında yazılır, sessiz değildir.
 
 ### 2.2 .NET projesi: çalışma zamanı ve paket denetimi (v2.16.0)
 
@@ -184,17 +184,17 @@ Yama düzeyi depodan ÖLÇÜLEMEDİ: sunucuda `System.Web.dll` sürümü ve yeni
 
 Bu bölüm, örnek olarak NemesIIS adıyla anılan olayın temsil ettiği SINIFIN ön koşullarını klasik ASP.NET (`System.Web`) kaynak ağacında ölçer; olayı ya da bir yamanın uygulandığını DOĞRULAMAZ. **Sabit CVE/KB/derleme numarası ve etkilenen sürüm tablosu YOK:** sürüm kapsamı ve yama için üreticinin advisory'sine bakılır, rapora numara yazılmaz.
 
-ASP.NET Core ve .NET 5+ bu sınıftan etkilenmez; klasik ASP.NET ile Core ayrımı ölçülmeden hüküm yazılmaz. Bu, uygulamanın çalışma zamanı içindir: aynı IIS sunucusunda klasik bir bileşen yüklüyse sunucu etkilenebilir; bu yüzden `NOT_APPLICABLE` "uygulama bu sınıfın dışında" demektir, "sunucu sınıfın dışında" DEMEK DEĞİLDİR (sunucu düzeyi `server-level` satırında ÖLÇÜLEMEDİ kalır). Girdi `ROOT` ile `FAMILY`'dir (`FAMILY` = `dotnet-triyaj.sh`'ın `family:` satırı, T2a): `aspnet-core` ise altı denetim `NOT_APPLICABLE` yazar (Core için `OPEN`/`REDUCED`/`FOUND`/`NONE` satırı yazılamaz), `static-iis` ise yalnız `compile-surface` ölçülür, `mixed` ya da `NOT_MEASURED` ise yedisi de ÖLÇÜLEMEDİ yazar (proje klasörü başına ayrı koş).
+ASP.NET Core ve .NET 5+ bu sınıftan etkilenmez; klasik ASP.NET ile Core ayrımı ölçülmeden hüküm yazılmaz. Bu, uygulamanın çalışma zamanı içindir: aynı IIS sunucusunda klasik bir bileşen yüklüyse sunucu etkilenebilir; bu yüzden `NOT_APPLICABLE` "uygulama bu sınıfın dışında" demektir, "sunucu sınıfın dışında" DEMEK DEĞİLDİR (sunucu düzeyi `server-level` satırında ÖLÇÜLEMEDİ kalır). Girdi `ROOT` ile `FAMILY`'dir (`FAMILY` = `dotnet-triyaj.sh`'ın `family:` satırı, T2a): §2.2.1 betiği dört ailenin hepsinde koşar: `aspnet-core` ise altı denetim `NOT_APPLICABLE` yazar (Core için `OPEN`/`REDUCED`/`FOUND`/`NONE` satırı yazılamaz) ve `server-level` ÖLÇÜLEMEDİ kalır, `static-iis` ise yalnız `compile-surface` ölçülür, `classic-aspnet` ise yedisi de ölçülür; `mixed` ise betik proje klasörü başına, klasörün kendi `family:` değeriyle koşar (`mixed` ya da `NOT_MEASURED` değeriyle koşarsa yedisi de ÖLÇÜLEMEDİ yazar).
 
 Betik (salt-okuma; yalnız `yol:satır` basar, dosya gövdesini ve `machineKey`/bağlantı dizesi değerini BASMAZ; `ROOT` ve `FAMILY` aynı Bash çağrısında verilir):
 
 ```bash
-# dotnet-onkosul.sh: READ-ONLY precondition check for the classic ASP.NET (System.Web) legacy-path-handling class; one line per check, evidence is path:line only (never a file body or a secret value)
-# set before running (same Bash call): ROOT=<site or repository root>  FAMILY=<the family line of dotnet-triyaj.sh: classic-aspnet | aspnet-core | static-iis | mixed | NOT_MEASURED>
-(   # sub-shell: nothing leaks out; the caller's set -e / -u cannot stop it
+# dotnet-onkosul.sh: READ-ONLY precondition check for the classic ASP.NET (System.Web) legacy-path-handling class; one line per check, evidence is path:line only (never file bodies or secrets)
+# set before running (same Bash call): ROOT=<site or repository root>  FAMILY=<the family: line of dotnet-triyaj.sh>
+(   # sub-shell: nothing leaks out; caller's set -e / -u cannot stop it
 set +eu; export LC_ALL=C
 nm() { printf '%s: NOT_MEASURED %s\n' "$1" "$2"; }
-FAMILY=${FAMILY:-}; FAMILY=${FAMILY#family: }; FAMILY=${FAMILY%% *}   # the whole family line of dotnet-triyaj.sh is accepted too
+FAMILY=${FAMILY:-}; FAMILY=${FAMILY#family: }; FAMILY=${FAMILY%% *}   # the whole family: line is accepted
 W=""; [ -d "${ROOT:-}" ] && cd -- "$ROOT" || W="ROOT is not a directory"
 [ -n "$W" ] || { FA=$(find . -mindepth 1 \( -type d \( -iname bin -o -iname obj -o -iname node_modules -o -iname .git \) -prune \) -o -type f -print 2>&1)
   UE=$(printf '%s\n' "$FA" | grep -ac '^find:'); FL=$(printf '%s\n' "$FA" | grep -a '^\./' | sed 's|^\./||' | sort); [ -n "$FL" ] || W="ROOT holds no readable files"; }
@@ -203,7 +203,7 @@ WCS=$(printf '%s\n' "$FL" | grep -aiE '(^|/)web\.config$'); W1=$(printf '%s\n' "
 sc() { case "$(head -c2 "$1" | od -An -tx1 | tr -d ' \n')" in fffe|feff) iconv -f UTF-16 -t UTF-8 "$1" ;; *) cat "$1" ;; esac 2>/dev/null; }
 REC=$(printf '%s\n' "$WCS" | while IFS= read -r f; do [ -n "$f" ] || continue; [ -r "$f" ] || { printf 'un\t%s\t-\n' "$f"; continue; }
   sc "$f" | awk -v W="$f" '
-function strip(s,  o, i) { o = ""; while (s != "") {   # a commented-out element is not configuration
+function strip(s,  o, i) { o = ""; while (s != "") {   # comments dropped
     if (c) { i = index(s, "-->"); if (!i) return o; s = substr(s, i + 3); c = 0 }
     else { i = index(s, "<!--"); if (!i) return o s; o = o substr(s, 1, i - 1); s = substr(s, i + 4); c = 1 } } return o }
 function val(s, k,  r) { if (!match(s, k "[ ]*=[ ]*.[a-z0-9.]+")) return ""; r = substr(s, RSTART, RLENGTH); sub(/.*=[ ]*./, "", r); return r }
@@ -211,37 +211,37 @@ BEGIN { OFS = "\t" }
 { n = split(strip(tolower($0)), g, "<")   # one segment per element
   for (j = 1; j <= n; j++) { t = g[j]
     if (j > 1) { e = ""; if (t ~ "^httpruntime([ \t/>]|$)") e = "hr"; else if (t ~ "^compilation([ \t/>]|$)") e = "co"; else if (t ~ "^sessionstate([ \t/>]|$)") e = "ck" }
-    if ((e == "hr" || e == "co") && (v = val(t, "targetframework")) != "") print e, W ":" NR, v
+    if ((e == "hr" || e == "co") && index(t, "targetframework")) print e, W ":" NR, ((v = val(t, "targetframework")) != "" ? v : "?")   # no number: bad
     if (e == "ck" && (v = val(t, "cookieless")) ~ /^(true|useuri|autodetect|usedeviceprofile)$/) print "ck", W ":" NR, v
     if (match(t, "uselegacypathhandling")) { u = substr(t, RSTART); print "sw", W ":" NR, (match(u, "true|false") ? substr(u, RSTART, RLENGTH) : "unparsed") }
     if (index(t, ">")) e = "" } }'; done)
-UN=$(( $(printf '%s\n' "$REC" | grep -ac '^un') + UE ))   # unreadable files and directories: absence is then not proof
-# lowest targetFramework per kind (hr httpRuntime, co compilation): old < 4.6.2 <= new; bad = not a version number
+UN=$(( $(printf '%s\n' "$REC" | grep -ac '^un') + UE ))   # unreadable files/dirs: absence is not proof
+# lowest per kind (hr httpRuntime, co compilation): old < 4.6.2 <= new; bad = not a number
 low() { printf '%s\n' "$REC" | awk -F'\t' -v K="$1" -v T=4.6.2 'function num(x,  p) { split(x, p, "."); return p[1] * 10000 + p[2] * 100 + p[3] }
   $1 == K { if ($3 !~ /^[0-9]+([.][0-9]+)*$/) u = $2; else if (!s || num($3) < m) { m = num($3); s = $2; v = $3 } }
-  END { if (s) print (m < num(T) ? "old" : "new") "\t" s "\t" v; else if (u) print "bad\t" u "\t-" }'; }
+  END { if (s && (!u || m < num(T))) print (m < num(T) ? "old" : "new") "\t" s "\t" v; else if (u) print "bad\t" u "\t-" }'; }
 IFS=$'\t' read -r HK HP HV <<<"$(low hr)"; IFS=$'\t' read -r CK CP CV <<<"$(low co)"
 [ "$CK" = bad ] && { [ -z "$HK" ] && HK=bad HP=$CP; CK=; }
 rec() { R=$(printf '%s\n' "$REC" | awk -F'\t' -v K="$1" -v X="${2:-}" '$1 == K && (X == "" || $3 == X) { print $2 "\t" $3; exit }'); RP=${R%%$'\t'*}; RV=${R#*$'\t'}; [ -n "$R" ]; }
-ua() { [ "$UN" -gt 0 ] && nm "$1" "$UN path(s) unreadable: absence is not proof"; }
-skip() { case "$FAMILY" in   # 2nd argument w = the check reads web.config
-    classic-aspnet) [ "${2:-}" = w ] && [ -z "$WCS" ] && { ua "$1" || nm "$1" "no web.config under ROOT, nothing to read"; } ;;
-    aspnet-core) printf '%s: NOT_APPLICABLE the Core / .NET 5+ application runtime is outside this class (the server level stays with server-level)\n' "$1" ;;
-    static-iis) [ "$1" = compile-surface ] && return 1; printf '%s: NOT_APPLICABLE static-only IIS site has no ASP.NET code (the server level stays with server-level)\n' "$1" ;;
-    *) nm "$1" "family is '${FAMILY:-unset}': no verdict before one family is measured (dotnet-triyaj.sh; per project folder if mixed)" ;;
+ua() { [ "$UN" -gt 0 ] && nm "$1" "$UN path(s) unreadable: an unread file may differ"; }   # every verdict except OPEN needs all files readable
+skip() { case "$FAMILY" in   # 2nd arg w = reads web.config
+    classic-aspnet) [ "${2:-}" = w ] && [ -z "$WCS" ] && { ua "$1" || nm "$1" "no web.config under ROOT"; } ;;
+    aspnet-core) printf '%s: NOT_APPLICABLE the Core / .NET 5+ application runtime is outside this class (server level: see server-level)\n' "$1" ;;
+    static-iis) [ "$1" = compile-surface ] && return 1; printf '%s: NOT_APPLICABLE static-only IIS site has no ASP.NET code (server level: see server-level)\n' "$1" ;;
+    *) nm "$1" "family is '${FAMILY:-unset}': no verdict before one family is measured (per project folder if mixed)" ;;
   esac; }
 c_target_framework() { skip target-framework w && return
   if [ "$HK" = bad ]; then nm target-framework "targetFramework at $HP is not a plain version number"
-  elif [ -n "$HK$CK" ]; then echo "target-framework: FOUND ${HK:+$HP httpRuntime targetFramework=$HV}${HK:+${CK:+; }}${CK:+$CP compilation targetFramework=$CV}"
+  elif [ -n "$HK$CK" ]; then ua target-framework || echo "target-framework: FOUND ${HK:+$HP httpRuntime targetFramework=$HV}${HK:+${CK:+; }}${CK:+$CP compilation targetFramework=$CV}"
   else ua target-framework || echo "target-framework: NONE $W1 has no httpRuntime or compilation targetFramework"; fi; }
 c_legacy_path_handling() { skip legacy-path-handling w && return
   X=$HK; XP=$HP; XV=$HV; XN="httpRuntime"; [ -z "$HK" ] && { X=$CK; XP=$CP; XV=$CV; XN="compilation (httpRuntime is absent)"; }
   if rec sw true; then echo "legacy-path-handling: OPEN $RP switch UseLegacyPathHandling=true (old handling forced on)"
   elif rec sw unparsed; then nm legacy-path-handling "switch value at $RP is not on that line: read by hand"
-  elif rec sw false; then echo "legacy-path-handling: REDUCED $RP switch UseLegacyPathHandling=false (risk reduced, not removed)"
+  elif rec sw false; then ua legacy-path-handling || echo "legacy-path-handling: REDUCED $RP switch UseLegacyPathHandling=false (risk reduced, not removed)"
   else case "$X" in
-    old) echo "legacy-path-handling: OPEN $XP $XN targetFramework=$XV is below 4.6.2 (the old path handling precondition holds)" ;;
-    new) echo "legacy-path-handling: REDUCED $XP $XN targetFramework=$XV is 4.6.2 or newer (risk reduced, not removed)" ;;
+    old) echo "legacy-path-handling: OPEN $XP $XN targetFramework=$XV is below 4.6.2 (old path handling precondition holds)" ;;
+    new) ua legacy-path-handling || echo "legacy-path-handling: REDUCED $XP $XN targetFramework=$XV is 4.6.2 or newer (risk reduced, not removed)" ;;
     bad) nm legacy-path-handling "targetFramework at $XP is not a plain version number" ;;
     *) ua legacy-path-handling || echo "legacy-path-handling: OPEN $W1 httpRuntime and compilation targetFramework absent (treated as below 4.6.2; no version line: needs validation)" ;;
   esac; fi; }
@@ -249,14 +249,14 @@ c_legacy_switch() { skip legacy-switch w && return
   if rec sw; then echo "legacy-switch: FOUND $RP value=$RV"; else ua legacy-switch || echo "legacy-switch: NONE $W1 has no UseLegacyPathHandling switch"; fi; }
 c_compile_surface() { skip compile-surface && return
   S=$(printf '%s\n' "$FL" | grep -aiE '\.(aspx|ascx|ashx|asmx|master|svc|cshtml|vbhtml)$|(^|/)(app_code/|global\.asax$)'); n=$(printf '%s' "$S" | grep -ac .)
-  if [ "$n" -gt 0 ]; then echo "compile-surface: FOUND $n file(s) ASP.NET compiles at run time (aspx, ashx, asmx, cshtml, App_Code, ...), first: $(printf '%s\n' "$S" | head -1)"
-  else ua compile-surface || echo "compile-surface: NONE 0 files of the run-time compiled types"; fi; }
+  if [ "$n" -gt 0 ]; then echo "compile-surface: FOUND $n file(s) compiled at run time (aspx, ashx, asmx, cshtml, App_Code, ...), first: $(printf '%s\n' "$S" | head -1)"
+  else ua compile-surface || echo "compile-surface: NONE 0 run-time compiled files"; fi; }
 c_precompiled() { skip precompiled && return
   P=$(printf '%s\n' "$FL" | grep -aiE '(^|/)precompiledapp\.config$' | head -1)
   if [ -n "$P" ]; then echo "precompiled: FOUND $P precompiled does NOT clear the server (its default site stays reachable)"; else ua precompiled || echo "precompiled: NONE no PrecompiledApp.config"; fi; }
 c_cookieless_session() { skip cookieless-session w && return
   if rec ck; then echo "cookieless-session: FOUND $RP sessionState cookieless=$RV"; else ua cookieless-session || echo "cookieless-session: NONE $W1 sessionState cookieless is UseCookies or absent"; fi; }
-c_server_level() { nm server-level "System.Web.dll version and restart state live on the server, not in the repository; Get-HotFix alone is not proof: read the vendor advisory"; }
+c_server_level() { nm server-level "System.Web.dll version and restart state live on the server, not in the repository; Get-HotFix alone is not proof"; }
 c_target_framework
 c_legacy_path_handling
 c_legacy_switch
@@ -267,10 +267,10 @@ c_server_level
 )
 ```
 
-Her satır `<kimlik>: <HÜKÜM> <ayrıntı>`; Türkçe raporda `FOUND` / `NONE` / `OPEN` / `REDUCED` / `NOT_APPLICABLE` / `NOT_MEASURED` etiketleri `BULUNDU` / `YOK` / `AÇIK` / `AZALTILMIŞ` / `UYGULANMAZ` / `ÖLÇÜLEMEDİ — sebep` olur. `FOUND`, `OPEN` ve `REDUCED` satırı `yol:satır` taşır (yokluk kanıtında yalnız dosya yolu). Okunamayan dosya ya da dizin varsa yokluk hükmü (`NONE`) yerine `NOT_MEASURED` yazılır (sebepte sayı); UTF-16 (BOM'lu) `web.config` çözülerek okunur, XML yorumları yok sayılır, tek satıra sıkıştırılmış iki öğe ayrı ayrı okunur. Kimlikler:
-- `target-framework` — `httpRuntime` ve `compilation` `targetFramework` değerleri ve konumları, ikisi de `yol:satır` ile (birden çok `web.config` varsa her türün EN DÜŞÜK değeri kazanır); ikisi de yoksa NONE
-- `legacy-path-handling` — **OPEN** (eski yol işleme AÇIK): `httpRuntime` `targetFramework` (yoksa ASP.NET'in yerine kullandığı `compilation` değeri; satır "compilation" yazar) `4.6.2`'nin altında, ya da `UseLegacyPathHandling=true`; **REDUCED** (risk AZALIR, kalkmaz): `4.6.2` ya da üstü ya da anahtar `false`. İkisi de yoksa değer `4.6.2` altı sayılır ve satır sürüm satırı taşımaz: `OPEN` ama `needs_validation` (aşağıda); sayı olmayan değer ya da başka satıra bölünmüş anahtar değeri ÖLÇÜLEMEDİ yazar. "Kapalı", "yamalı" ya da "güvenli" hiçbir durumda yazılmaz
-- `legacy-switch` — `Switch.System.IO.UseLegacyPathHandling` anahtarının (`appSettings` ya da `AppContextSwitchOverrides`) değeri ve konumu
+Her satır `<kimlik>: <HÜKÜM> <ayrıntı>`; Türkçe raporda `FOUND` / `NONE` / `OPEN` / `REDUCED` / `NOT_APPLICABLE` / `NOT_MEASURED` etiketleri `BULUNDU` / `YOK` / `AÇIK` / `AZALTILMIŞ` / `UYGULANMAZ` / `ÖLÇÜLEMEDİ — sebep` olur. `FOUND`, `OPEN` ve `REDUCED` satırı `yol:satır` taşır (yokluk kanıtında yalnız dosya yolu). Okunamayan dosya ya da dizin varsa yokluk hükmü (`NONE`) yerine `NOT_MEASURED` yazılır (sebepte sayı); UTF-16 (BOM'lu) `web.config` çözülerek okunur, XML yorumları yok sayılır, tek satıra sıkıştırılmış iki öğe ayrı ayrı okunur; `dotnet-triyaj.sh` ile aynı okuma sınırları geçerlidir (T2a: sembolik bağ izlenmez, `-` ile başlayan ad, BOM'suz UTF-16); `Web.Release.config` ve `Web.Debug.config` dönüşümleri OKUNMAZ: yayın dönüşümü `httpRuntime`'ı ya da anahtarı değiştirebilir, hüküm kaynak `web.config` içindir (dönüşüm ölçülmedi). Kimlikler:
+- `target-framework` — `httpRuntime` ve `compilation` `targetFramework` değerleri ve konumları, ikisi de `yol:satır` ile (birden çok `web.config` varsa her türün EN DÜŞÜK değeri kazanır); ikisi de yoksa NONE; okunamayan `web.config` varsa en düşük değer kanıtlanamaz: `FOUND` yerine ÖLÇÜLEMEDİ
+- `legacy-path-handling` — **OPEN** (eski yol işleme AÇIK): `httpRuntime` `targetFramework` (yoksa ASP.NET'in yerine kullandığı `compilation` değeri; satır "compilation" yazar) `4.6.2`'nin altında, ya da `UseLegacyPathHandling=true`; **REDUCED** (risk AZALIR, kalkmaz): `4.6.2` ya da üstü ya da anahtar `false`. İkisi de yoksa değer `4.6.2` altı sayılır ve satır sürüm satırı taşımaz: `OPEN` ama `needs_validation` (aşağıda); sayı olmayan değer ya da başka satıra bölünmüş anahtar değeri ÖLÇÜLEMEDİ yazar; `targetFramework` özniteliği var ama düz sürüm numarası değilse (`$(Tf)`, boş değer, başında boşluk, `=` etrafında sekme) `NONE`/`REDUCED` yazılmaz, ÖLÇÜLEMEDİ yazılır; okunamayan bir `web.config` varsa `REDUCED` da ÖLÇÜLEMEDİ olur (okunmayan dosya daha düşük bir değer ya da `true` anahtarı taşıyabilir), yalnız `OPEN` kalır. "Kapalı", "yamalı" ya da "güvenli" hiçbir durumda yazılmaz
+- `legacy-switch` — `Switch.System.IO.UseLegacyPathHandling` anahtarının (`appSettings` ya da `AppContextSwitchOverrides`) değeri ve konumu; `value` özniteliği `key`'den ÖNCE yazılmışsa değer okunamaz (`NOT_MEASURED`, elle oku) ve anahtar adı başka bir değerin metninde geçiyorsa değer yanlış okunabilir (elle doğrula)
 - `compile-surface` — çalışma zamanında derlenen yüzey: `*.aspx`, `*.ascx`, `*.ashx`, `*.asmx`, `*.master`, `*.svc`, `*.cshtml`, `*.vbhtml`, `Global.asax` ve `App_Code/` dosya sayısı ile ilki
 - `precompiled` — `PrecompiledApp.config` var mı: `PrecompiledApp.config` varlığı sunucuyu temize ÇIKARMAZ
 - `cookieless-session` — `sessionState` `cookieless` açıksa (`true`, `UseUri`, `AutoDetect`, `UseDeviceProfile`) oturum kimliği URL yol bölümünde taşınır. `FOUND` bir YAPILANDIRMA bulgusudur (yol bölümünün sunucuda işlenip işlenmediği ÖLÇÜLEMEDİ); `NONE` yalnız "okunan `web.config` dosyalarında açık değil" demektir, "ön koşul yok" DEMEK DEĞİLDİR (kalıtılan ya da sunucu düzeyi ayar ölçülmedi). Yol bölümünün günlükteki izi IIS olay izi kipinde (`references/aktif-denetim.md` §4c) ayrı ölçülür
@@ -284,7 +284,7 @@ Bir .NET güncellemesi ile Windows toplu güncellemesi ayrıdır: biri ötekini 
 
 Bu sınıfta PoC ön koşul kanıtıdır (`dosya:satır` + sürüm satırı); istismar dizgisi yazılmaz. Hiçbir denetim canlı hedefe istek göndermez. Bu sınıfta uzun yol ya da Unicode kodlu yol denemesi HİÇBİR yerde yapılmaz: canlıda YASAK, yerel kopyada da; yerel kopyada yalnız `references/aktif-denetim.md` §4'te tanımlı ASP.NET yerel yoklamaları (GET) yapılır ve yalnız `yerel.sh` ile.
 
-**Rapor eşlemesi.** `OPEN` satırı "ön koşul MEVCUT" iddiasıyla bulgudur (`confirmed`; kanıt türü STATİK: `poc_girdi` = `dosya:satır`, `gozlenen` = sürüm satırı); "etkilenir" ya da "sömürülebilir" denmez ve şiddet ORTA'yı aşmaz. İSTİSNA: `legacy-path-handling` satırı sürüm satırı taşımıyorsa (`httpRuntime` ve `compilation` `targetFramework` ikisi de yok; satırda "needs validation" yazar) bulgu `needs_validation` olur, `confirmed` DEĞİL (`poc_girdi` yalnız `dosya`, `gozlenen` boş). `REDUCED` bulgu değildir: `Sertleştirme notları (bulgu değil)` bölümüne "risk azalır, kalkmaz" diye yazılır. `NOT_APPLICABLE` satırları tek satırla yazılır (`mimari-yok`), madde madde listelenmez; `NOT_MEASURED` satırları ile `server-level`, raporun ÖLÇÜLMEYENLER bölümüne ve JSON'da `kapsam` (`olculmedi`, `sebep`) satırına girer. `server-level` ÖLÇÜLEMEDİ iken karar `ÖNCE ÖLÇ` olur (PHP bölümündeki kuralla aynı).
+**Rapor eşlemesi.** `OPEN` satırı "ön koşul MEVCUT" iddiasıyla bulgudur (`confirmed`; kanıt türü STATİK: `poc_girdi` = `dosya:satır`, `gozlenen` = sürüm satırı); "etkilenir" ya da "sömürülebilir" denmez ve şiddet ORTA'yı aşmaz. İSTİSNA: `legacy-path-handling` satırı sürüm satırı taşımıyorsa (`httpRuntime` ve `compilation` `targetFramework` ikisi de yok; satırda "needs validation" yazar) bulgu `needs_validation` olur, `confirmed` DEĞİL (`poc_girdi` yalnız `dosya`, `gozlenen` boş). `REDUCED` bulgu değildir: `Sertleştirme notları (bulgu değil)` bölümüne "risk azalır, kalkmaz" diye yazılır. `NOT_APPLICABLE` satırları raporda tek satırla (`UYGULANMAZ`) yazılır, madde madde listelenmez; `NOT_MEASURED` satırları ile `server-level` raporun ÖLÇÜLMEYENLER bölümüne girer. JSON `kapsam` yüzey başına TEK satırdır (`araclar/bulgu_kapisi.py` yinelenen yüzeyi reddeder): yüzeyde herhangi bir `NOT_MEASURED` ya da `server-level` varsa tek `olculmedi` satırı yazılır ve `sebep` `NOT_APPLICABLE` sayısını da söyler (örnek: `server-level NOT_MEASURED; 6 NOT_APPLICABLE`); `mimari-yok` yalnız yüzeydeki HER denetim `NOT_APPLICABLE` iken yazılır, kimlik düzeyindeki `NOT_APPLICABLE` kapsam satırına değil yalnız rapor satırına gider. `aspnet-core` için §2.2.1 her koşuda altı `NOT_APPLICABLE` ve `server-level` `NOT_MEASURED` yazdığından yüzey `olculmedi` olur. `server-level` ÖLÇÜLEMEDİ iken karar `ÖNCE ÖLÇ` olur (PHP bölümündeki kuralla aynı); sunucuda `System.Web.dll` sürümü ve yeniden başlatma sonrası yüklü sürüm ölçülünce karar güncellenir.
 
 ---
 

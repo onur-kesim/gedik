@@ -214,7 +214,8 @@ def _dugum_ham(n, modul):
 
 def _ham_kullanimlar(agac):
     """[(satir, ne)]: tempfile'in ham gecici-dizin API'si. AST + TAKMA AD izleme: `import tempfile as tf`, `t = tempfile`, `from tempfile import X [as Y]` (ice aktarma KENDISI sorun),
-    `from tempfile import *`, `tempfile.X` (cagrilmasa da), `getattr(tempfile, 'X' | degisken)`, `__import__/import_module('tempfile')`, os.environ[TEMP|TMP|TMPDIR] / .get / os.getenv."""
+    `from tempfile import *`, `tempfile.X` (cagrilmasa da), `getattr(tempfile, 'X' | degisken)`, `__import__/import_module('tempfile')`, os.environ[TEMP|TMP|TMPDIR] / .get / os.getenv.
+    BILINEN SINIR (V4-16, olculdu: 32 dolayli denemenin 20'si kacti): `self.t = tempfile`, demet atama, walrus, `vars(tempfile)`, dinamik `import_module('temp' + 'file')`, exec/eval dizgesi, `sys.modules`, `expandvars('%TEMP%')`, '/tmp/x' dizgesi, `tempfile._get_default_tempdir` -> ham AST tarayici HEURISTIKTIR, kazara kullanimi yakalar, kasitli dolanmayi degil."""
     dugum = list(ast.walk(agac))
     modul = _tempfile_adlari(dugum)
     return sorted({x for n in dugum for x in _dugum_ham(n, modul)})
@@ -286,7 +287,18 @@ def _cy_olc(cy, ust):
         kok.mkdir()
         with ThreadPoolExecutor(8) as ex:
             list(ex.map(lambda i: is_(i, kok), range(32)))
-    return {"kilit": s["kilit"], "dizin_var": s["dizin_var"], "olusturdugunu_siler": not (k2 / "_calisma").exists(), "olani_silmez": (k3 / "_calisma").is_dir(),
+    k5 = ust / "k5"
+    (k5 / "a").mkdir(parents=True)
+    with cy.gecici_dizin("d-", k5 / "a" / ".."):  # `..` iceren kok
+        pass
+    cwd = os.getcwd()
+    os.chdir(k5)
+    try:
+        with cy.gecici_dizin("g-", "."):  # goreli kok: temizlik mutlak mkdtemp yoluyla eslesmeli
+            pass
+    finally:
+        os.chdir(cwd)
+    return {"kilit": s["kilit"], "dizin_var": s["dizin_var"], "yol_esitligi": sorted(x.name for x in k5.iterdir()) == ["a"], "olusturdugunu_siler": not (k2 / "_calisma").exists(), "olani_silmez": (k3 / "_calisma").is_dir(),
             "ic_ice": ic and not (k4 / "_calisma").exists(), "paralel_yarissiz": not hata}
 
 
@@ -313,10 +325,12 @@ def calisma_yeri_vakalari():
     """D1/D2 calisma_yeri.py: cok parcacikli yaris kapali (kilit), olusturdugunu siler, var olani SILMEZ; her biri kendi mutantiyla KIRMIZI (kilit yok · her yol 'ben' · temizlik yok)."""
     temiz, kilitsiz = _cy_kos(), _cy_kos(_KILIT=contextlib.nullcontext())
     benli, temizliksiz = _cy_kos(_BEN=_Her()), _cy_kos(_temizle=lambda taban: None)
+    eski_taban = _cy_kos(_taban=lambda kok: Path(kok if kok is not None else os.getcwd()) / "_calisma")  # v2.14.3 davranisi: goreli/`..` kok `_BEN`le eslesmez
     return [("cy_temiz", not all(temiz.values()), False, f"calisma_yeri: kilit + olusturdugunu siler + var olani silmez + ic ice + 8 parcacik yarissiz {sorted(temiz)}"),
             ("cy_mutant_kilit_yok", not kilitsiz["kilit"], True, "calisma_yeri mutantı: kilit yok → baska parcacigin temizligi mkdtemp arasina girer (kilit=False) KIRMIZI"),
             ("cy_mutant_her_yol_ben", not benli["olani_silmez"], True, "calisma_yeri mutantı: var olan _calisma da 'ben olusturdum' sayilir → silinir, KIRMIZI"),
-            ("cy_mutant_temizlik_yok", not temizliksiz["olusturdugunu_siler"], True, "calisma_yeri mutantı: temizlik yok → _calisma artigi kalir, KIRMIZI")]
+            ("cy_mutant_temizlik_yok", not temizliksiz["olusturdugunu_siler"], True, "calisma_yeri mutantı: temizlik yok → _calisma artigi kalir, KIRMIZI"),
+            ("cy_mutant_goreli_kok", not eski_taban["yol_esitligi"], True, "calisma_yeri mutantı (V4-15): _taban mutlaklastirilmaz → goreli kok `.` / `..` icerenle _calisma artigi kalir, KIRMIZI")]
 
 
 def butunluk_vakalari():

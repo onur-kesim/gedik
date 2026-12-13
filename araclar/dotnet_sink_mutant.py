@@ -5,6 +5,7 @@ dongusu: 99'luk dilim, +200 adim, `"${P[0]}"`) · KOL (her alternatif kol/anahta
 Metin mutantlari: SENTETIK mini skill agaci (TR+EN, EK 2 basliklari; gercek betikler gomulu) bellekte bozulur: baslik · blok · TR≠EN bayt · bolum disi blok · CRLF · sabit numara · istismar dizgisi ·
 NemesIIS ornegi · belirtec silme (BELIRTEC + Y5_BELIRTEC) · trace/elmah/swagger'in pasife/bolume tasinmasi, aktif §4'ten silinmesi, `yerel.sh`/yerel-kopya ve ANLAM (istek ATILMAZ/DENENMEZ) ifadelerinin
 silinmesi/tersine cevrilmesi. Hepsi KIRMIZI yakmali. Yalniz standart kutuphane."""
+import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -18,6 +19,19 @@ from saha_oynat import bash_bul  # noqa: E402
 
 ICERIK_ESKI, ICERIK_YENI = "l=${l%%:*}:${b%%:*}", "l=$l"  # rep(): `yol:satir:ICERIK` satiri kirpilmaz → icerik cikar
 ICERIK_DOSYA = {"sink": "Data/EfRaw.cs", "yapi": "e/web.config"}
+_MK = "[^A\\\"'#\\$%{<[@]"  # machineKey yer tutucu baslangic sinifi: her karakter ayri silinir (mk/web.config'te her biri icin ornek var)
+HOLDER_MUTANT = [(f"machinekey_yer_tutucu_{n}", _MK, _MK.replace(c, y, 1)) for n, c, y in (("diyez", "#", ""), ("dolar", "\\$", ""), ("yuzde", "%", ""), ("suslu", "{", ""), ("aci", "<", ""), ("koseli", "[@", "@"), ("monya", "@", ""))] + [
+    (f"yer_tutucu_{n}", e, y) for n, e, y in (  # HOLDER: TAM deger yer tutucusu dallari ve anahtar-soneki dallari tek tek silinir → temiz fixture'ta yanlis-pozitif (V2-09/V2-10/V5-08)
+        ("aci", r'(<[^>"]*>|\$\{[^}"]*\}|', r'(\$\{[^}"]*\}|'), ("dolar_suslu", r'\$\{[^}"]*\}|\$\(', r'\$\('), ("dolar_parantez", r'\$\([^)"]*\)|#\{', r'#\{'), ("diyez", r'#\{[^}"]*\}#?|%[^%', r'%[^%'), ("yuzde", r'%[^%"]+%|\{\{', r'\{\{'),
+        ("cift_suslu", r'\{\{[^}"]*\}\}|\[\[', r'\[\['), ("cift_koseli", r'\[\[[^]"]*\]\]|@Microsoft', "@Microsoft"), ("keyvault", r'@Microsoft\.KeyVault\([^"]*\)|(change', "(change"), ("changeme", "(change|replace)[-_ ]?me|your", "your"),
+        ("your", "your[-_ a-z]*|todo", "todo"), ("todo", "todo|x{3,}", "x{3,}"), ("xxx", r"x{3,}|\*{3,}", r"\*{3,}"), ("yildiz", r"\*{3,}|__", "__"), ("alt_cizgi", "__[a-z0-9_]+__|https?", "https?"), ("url", r'|https?://[^@"[:space:]]*)', ")"),
+        ("esittir_pwd", r'\s*:\s*"|(password|pwd|accountkey', r'\s*:\s*"|(password|accountkey'), ("esittir_accountkey", r'\s*:\s*"|(password|pwd|accountkey|', r'\s*:\s*"|(password|pwd|'),
+        ("esittir_sharedaccesskey", r"|sharedaccesskey)\s*=\s*|://", r")\s*=\s*|://"), ("kimlik_url_kolu", r'|://[^:/@"[:space:]]+:)(', ")("),
+        ("ad_policy", "(policy|type|", "(type|"), ("ad_type", "|type|lifetime|", "|lifetime|"), ("ad_lifetime", "|lifetime|name|", "|name|"), ("ad_name", "|name|length|", "|length|"), ("ad_length", "|length|expir[a-z]*|", "|expir[a-z]*|"),
+        ("ad_expir", "|expir[a-z]*|endpoint|", "|endpoint|"), ("ad_endpoint", "|endpoint|header)", "|header)"), ("ad_header", "|endpoint|header)", "|endpoint)"))]
+SIR_KOL = (("pwd_kolu", r'|(password|pwd|accountkey|sharedaccesskey)\s*=\s*(<[^>"]*>|[^;"[:space:]]+)', "", "kollar"), ("accountkey_kolu", r'(password|pwd|accountkey|sharedaccesskey)\s*=\s*(<[^>"]*>|', r'(password|pwd|sharedaccesskey)\s*=\s*(<[^>"]*>|', "kollar"),
+           ("sharedaccesskey_kolu", r'(password|pwd|accountkey|sharedaccesskey)\s*=\s*(<[^>"]*>|', r'(password|pwd|accountkey)\s*=\s*(<[^>"]*>|', "kollar"), ("aci_deger_yok", r'\s*=\s*(<[^>"]*>|[^;"[:space:]]+)', r'\s*=\s*([^;"[:space:]]+)', "temiz"),
+           ("mongo_kolu", r'|mongodb(\+srv)?://[^:/@"[:space:]]+:[^@"[:space:]]+@', "", "kollar"), ("mongo_srv_yok", r"mongodb(\+srv)?://", "mongodb://", "kollar"))
 GEVSEK = {  # (ad, eski, yeni): koruma/istisna kaldirilir → yakin-iska fixture'ta yanlis-pozitif → temiz KIRMIZI
     "sink": [("efcore_enterpolasyon_sarti_yok", 'ExecuteSqlRawAsync)\\s*\\(.*$INTERP"', 'ExecuteSqlRawAsync)\\s*\\("'),
              ("yonlendirme_korumasi_yok", "'IsLocalUrl|LocalRedirect'", "'ZZZ_NEVER'"), ("guvenilir_kok_yok", "(WebRootPath|ContentRootPath|BaseDirectory)", "(ZZZ_NEVER)"),
@@ -29,12 +43,12 @@ GEVSEK = {  # (ad, eski, yeni): koruma/istisna kaldirilir → yakin-iska fixture
              ("toplu_atama_tek_arguman_yok", "[A-Za-z0-9_.]*\\s*\\)' '' 'model binding", "[A-Za-z0-9_.]*' '' 'model binding"),
              ("jwt_false_sarti_yok", "[:=]\\s*\"?[Ff]alse'", "[:=]\\s*\"?[A-Za-z]*'"), ("process_sabit_arguman_yok", '[^\\")[:space:]]', "[^)[:space:]]"),
              ] + [(f"guvenilir_{g}_yok", e, "") for g, e in (("mappath", "Server\\.MapPath\\(\\)|"), ("temp", "Path\\.GetTempPath\\(\\)|"), ("cwd", "Directory\\.GetCurrentDirectory\\(\\)|"), ("env", "|Environment\\.CurrentDirectory"))],
-    "yapi": [("machinekey_otomatik_istisnasi_yok", "(A[^u\\\"']|[^A\\\"']${N})", "${N}${N}"), ("yer_tutucu_istisnasi_yok", "(<|\\{|\\$\\{|%|__|change|your|replace|x{3,}|\\*{3,}|todo|https?:)", "(ZZZ_NEVER)"),
+    "yapi": [("machinekey_otomatik_istisnasi_yok", "(A[^u\\\"']|[^A\\\"'#\\$%{<[@]${N})", "${N}${N}"), *HOLDER_MUTANT,
              ("detailed_local_only", "errorMode\\s*=\\s*${Q}Detailed${Q}", "errorMode\\s*=\\s*${Q}Detailed[A-Za-z]*${Q}"), ("debug_false", "debug\\s*=\\s*${Q}[Tt]rue${Q}", "debug\\s*=\\s*${Q}[A-Za-z]*${Q}"),
              ("custom_errors_remoteonly", "mode\\s*=\\s*${Q}[Oo]ff${Q}", "mode\\s*=\\s*${Q}[A-Za-z]*${Q}"), ("key_xml_ad_baslangici_yok", "(^|/)key-[^/]*\\.xml$|", "key-[^/]*\\.xml$|"),
              ("version_header_false", "enableVersionHeader\\s*=\\s*${Q}[Tt]rue${Q}", "enableVersionHeader\\s*=\\s*${Q}[A-Za-z]*${Q}"), ("trace_false", "enabled\\s*=\\s*${Q}[Tt]rue${Q}", "enabled\\s*=\\s*${Q}[A-Za-z]*${Q}"),
              ("pdb_uzanti_sonu_yok", "'\\.pdb$'", "'pdb'"), ("development_disi_ayar", "appsettings\\.development\\.json$", "appsettings\\.[A-Za-z]*\\.json$"),
-             ("url_istisnasi_yok", "|https?:)", ")"), ("yorum_ayiklama_yok", 'awk "$STRIP" "${P[@]}" 2>/dev/null | grep -aE', 'grep -nHa \'\' "${P[@]}" 2>/dev/null | grep -aE'),
+             ("yorum_ayiklama_yok", 'awk "$STRIP" "${P[@]}" 2>/dev/null | grep -aE', 'grep -nHa \'\' "${P[@]}" 2>/dev/null | grep -aE'),
              ("yorum_cok_satir_sizar", 'if (!i) { l = ""; break }', "if (!i) { break }"),]}
 
 SINIR = {  # pencere/dilim sinirlari: *_kisa → yakin-iska yanlis-pozitif (temiz) · *_uzun → kirli tetik kacar (kirli) · dilim → buyuk (n tam olmali)
@@ -46,20 +60,28 @@ SINIR = {  # pencere/dilim sinirlari: *_kisa → yakin-iska yanlis-pozitif (temi
              ("s_modu_ilk_dosya", 'print FILENAME ":" FNR }\' "${P[@]}")', 'print FILENAME ":" FNR }\' "${P[0]}")', "buyuk"), ("fk_ilk_isabet_siniri_yok", 'grep -nHaE -m1 -- "$t" "${W[@]}"', 'grep -nHaE -- "$t" "${W[@]}"', "kollar"),
              ("konum_siniri_alti", '[ "$n" -le 5 ] && s="$s $l"', '[ "$n" -le 6 ] && s="$s $l"', "kollar"),
              ("interp_enterpolasyon_yok", "INTERP='(\\$@?\"|", "INTERP='(", "kollar"), ("interp_sol_birlestirme_yok", "|@?\"\\s*\\+|", "|", "kollar"), ("interp_sag_birlestirme_yok", "|\\+\\s*@?\\$?\"|", "|", "kollar"),
-             ("interp_format_yok", "|string\\.Format)'", ")'", "kollar"), ("cs_razor_yok", "CS='\\.(cs|cshtml|razor|", "CS='\\.(cs|cshtml|", "kollar"), ("cs_master_yok", "master|svc)$'", "svc)$'", "kollar"), ("cs_svc_yok", "|svc)$'", ")$'", "kollar"),
-             ("bulma_razor_yok", "cshtml|razor|aspx|ascx|ashx|asmx|master|svc|config", "cshtml|aspx|ascx|ashx|asmx|master|svc|config", "kollar"), ("bulma_master_yok", "asmx|master|svc|config|json", "asmx|svc|config|json", "kollar"),
-             ("bulma_svc_yok", "master|svc|config|json", "master|config|json", "kollar"), ("interpolasyon_ayiklama_yok", 'gsub(/[$]@?"[^"]*[{][^"]*"/, "V", l); ', "", "kollar")],
+             ("interp_format_yok", r"[Ss]tring\.(Format|Concat|Join))'", r"[Ss]tring\.(Concat|Join))'", "kollar"), ("interp_concat_yok", "(Format|Concat|Join))'", "(Format|Join))'", "kollar"),
+             ("interp_join_yok", "(Format|Concat|Join))'", "(Format|Concat))'", "kollar"), ("interp_buyuk_s_yok", r"[Ss]tring\.(Format|Concat|Join))'", r"string\.(Format|Concat|Join))'", "kollar"),
+             ("process_arti_yok", r'(\+|$INTERP)"', '($INTERP)"', "kollar"), ("cs_razor_yok", "CS='\\.(cs|cshtml|razor|", "CS='\\.(cs|cshtml|", "kollar"), ("cs_master_yok", "master|svc)$'", "svc)$'", "kollar"), ("cs_svc_yok", "|svc)$'", ")$'", "kollar"),
+             ("bulma_razor_yok", "cshtml|razor|aspx|ascx|ashx|asmx|master|svc|config", "cshtml|aspx|ascx|ashx|asmx|master|svc|config", "kollar"), ("bulma_master_yok", "asmx|master|svc|config|vb", "asmx|svc|config|vb", "kollar"),
+             ("bulma_svc_yok", "master|svc|config|vb", "master|config|vb", "kollar"), ("interpolasyon_ayiklama_yok", 'gsub(/[$]@?"[^"]*[{][^"]*"/, "V", l); ', "", "kollar"),
+             ("bulma_buyuk_kucuk_harf", '| grep -iE "\\.($NE|json)\\$|^find:"', '| grep -E "\\.($NE|json)\\$|^find:"', "kollar"),  # .NET yuzeyi (V2-02): `.cs` yok + .vb/.vbhtml/.dll/.exe var → NOT_MEASURED
+             ("x_say_yok", '[ "$X" -gt 0 ] && nm', "false && nm", "netyuzey"), ("x_hesabi_yok", "X=$(printf '%s\\n' \"${FA[@]}\" | grep -ciE \"\\.($NE)\\$\")", "X=0", "netyuzey"), ("ne_vb_yok", "config|vb|vbhtml|dll|exe'", "config|vbhtml|dll|exe'", "netyuzey"),
+             ("ne_vbhtml_yok", "|vb|vbhtml|", "|vb|", "netyuzey"), ("ne_dll_yok", "|vbhtml|dll|", "|vbhtml|", "netyuzey"), ("ne_exe_yok", "|dll|exe'", "|dll'", "netyuzey"),
+             ("fl1_yok", "FNR == 1 { fl(1); fn = FILENAME", "FNR == 1 { fn = FILENAME", "sozlesme"), ("u_grep_m1_yok", 'grep -nHaE -m1 -- "$u"', 'grep -nHaE -- "$u"', "sozlesme"), ("chk_ifs_yok", "P C W IFS=$'\\n'; R=", "P C W; R=", "sozlesme")],  # V2-16
     "yapi": [("g_modu_ilk_dosya", 'awk "$STRIP" "${P[@]}"', 'awk "$STRIP" "${P[0]}"', "buyuk"), ("o_modu_ilk_dosya", 'grep -noHaiE -- "$t" "${P[@]}"', 'grep -noHaiE -- "$t" "${P[0]}"', "buyuk"),
              ("konum_siniri_alti", '[ "$n" -le 5 ] && s="$s $l"', '[ "$n" -le 6 ] && s="$s $l"', "kollar"), ("nm_yerine_na", '[ -n "${8:-}" ] && sel \'\\.config$\' && nm "$id" "$8" ||', "false ||", "buyuk"),
              ("e_modu_buyuk_kucuk", 'grep -iE "$3"', 'grep -E "$3"', "kollar"),
-             ("yorum_sonrasi_satir_kayip", "l = substr(l, i + 3); c = 0", 'l = ""; c = 0', "kollar"), ("hukum_tum_satira", "grep -noHaiE", "grep -nHaiE", "kollar")]}
+             ("yorum_sonrasi_satir_kayip", "l = substr(l, i + 3); c = 0", 'l = ""; c = 0', "kollar"), ("hukum_tum_satira", "grep -noHaiE", "grep -nHaiE", "kollar"),
+             ("bulma_buyuk_kucuk_harf", "| grep -iE '\\.(config|json)$|^find:'", "| grep -E '\\.(config|json)$|^find:'", "kollar"), ("yorum_sifirlama_yok", "FNR == 1 { c = 0 } ", "", "sozlesme"), ("chk_ifs_yok", "i f P IFS=$'\\n'; R=", "i f P; R=", "sozlesme"),
+             ("okunamaz_find_b", "-print 2>&1 | sort)", "-print 2>/dev/null | sort)", "okunamaz"), ("okunamaz_ue_yok", "U=$UE;", "U=0;", "okunamaz")]}
 ORTAK = [("dilim_dongusu_atlar", "i += 100))", "i += 200))", "buyuk"), ("dilim_99", "${S[@]:i:100}", "${S[@]:i:99}", "buyuk"), ("on_gecis_dilim_atlar", "k += 100))", "k += 200))", "buyuk"),
-         ("on_gecis_dilim_99", "${FA[@]:k:100}", "${FA[@]:k:99}", "buyuk"), ("on_gecis_okunabilir_yok", "grep -lI ''", "grep -lI 'ZZNEVER'", "utf16"), ("on_gecis_ikili_listelenmez", '[ -s "$f" ] && FU+=("$f")', ":", "utf16"), ("okunamayan_sayilmaz", "U=$(printf '%s\\n' \"${FU[@]}\" | grep -ciE \"$1\")", "U=0", "utf16"),
-         ("okunamayan_none", 'elif [ "$U" -gt 0 ]; then un "$1"; else', 'elif false; then un "$1"; else', "utf16"), ("sel_buyuk_kucuk_harf", 'grep -iE "$1")); U=', 'grep -E "$1")); U=', "kollar"),
-         ("bulma_buyuk_kucuk_harf", "| grep -iE '", "| grep -E '", "kollar")]
+         ("on_gecis_dilim_99", "${FA[@]:k:100}", "${FA[@]:k:99}", "buyuk"), ("on_gecis_okunabilir_yok", "grep -lI ''", "grep -lI 'ZZNEVER'", "utf16"), ("on_gecis_ikili_listelenmez", '[ -s "$f" ] && FU+=("$f")', ":", "utf16"), ("okunamayan_sayilmaz", "$(printf '%s\\n' \"${FU[@]}\" | grep -ciE \"$1\")", "0", "utf16"),
+         ("un_sabit_1", "$U path(s) unreadable", "1 path(s) unreadable", "utf16"), ("okunamaz_grep_stderr", '"${P[@]}" 2>&1);', '"${P[@]}" 2>/dev/null);', "okunamaz"), ("okunamaz_find_a", "-print 2>&1 | grep -iE", "-print 2>/dev/null | grep -iE", "okunamaz"),
+         ("okunamaz_ud_say", "find:*) UD=$((UD+1)) ;;", "find:*) : ;;", "okunamaz"), ("okunamaz_fu_hata", 'FU+=("${f%: *}") ;;', ": ;;", "okunamaz"), ("okunamaz_sel_ud", "+ UD ));", "+ 0 ));", "okunamaz"),
+         ("okunamayan_none", 'elif [ "$U" -gt 0 ]; then un "$1"; else', 'elif false; then un "$1"; else', "utf16"), ("sel_buyuk_kucuk_harf", 'grep -iE "$1")); U=', 'grep -E "$1")); U=', "kollar")]
 YEDI = {"sink": [("budama_bin", "-iname bin ", "-name bin "), ("budama_obj", "-iname obj ", "-name obj "), ("budama_node_modules", "-iname node_modules ", "-name node_modules "), ("budama_git", "-iname .git ", "-name .git ")],
         "yapi": [("budama_bin", "-iname bin ", "-name bin "), ("budama_obj", "-iname obj ", "-name obj "), ("budama_node_modules", "-iname node_modules ", "-name node_modules "), ("budama_git", "-iname .git ", "-name .git ")]}
-SIRLAR = ("password", "pwd", "passwd", "secret", "apikey", "api_key", "token", "accesskey", "privatekey", "signingkey", "jwtkey", "encryptionkey", "sharedkey")
 KOL = {  # kimlik → [(eski, yeni)] CAGRI SATIRINDA TAM BIR kez gecen parca: her kol/alternatif tek tek silinir → kollar agacinda n dusmeli (R5-09)
     "sqli-efcore": [("ExecuteSqlRaw|", ""), ("|ExecuteSqlRawAsync", ""), ("FromSqlRaw|", "")],
     "sqli-sqlcommand": [("OleDb|", ""), ("Odbc|", ""), ("Npgsql|", ""), ("|DataAdapter", ""), ("\\\\\\$@?\\\"|", ""), ("|.*\\\"\\s*\\+", "")],
@@ -81,6 +103,10 @@ KOL = {  # kimlik → [(eski, yeni)] CAGRI SATIRINDA TAM BIR kez gecen parca: he
     "machinekey-in-repo": [("(validationKey|decryptionKey)", "(validationKey)"), ("(validationKey|decryptionKey)", "(decryptionKey)"), ("${N}{14,}", "${N}{33,}")],
     "version-header": [("${Q}[Tt]rue${Q}", "\"[Tt]rue\"")],
     "dataprotection-key": [("|(^|/)DataProtection-Keys/", "")]}
+YASAK_MUTANT = tuple((f"y_{w}", f"{w} x") for w in S.KOMUT) + (  # V2-08: S.KOMUT'taki HER sozcuk + ozel bicimler (ag, indirme, yazma, yurutme, ROOT'a yonlendirme) statik kapida KIRMIZI (sebep: yasak komut/yonlendirme)
+    ("y_dev_tcp", "exec 3<>/dev/tcp/192.0.2.1/80"), ("y_dev_udp", "echo x >/dev/udp/192.0.2.1/9"), ("y_git_clone", "git clone x"), ("y_git_fetch", "git fetch x"), ("y_git_pull", "git pull x"), ("y_git_push", "git push x"), ("y_sed_i", "sed -i s/a/b/ x"),
+    ("y_bash_c", "bash -c x"), ("y_sh_c", "sh -c x"), ("y_find_delete", "find . -delete"), ("y_find_exec", "find . -exec x {} ;"), ("y_find_execdir", "find . -execdir x {} ;"), ("y_yonlendirme", 'echo "$ROOT" > /tmp/dump'),
+    ("y_yonlendirme_ekle", 'printf x >> "$ROOT/f"'), ("y_yonlendirme_fd", "echo x 1>y"), ("y_yonlendirme_bitisik", "echo x>y"), ("y_yonlendirme_hepsi", "echo x &> y"), ("y_openssl_baglan", "openssl s_client -connect x:443"))
 YAPI_ONLY = {"custom-errors-off", "compilation-debug", "trace-enabled", "http-errors-detailed", "machinekey-in-repo", "version-header", "dataprotection-key"}
 
 
@@ -100,14 +126,12 @@ def _kes(betik, kimlik, eski, yeni):
 
 
 def _sirlar(betik):
-    """appsettings-secret anahtar sozcukleri tek tek silinir (13) + `Pwd=` kolu + yer tutucu kollari tek tek (9)."""
-    m = []
-    for i, a in enumerate(SIRLAR):
-        e, y = (("(password|pwd|passwd|", "(pwd|passwd|") if i == 0 else ((f"|{a})", ")") if i == len(SIRLAR) - 1 else (f"|{a}|", "|")))
-        m.append((f"sir_sozcugu_{a}", _dene(O.mutant_degistir, betik, e, y), ("kollar",)))
-    m.append(("sir_pwd_kolu", _dene(O.mutant_degistir, betik, "|(password|pwd)\\s*=\\s*[^;\"[:space:]]+'", "'"), ("kollar",)))
-    h = ("(<|", r"|\{|", r"|\$\{|", "|%|", "|__|", "|change|", "|your|", "|replace|", "|x{3,}|", r"|\*{3,}|", "|todo|")
-    return m + [(f"yer_tutucu_{i}", _dene(O.mutant_degistir, betik, e, "(" if i == 0 else "|"), ("temiz",)) for i, e in enumerate(h)]
+    """appsettings-secret: `KW` anahtar sozcukleri BETIKTEN okunup tek tek silinir (+ `api[-_]?key` yari kollari) + `=`/mongodb kollari (SIR_KOL); yer tutucu kollari GEVSEK'te (temiz)."""
+    satir = next(x for x in betik.split("\n") if x.startswith("KW='"))
+    kw = satir[4:-1].split("|")
+    m = [(f"sir_sozcugu_{re.sub('[^a-z0-9]', '', w)}", _dene(O.mutant_degistir, betik, satir, "KW='" + "|".join(x for x in kw if x != w) + "'"), ("kollar",)) for w in kw]
+    m += [(f"sir_{n}", _dene(O.mutant_degistir, betik, satir, satir.replace("api[-_]?key", y)), ("kollar",)) for n, y in (("api_tire_yok", "api[_]?key"), ("api_alt_cizgi_yok", "api[-]?key"))]
+    return m + [(f"sir_{n}", _dene(O.mutant_degistir, betik, e, y), (h,)) for n, e, y, h in SIR_KOL]
 
 
 def davranis_mutantlari(betik, ad):
@@ -126,6 +150,8 @@ def davranis_mutantlari(betik, ad):
 
 def _calistir(is_):
     ad, ad_m, betik_m, hangi, bash = is_
+    if hangi == ("okunamaz",) and not F.kilit_var():  # izin reddi etkisiz (root/ACL yok): bu mutant sinanamaz → adiyla ATLANDI (sessiz PASS degil; pozitif_kontrol sayar)
+        return f"{S.Y[ad]}_{ad_m}_ATLANDI(platform)", True
     return f"{S.Y[ad]}_{ad_m}", betik_m is not None and bool(S.sorunlar(betik_m, ad, bash, hangi))
 
 
@@ -237,8 +263,8 @@ def statik_mutantlari(betikler):
                  "turkce_harf": b + "\n# şğ\n", "cr_satir_sonu": b.replace("\n", "\r\n"), "ilk_satir_yok": b.split("\n", 1)[1], "yasak_komut": b + "\ndotnet restore\n",
                  "sabit_numara": b + "\n# CVE-2026-12345\n", "eksen_betikte": b + "\n# trace.axd\n", "istismar_betikte": b + "\n# GET /" + "a" * 90 + "/(X(b))/Windows/WinSxS/x\n"}
         bozuk.update({f"yasak_{n}": b + f"\n{k_}\n" for n, k_ in (("curl_exe", "curl.exe -s x"), ("mutlak_yol", "/usr/bin/curl -s x"), ("degisken", "${CURL:-curl} -s x"), ("dotnet_exe", "dotnet.exe restore"),
-                                                                   ("nuget_exe", "nuget.exe restore"), ("rm_exe", "rm.exe -rf x"), ("bin_rm", "/bin/rm -rf x"), ("wget_exe", "wget.exe x"), ("msbuild_exe", "msbuild.exe x"))})
-        sonuc += [(f"{S.Y[ad]}_statik_{n}", m != b and bool(S.betik_sorunlari(m, ad))) for n, m in bozuk.items()]
+                                                                   ("nuget_exe", "nuget.exe restore"), ("rm_exe", "rm.exe -rf x"), ("bin_rm", "/bin/rm -rf x"), ("wget_exe", "wget.exe x"), ("msbuild_exe", "msbuild.exe x"), *YASAK_MUTANT)})
+        sonuc += [(f"{S.Y[ad]}_statik_{n}", m != b and bool(S.betik_sorunlari(m, ad, S.BETIK_TAVAN if n == "uzun_betik" else 10 ** 9))) for n, m in bozuk.items()]  # uzunluk kurali yalniz uzun_betik'te: sink 12 bayt payda; baska mutanti uzunluk kirmizi yapmasin (yanlis sebep)
     return sonuc
 
 

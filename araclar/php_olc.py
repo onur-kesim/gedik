@@ -17,17 +17,16 @@ ONCELIK = {'imaj': 0, 'php-version': 1, 'composer-platform': 2, 'ci': 3, 'platfo
 CALISAN = ('imaj', 'php-version', 'composer-platform', 'platform')
 ENC_SINIR = 1_000_000
 SURUM = r'\d{1,3}\.\d{1,3}(?:\.\d{1,3})?'
-HTACCESS_PHP = re.compile(r'(?:Add|Set)Handler[^\n]*php|x-httpd[^\n]*php|php_(?:value|flag)', re.I)
-KOD_UZANTI = (r'php\d?|phtml|py|pyc|js|mjs|cjs|jsx|ts|tsx|map|rb|sh|bash|zsh|ps1|bat|cmd|pl|lua|go|java|kt|cs|vb|rs|c|h|cpp|sql|md|markdown|rst|txt|json|ya?ml|toml|xml|html?|css|scss|less|csv|tsv|log|pdf|'
-              r'png|jpe?g|gif|svg|ico|zip|gz|tar|ipynb|twig|tpl')  # kod/belge/veri uzantilari: bunlardan biri adin HERHANGI bir uzanti parcasiysa .htaccess KOPYASI degil (htaccess_rules.ts, convert-htaccess.js.map, htaccess.md)
-HTACCESS_AD = re.compile(r'^(?!.*\.(?:' + KOD_UZANTI + r')(?:\.[^.]*)*$)(.*[._-])?\.?htaccess([._~-].*)?$', re.I)  # .htaccess + kopya adlari (.bak/.old/.orig/.save/.tmp/-prod/~/site.htaccess); htaccessor.py, my_htaccess_helper.php DEGIL
+HTACCESS_PHP = re.compile(r'(?:Add|Set)Handler[^\n]*php|x-httpd[^\n]*php|php_(?:value|flag)', re.I)  # BILINEN SINIR (V4-13): ham metinde aranir — yalniz YORUM satirindaki `# AddHandler ..php` da imza sayilir (surum kaynagi yorumsuz oldugu icin surum yok)
+HTACCESS_YEDEK = r'(?:bak\d*|bkp|old\d*|orig|org|save[ds]?|tmp\d*|temp|copy\d*|back(?:up\d*)?|dist|default|disabled?|off|new|prev(?:ious)?|sample|example|prod(?:uction)?|stag(?:e|ing)|dev|local|ea|cpanel|v?\d+)'  # BILINEN yedek ek/onek listesi (V4-12: kod uzantisi kara listesi 57 makul olumsuz adin 33'unu kopya sayiyordu); listede olmayan yedek adi (.htaccess.deleteme) kopya SAYILMAZ — bilinen sinir
+HTACCESS_AD = re.compile(r'^(.*[._-])?\.?htaccess(?:~|(?:[._-]' + HTACCESS_YEDEK + r')+~?)?$', re.I)  # .htaccess + kopya adlari (.bak/.old/.orig/.save/.tmp/-prod/~/.20240101/site.htaccess); htaccess.conf/.ini/.swift/.md/.php, nginx.htaccess.conf, htaccessor.py, my_htaccess_helper.php DEGIL
 PROBE_AD, PROBE_SINIR = {'_calisma', 'venv', '.venv', '.svn'}, 20000  # dislanan dizinde PHP imzasi var mi (php:false iken): hukum PASS degil OLCULEMEDI
 PROBE_IMZA = re.compile(r'(?:\.(?:php\d?|phtml)|^(?:artisan|symfony\.lock|wp-config\.php))$', re.I)
 KOPYA_NOTU = 'kopya adı: etkin yapılandırma olmayabilir'
 FROM_RE = re.compile(r'^\s*FROM\s+(?:--\S+\s+)*(\S+)', re.I)
 ARG_RE = re.compile(r'^\s*ARG\s+(\w+)=(\S+)', re.I)
 COMPOSE_RE = re.compile(r'^\s*image:\s*[\'"]?([^\s\'"]+)', re.I)
-IMAJ_DOSYASI = re.compile(r'^((.*[.\-_])?(Dockerfile|Containerfile)(\..*)?|(docker-)?compose[\w.\-]*\.ya?ml)$', re.I)  # php.Dockerfile dahil; composer.json compose DEĞİLDİR
+IMAJ_DOSYASI = re.compile(r'^((.*[.\-_])?(Dockerfile|Containerfile)([.\-_].*)?|(docker-)?compose[\w.\-]*\.ya?ml)$', re.I)  # php.Dockerfile dahil; composer.json compose DEĞİLDİR
 CI_DOSYA = re.compile(r'(^|/)(\.github/workflows/[^/]+\.ya?ml|\.gitlab-ci\.yml|\.circleci/config\.yml|azure-pipelines\.yml|\.travis\.yml|bitbucket-pipelines\.yml)$')
 PLATFORM = {'.platform.app.yaml': r'type:\s*[\'"]?php:(' + SURUM + ')', 'app.yaml': r'runtime:\s*[\'"]?php(\d)(\d)(?!\d)',
             '.htaccess': r'x-httpd-(?:ea-|alt-)?php(\d)(\d)|php(\d)\.(\d)-fpm'}
@@ -173,7 +172,7 @@ def platform_kaynaklari(yol, metin):
     return sonuc
 
 
-def tekil_kaynaklar(yol, metin):
+def tekil_kaynaklar(yol, metin, sorun):
     ad = os.path.basename(yol).lower()
     if ad == '.php-version':
         ilk = next(((i, s.strip()) for i, s in enumerate(yorumsuz(metin), 1) if s.strip()), None)
@@ -182,6 +181,9 @@ def tekil_kaynaklar(yol, metin):
         return []
     try:
         plat = (json.loads(metin).get('config') or {}).get('platform') or {}  # 'require.php' SAYILMAZ
+    except RecursionError:  # 100000 ic ice '[': olc() cokmez, okunamayani kaydeder (V4-11)
+        sorun.append(f'{yol}: JSON çok derin (ayrıştırılamadı)')
+        return []
     except (ValueError, AttributeError):
         return []
     anahtar = 'php' if isinstance(plat, dict) and plat.get('php') else 'php-64bit'
@@ -215,7 +217,7 @@ def kaynaklar(kok, liste, sorun):
         elif CI_DOSYA.search(yol):
             sonuc += ci_kaynaklari(yol, metin)
         elif ilgili:
-            sonuc += tekil_kaynaklar(yol, metin) + platform_kaynaklari(yol, metin)
+            sonuc += tekil_kaynaklar(yol, metin, sorun) + platform_kaynaklari(yol, metin)
     return sorted(sonuc, key=lambda k: ONCELIK[k['tur']])
 
 

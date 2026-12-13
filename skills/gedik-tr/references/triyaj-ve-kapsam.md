@@ -49,11 +49,11 @@ rg -n -i "^\s*FROM\s+(--\S+\s+)*(\S+/)*php:|image:\s*['\"]?(\S+/)*php:" -g 'Dock
 ## T2a — .NET / ASP.NET / IIS imzası
 
 T2'de .NET imzası da aranır (PHP imzasının yanında). Aşağıdaki betik **salt-okumadır**: her imza için bir satır basar, kanıt yalnız dosya yolu ya da `yol:satır`'dır; dosya GÖVDESİ ve gömülü değer (parola, anahtar) ne çıktıya ne rapora girer. `bin/`, `obj/`, `node_modules/` ve `.git/` taranmaz. Aile kararı için bir WEB KANITI yeter; proje ya da paket dosyası tek başına yetmez:
-- proje ve paket dosyaları: `*.csproj`, `*.sln`, `packages.config`, `packages.lock.json` — bir .NET İZİDİR ama aile ya da sunucu kanıtı DEĞİLDİR (konsol, masaüstü ve kütüphane projeleri de taşır); yalnız bunlar varsa aile ÖLÇÜLEMEDİ kalır. `appsettings*.json` da tek başına imza değildir (konsol ve worker projeleri de taşır)
-- klasik ASP.NET: `web.config` (`<system.web>` içeren), `Global.asax`, `*.aspx`, `*.ascx`, `*.ashx`, `*.asmx`, `*.master`, `*.svc`, `App_Code/`, `PrecompiledApp.config`; `*.csproj` ise yalnız `System.Web` başvurusu (ya da web proje türü) ile birlikte `TargetFrameworkVersion`/`net4x` taşıyorsa
-- ASP.NET Core: `Sdk.Web` SDK'lı `*.csproj` (`netcoreapp` ya da `net5.0` ve üstü), IIS'te `web.config` içinde `<aspNetCore>`, web kurucusu (`WebApplication`, `UseStartup`) taşıyan `Program.cs`
+- proje ve paket dosyaları: `*.csproj`, `*.sln`, `packages.config`, `packages.lock.json` ve `Microsoft.AspNetCore` taşımayan `*.deps.json`/`*.runtimeconfig.json` — bir .NET İZİDİR ama aile ya da sunucu kanıtı DEĞİLDİR (konsol, masaüstü ve kütüphane projeleri de taşır); yalnız bunlar varsa aile ÖLÇÜLEMEDİ kalır. `appsettings*.json` da aile kanıtı değildir (konsol ve worker projeleri de taşır): yalnız o varsa `family: NOT_MEASURED` ve sebep `appsettings only: runtime unknown` olur (`T2 .NET: HAYIR` DEĞİL)
+- klasik ASP.NET: `web.config` (`<system.web>` içeren), `Global.asax`, `*.aspx`, `*.ascx`, `*.ashx`, `*.asmx`, `*.master`, `*.svc`, `App_Code/`, `PrecompiledApp.config`; `*.csproj` ise yalnız `System.Web` başvurusu (ya da web proje türü) ile birlikte `TargetFrameworkVersion`/`net4x` taşıyorsa (`System.Web` başvurusu WinForms ve konsol projelerinde de bulunabilir: aile bir SİNYALDİR)
+- ASP.NET Core: `Sdk.Web` SDK'lı `*.csproj` (`netcoreapp` ya da `net5.0` ve üstü), IIS'te `web.config` içinde `<aspNetCore>`, web kurucusu (`WebApplication`, `UseStartup`) taşıyan `Program.cs` (herhangi bir `Microsoft.AspNetCore` ad alanı da eşleşir: aile bir SİNYALDİR), yayın çıktısında (Linux'ta `web.config` olmayabilir) `*.deps.json` ya da `*.runtimeconfig.json` içinde `Microsoft.AspNetCore`
 - kapsayıcı: Dockerfile'da `FROM mcr.microsoft.com/dotnet/` (`framework/aspnet` klasik, `aspnet`/`sdk` Core)
-- sunucu rolleri: Exchange OWA (`owa/`, `ecp/`), RD Web Access (`RDWeb/`), WSUS (`ClientWebService/`, `SimpleAuthWebService/`) dizin yolları (dizin adı TAM eşleşir ve altında IIS içeriği bulunur: `*.aspx`/`*.ashx`/`*.asmx`/`*.svc`/`*.config`; yalnız kaynak kodu taşıyan `src/ecp/` gibi bir klasör rol sayılmaz)
+- sunucu rolleri: Exchange OWA (`owa/`, `ecp/`), RD Web Access (`RDWeb/`), WSUS (`ClientWebService/`, `SimpleAuthWebService/`) dizin yolları (dizin adı TAM eşleşir ve altında IIS içeriği bulunur: `*.aspx`/`*.ashx`/`*.asmx`/`*.svc`/`*.config`; yalnız kaynak kodu taşıyan `src/ecp/` gibi bir klasör rol sayılmaz; `*.config` eşleşmesi gevşektir: `src/ecp/App.config` gibi bir dosya da eşleşir, `role:` satırı bir SİNYALDİR)
 
 Betiği aynı Bash çağrısında `ROOT=<kök>` vererek çalıştır (kök: depo ya da yayındaki sitenin kopyası):
 
@@ -61,7 +61,7 @@ Betiği aynı Bash çağrısında `ROOT=<kök>` vererek çalıştır (kök: depo
 # dotnet-triyaj.sh: READ-ONLY .NET / ASP.NET / IIS triage; one line per signature, evidence is a path or path:line (never a file body); the LAST line is the family
 # set before running (same Bash call): ROOT=<repository root, or a copy of the deployed site>
 (   # sub-shell: no variable, cd or shell option leaks into the caller; set -e / -u of the caller cannot stop it early
-set +eu; export LC_ALL=C; UT=0
+set +eu; export LC_ALL=C; UT=0; UL=""
 nm() { printf '%s: NOT_MEASURED %s\n' "$1" "$2"; }
 W=""; [ -d "${ROOT:-}" ] && cd -- "$ROOT" || W="ROOT is not a directory"
 [ -n "$W" ] || { FA=$(find . -mindepth 1 \( -type d \( -iname bin -o -iname obj -o -iname node_modules -o -iname .git \) -prune \) -o -type f -print 2>&1)
@@ -74,9 +74,9 @@ sc() { case "$(head -c2 "$1" | od -An -tx1 | tr -d ' \n')" in fffe|feff) iconv -
 hit() { fl "$1" | while IFS= read -r f; do [ -r "$f" ] || { echo "!$f"; continue; }   # first file:line whose body matches $2 (and $3); "!file" = unreadable
     T=$(sc "$f" 2>/dev/null); [ -z "${3:-}" ] || printf '%s\n' "$T" | grep -qaEi -- "$3" || continue
     n=$(printf '%s\n' "$T" | grep -naEi -m1 -- "$2" | cut -d: -f1); [ -n "$n" ] && { echo "$f:$n"; break; }; done; }
-rp() { V=$(printf '%s\n' "$2" | grep -av '^!' | grep -a .); U=$(printf '%s\n' "$2" | grep -ac '^!'); U=$((U + UE)); UT=$((UT + U))
+rp() { V=$(printf '%s\n' "$2" | grep -av '^!' | grep -a .); UL=$(printf '%s\n%s\n' "$UL" "$2" | grep -a '^!' | sort -u); UT=$(( $(printf '%s\n' "$UL" | grep -ac .) + UE ))   # UT = distinct unreadable paths seen so far
   if [ -n "$V" ]; then printf '%s: FOUND %s\n' "$1" "$(printf '%s\n' "$V" | head -4 | tr '\n' ' ' | sed 's/ $//')"
-  elif [ "$U" -gt 0 ]; then nm "$1" "$U path(s) unreadable under ROOT: no hit is not proof"; else echo "$1: NONE"; fi; }
+  elif [ "$UT" -gt 0 ]; then nm "$1" "$UT path(s) unreadable under ROOT: no hit is not proof"; else echo "$1: NONE"; fi; }
 DF='(^|/)([^/]*\.)?dockerfile[^/]*$'; FROM='^[[:space:]]*FROM[[:space:]]+(--[^[:space:]]+[[:space:]]+)?mcr\.microsoft\.com/dotnet/'
 c_sig_classic() { CL=$({ hit '(^|/)web\.config$' '<system\.web([[:space:]/>]|$)'   # web evidence is required: a bare .csproj may be a console or desktop app
     hit '\.csproj$' 'TargetFrameworkVersion|<TargetFrameworks?>[^<]*net4[0-9]+' 'Include="System\.Web[",.]|349C5851-65DF-11DA-9384-00065B846F21|<UseIISExpress|Microsoft\.AspNet\.(Mvc|WebApi|WebPages|Web)'
@@ -85,19 +85,23 @@ c_sig_classic() { CL=$({ hit '(^|/)web\.config$' '<system\.web([[:space:]/>]|$)'
 c_sig_core() { CO=$({ hit '\.csproj$' '<TargetFrameworks?>[^<]*(net(5|6|7|8|9|1[0-9])\.[0-9]|netcoreapp)' 'Sdk[^>]*Microsoft\.NET\.Sdk\.Web'
     hit '(^|/)web\.config$' '<aspNetCore([[:space:]/>]|$)'
     hit "$DF" "${FROM}(aspnet|sdk)"
-    hit '(^|/)program\.cs$' 'WebApplication\.|Microsoft\.AspNetCore|UseStartup|ConfigureWebHost|UseKestrel'; }); rp sig-core "$CO"; CO=$V; }
-c_sig_static() { W=$(fl '(^|/)web\.config$' | head -1); S=$(fl '\.(html?|css|js)$' | head -1); ST=""   # a web.config plus static content and NO classic / Core signature
-  [ -n "$W" ] && [ -n "$S" ] && [ -z "$CL$CO" ] && ST=$(printf '%s\n%s\n' "$W" "$S"); rp sig-static "$ST"; ST=$V; }
+    hit '(^|/)program\.cs$' 'WebApplication\.|Microsoft\.AspNetCore|UseStartup|ConfigureWebHost|UseKestrel'
+    hit '\.(deps|runtimeconfig)\.json$' 'Microsoft\.AspNetCore'; }); rp sig-core "$CO"; CO=$V; }   # published output (no web.config on Linux)
+c_sig_static() { W=$(fl '(^|/)web\.config$' | head -1); S=$(fl '\.(html?|css|js)$' | head -1); X=$(fl '\.(php[0-9]?|phtml|asp|cgi|pl|py|jsp|jspx|cfm)$' | head -1); ST=""
+  # static only: a web.config plus static content, NO classic / Core signature, NO other server code, nothing unreadable (else rp prints NOT_MEASURED)
+  [ -n "$W" ] && [ -n "$S" ] && [ -z "$CL$CO$X" ] && [ "$UT" -eq 0 ] && ST=$(printf '%s\n%s\n' "$W" "$S"); rp sig-static "$ST"; ST=$V; }
 c_role() { R=""; E=""   # a role directory counts only with IIS content inside (.aspx/.ashx/.asmx/.svc/.config), not a source folder of that name
   for d in 'exchange-owa:(^|/)(owa|ecp)/' 'rd-web-access:(^|/)rdweb/' 'wsus:(^|/)(clientwebservice|simpleauthwebservice)/'; do
     f=$(fl "${d#*:}([^/]+/)*[^/]*\.(aspx|ashx|asmx|svc|config)\$" | head -1); [ -n "$f" ] && { R="$R,${d%%:*}"; E="$E $f"; }
   done
   if [ -n "$R" ]; then echo "role: FOUND ${R#,}$E"; elif [ "$UE" -gt 0 ]; then nm role "$UE path(s) unreadable under ROOT: no hit is not proof"; else echo "role: NONE"; fi; }
-c_family() { PJ=$(fl '\.(csproj|sln)$|(^|/)packages\.(config|lock\.json)$' | head -1)
+c_family() { PJ=$(fl '\.(csproj|sln)$|(^|/)packages\.(config|lock\.json)$|\.(deps|runtimeconfig)\.json$' | head -1); AP=$(fl '(^|/)appsettings[^/]*\.json$' | head -1)
   if [ -n "$CL" ] && [ -n "$CO" ]; then F=mixed; elif [ -n "$CL" ]; then F=classic-aspnet; elif [ -n "$CO" ]; then F=aspnet-core; elif [ -n "$ST" ]; then F=static-iis
   elif [ "$UT" -gt 0 ]; then nm family "$UT path(s) unreadable under ROOT: no family can be ruled out"; return
   elif [ -n "$PJ" ]; then nm family "project or package file $PJ without a web signature (console, desktop or library?): not shown to be a server"; return
-  else nm family "no .NET / ASP.NET / IIS signature under ROOT (T2 .NET: NO)"; return; fi
+  elif [ -n "$AP" ]; then nm family "appsettings only: runtime unknown ($AP)"; return
+  elif [ -n "$W" ]; then nm family "web.config ${X:+and other server code ($X) }without a classic, Core or static-content signature: IIS site type not shown"; return
+  else nm family "no .NET / ASP.NET / IIS signature under ROOT (T2 .NET: NO)"; return; fi   # only this reason is a negative result
   echo "family: $F"; }
 c_sig_classic
 c_sig_core
@@ -110,23 +114,23 @@ c_family
 Çıktı biçimi `<kimlik>: <HÜKÜM> <ayrıntı>`; Türkçe raporda `FOUND` / `NONE` / `NOT_MEASURED` etiketleri `BULUNDU` / `YOK` / `ÖLÇÜLEMEDİ — sebep` olur. **Son satır `family:` aileyi verir; üç aile AYRI satırdır ve biri ötekinin yerine yazılmaz:**
 - `family: classic-aspnet` = **klasik ASP.NET** (`System.Web`, .NET Framework)
 - `family: aspnet-core` = **ASP.NET Core** (.NET 5 ve üstü)
-- `family: static-iis` = **statik IIS** (`web.config` + statik içerik, ASP.NET kodu yok)
+- `family: static-iis` = **statik IIS** (`web.config` + statik içerik, .NET sunucu kodu yok; yanında `.php`/`.asp`/`.cgi`/`.pl`/`.py`/`.jsp` gibi başka bir yığının sunucu kodu ya da okunamayan yol varsa YAZILMAZ: `NOT_MEASURED` + sebep; iisnode/Node ve PHP-FastCGI sitelerinde .NET dışı sunucu kodunun yokluğu bu etiketle söylenmez)
 - `family: mixed` = klasik ve Core imzası birlikte: tek aile yazılmaz, her proje klasörü için betik ayrı koşulur
-- `family: NOT_MEASURED <sebep>` = **ÖLÇÜLEMEDİ + sebep** (betik sebebi parantezsiz yazar), aile TAHMİN edilmez. Üç durum ayrılır: (1) ağaç boş ya da dosyalar okunamıyor: sebep bunu söyler; (2) HİÇ .NET imzası yok (`no .NET / ASP.NET / IIS signature … (T2 .NET: NO)`): raporda **T2 .NET: HAYIR (imza yok)** yazılır, bu ÖLÇÜLEMEDİ değil olumsuz bir sonuçtur; (3) yalnız proje/paket dosyası var, web kanıtı yok (`project or package file … without a web signature`): sunucu olduğu gösterilmedi, T2 .NET kararı elle verilir (konsol, masaüstü ya da kütüphane olabilir)
+- `family: NOT_MEASURED <sebep>` = **ÖLÇÜLEMEDİ + sebep** (betik sebebi parantezsiz yazar), aile TAHMİN edilmez. Durumlar yalnız betiğin yazdığı SEBEP dizgesiyle ayrılır; **yalnız `(T2 .NET: NO)` ibaresini taşıyan sebep olumsuz sonuçtur, başka hiçbir sebepte bu ibare geçmez**: (1) ağaç boş, `ROOT` dizin değil ya da okunamayan yol var (`N path(s) unreadable …`): ÖLÇÜLEMEDİ; (2) HİÇ .NET imzası yok (`no .NET / ASP.NET / IIS signature … (T2 .NET: NO)`): raporda **T2 .NET: HAYIR (imza yok)** yazılır, bu ÖLÇÜLEMEDİ değil olumsuz bir sonuçtur; (3) yalnız proje/paket dosyası (`project or package file … without a web signature`), yalnız `appsettings*.json` (`appsettings only: runtime unknown`) ya da yalnız `web.config` ve başka yığının sunucu kodu (`web.config … without a classic, Core or static-content signature`): sunucu olduğu ya da hangi sunucu olduğu gösterilmedi, ÖLÇÜLEMEDİ yazılır ve T2 .NET kararı elle verilir (konsol, masaüstü, kütüphane ya da başka yığın olabilir)
 
-**.NET imzası (`classic-aspnet`, `aspnet-core`, `mixed`) bulunursa** T2 = EVET (.NET): Şerit B açılır; çalışma zamanı ve paket denetimi (`references/kod-inceleme-guvenlik.md` §2.2), klasik ailede ön koşul denetimi (§2.2.1) ve sink envanteri (`references/serit-B-sunucu.md`) koşar. `static-iis` ise sunucu kodu yoktur: Şerit B'nin sunucu maddeleri uygulanmaz; yapılandırma ve olay izi (`references/aktif-denetim.md` §4c) yine geçerlidir. Şerit E'nin E8 kolu şu durumda açılır: T9 EVET YA DA T2a ailesi classic-aspnet|aspnet-core|static-iis|mixed ise (kaynak ağacında .NET imzası varsa kaynak etiketiyle de koşar; etiket `kaynak-kod`). Betik okunamayan dosya ya da dizin bulursa ilgili `NONE` yerine `NOT_MEASURED` yazar (sebepte sayı), UTF-16 (BOM'lu) `web.config` dosyasını çözer, XML yorumlarını yok sayar, `bin/ obj/ node_modules/ .git/` dizinlerini büyük/küçük harf fark etmeden atlar ve alt kabukta koşar (çağıranın değişkenleri ve dizini değişmez). `role:` satırı OWA / RD Web Access / WSUS yolu bulursa bunlar kodu bize ait olmayan Microsoft sunucu rolleridir: yalnız yapılandırma ve sürüm kanıtı ölçülür, yama hükmü üreticinin advisory'sine bırakılır.
+**.NET imzası (`classic-aspnet`, `aspnet-core`, `mixed`) bulunursa** T2 = EVET (.NET): Şerit B açılır; çalışma zamanı ve paket denetimi (`references/kod-inceleme-guvenlik.md` §2.2) ve sink envanteri (`references/serit-B-sunucu.md`) koşar. §2.2.1 betiği dört ailenin hepsinde koşar (`aspnet-core`: altı denetim `NOT_APPLICABLE` ve `server-level`; `static-iis`: yalnız `compile-surface`; `mixed`: proje klasörü başına). `static-iis` ise .NET sunucu kodu yoktur: Şerit B'nin .NET sunucu maddeleri uygulanmaz; yapılandırma ve olay izi (`references/aktif-denetim.md` §4c) yine geçerlidir. Şerit E'nin E8 kolu şu durumda açılır: T9 EVET YA DA T2a ailesi classic-aspnet|aspnet-core|static-iis|mixed ise (kaynak ağacında .NET imzası varsa kaynak etiketiyle de koşar; etiket `kaynak-kod`). Betik okunamayan dosya ya da dizin bulursa ilgili `NONE` yerine `NOT_MEASURED` yazar (sebepte sayı; okunamayan yol varken `static-iis` de YAZILMAZ), UTF-16 (BOM'lu) `web.config` dosyasını çözer, XML yorumlarını yok sayar, `bin/ obj/ node_modules/ .git/` dizinlerini büyük/küçük harf fark etmeden atlar ve alt kabukta koşar (çağıranın değişkenleri ve dizini değişmez). **Okuma sınırları (ölçüldü):** ağaç içindeki sembolik bağlar izlenmez ve içlerine inilmez (kökün kendisi bağ ise izlenir; `current -> releases/N` gibi bağlı bir yayın dizini taranmaz, gerçek dizin `ROOT` olarak verilir); adı `-` ile başlayan dizin ya da dosya seçenek sanılır ve kanıtı sessizce kaybolur; BOM'suz UTF-16 çözülmez ve `iconv` yoksa çözme sessizce boş kalır; betiğin saymadığı imzalar (`Startup.cs`, `*.cshtml`/`*.razor`, `*.fsproj`/`*.vbproj`, değişkenli `FROM ${BASE}`) yüzünden "imza yok" yalnız "betiğin saydığı imzalar yok" demektir: `T2 .NET: HAYIR (imza yok)` yazılmadan önce ağaç elle bir kez taranır. `role:` satırı OWA / RD Web Access / WSUS yolu bulursa bunlar kodu bize ait olmayan Microsoft sunucu rolleridir: yalnız yapılandırma ve sürüm kanıtı ölçülür, yama hükmü üreticinin advisory'sine bırakılır.
 
 ## T3 — Veritabanı var mı?
 ```
 rg -n -i "SELECT .* FROM|INSERT INTO|UPDATE .* SET|DELETE FROM"
-rg -n "prisma|sequelize|typeorm|knex|mongoose|sqlalchemy|psycopg|mysql2|better-sqlite3"
+rg -n "prisma|sequelize|typeorm|knex|mongoose|sqlalchemy|psycopg|mysql2|better-sqlite3|DbContext|SqlClient|Dapper"
 fd -e sql
 rg -n -i "(postgres|mysql|mongodb|redis)://"
 ```
 
 ## T4 — Hesap/kimlik var mı?
 ```
-rg -n -i "password|passwd|bcrypt|argon2|scrypt|pbkdf2|jsonwebtoken|jwt\.|session|passport|oauth"
+rg -n -i "password|passwd|bcrypt|argon2|scrypt|pbkdf2|jsonwebtoken|jwt\.|session|passport|oauth|FormsAuthentication|IdentityUser"
 rg -n "type=[\"']password[\"']"
 ```
 
@@ -162,7 +166,8 @@ az bir girdisi vardır. Tekrar ara.
 
 **Çalışma ağacı**
 ```
-fd -H -e jks -e keystore -e p12 -e pfx -e pem -e key -e env
+fd -H -e jks -e keystore -e p12 -e pfx -e pem -e key -e env -e pubxml -e publishsettings
+fd -H -g NuGet.config -g secrets.json
 rg -n -i "(api[_-]?key|secret|token|password|passwd|private[_-]?key|BEGIN [A-Z ]*PRIVATE KEY)" \
    -g '!node_modules' -g '!*.lock'
 ```
@@ -199,7 +204,7 @@ RLS/kurallar tek yetkilendirme katmanıdır. T2 (sunucu kodu) HAYIR olsa bile Ş
 ## T8 — Yapay zekâ / LLM yüzeyi var mı?
 
 **Nasıl ölçülür:** bağımlılıklarda `openai`, `@anthropic-ai/sdk`, `langchain`,
-`llamaindex`, `@google/generative-ai`, `ollama`, `transformers` · ortam
+`llamaindex`, `@google/generative-ai`, `ollama`, `transformers`, `Azure.AI.OpenAI`, `Microsoft.SemanticKernel` · ortam
 değişkenlerinde `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` benzeri · kodda `chat.completions`,
 `messages.create`, `embeddings`, `vectorStore`, `tools:`/`functions:` tanımı ·
 istem şablonu dosyaları (`prompts/`, `*.prompt`, sistem istemi dizgeleri).

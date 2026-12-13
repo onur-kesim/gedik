@@ -10,6 +10,7 @@ from pathlib import Path
 ESKI = time.mktime((2026, 1, 1, 12, 0, 0, 0, 0, -1))
 YENI = time.mktime((2026, 9, 10, 12, 0, 0, 0, 0, -1))
 SINCE = "2026-09-01"
+ENV = ("ROOT", "SINCE", "TEMPASP", "IISCONF", "TASKS", "SERVICES", "WTEMP", "PDATA")  # betigin okudugu girdi degiskenleri (fixture kosusunda kabuktan TEMIZLENIR)
 KANARYA = ("CANARY_ASPX_BODY", "CANARY_ASHX_BODY", "CANARY_APPCODE_BODY", "CANARY_MACHINEKEY", "CANARY_CONNPWD", "CANARY_TASK_ARG", "CANARY_MODTYPE", "CANARY_SVC_NAME", "CANARY_WTEMP_BODY", "CANARY_PDATA_BODY")
 CONFIG_BEKLENEN = ("v1/web.config:4", "v2/web.config:4", "v3/web.config:4", "v4/web.config:4", "v5/web.config:4")
 WEB_CONFIG = ('<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <connectionStrings>\n    <add name="Main" connectionString="Server=db.example.test;User Id=app;Password=CANARY_CONNPWD;" />\n'
@@ -150,14 +151,18 @@ def bos_girdi(kok):
     for d in ("tempasp", "conf", "tasks", "wtemp", "pdata"):
         (e / d).mkdir(parents=True)
     _yaz(e, "conf/readme.txt")
+    _yaz(e, "conf/web.config", b"")  # V3-02: klasorde TEK dosya var ama 0 bayt: olculemez (tek dosya haliyle ayni sebep)
+    _yaz(e, "tempasp/App_Web_bos.dll", b"")
     (e / "services.csv").write_bytes(b"")
     return _kopya(env, {"TEMPASP": (e / "tempasp").as_posix(), "IISCONF": (e / "conf").as_posix(), "TASKS": (e / "tasks").as_posix(), "SERVICES": (e / "services.csv").as_posix(),
                         "WTEMP": (e / "wtemp").as_posix(), "PDATA": (e / "pdata").as_posix()})
 
 
-EK_BEKLENEN = {"a-webroot-odd-types": 12, "a-webroot-recent": 5, "a-bin-recent": 1, "a-appcode-recent": 1, "d-tasks": 9, "d-services": 6, "d-wtemp": 3, "d-programdata": 2}
+EK_BEKLENEN = {"a-webroot-odd-types": 26, "a-webroot-recent": 13, "a-bin-recent": 1, "a-appcode-recent": 1, "d-tasks": 9, "d-services": 6, "d-wtemp": 3, "d-programdata": 2}
 EK_VARLIK = ("Mix/UPLOADS/p.cshtml", "Mix/UPLOADS/SHELL.ASPX", "Mix/UPLOAD/q.php", "Mix/IMAGES/i.ashx", "Mix/IMAGES/h.asmx", "Mix/IMG/j.ascx", "Mix/CONTENT/k.config", "Mix/SCRIPTS/l.asp", "Mix/APP_DATA/m.aspx",
              "Mix/FONTS/n.cer", "Mix/CSS/o.svc", "Mix/CSS/r.asa")  # her varlik klasoru ve uzanti kolu icin BUYUK HARFLI (Windows'ta mevcut klasore katilmayan: Mix/ altinda) tam bir isaret
+EK_ASAX = ("G.ASAX", "m.MASTER", "v.VBHTML", "a.AXD", "s.SOAP", "r.REM", "i.INC", "sh.SHTML")  # WX yeni turleri: Mix/UPLOADS altinda, YENI zamanli: odd-types + recent
+EK_VARLIK_BIN = ("d.DLL", "e.EXE", "p.PS1", "b.BAT", "v.VB", "c.CS")  # yalniz varlik klasorunde: odd-types (recent DEGIL)
 EK_YENI = ("Views/Extra/web.config", "handlers/t.asmx", "controls/u.ascx", "Pages/v.cshtml", "old/w.php", "Sub/Bin/EVIL.DLL", "sub/APP_CODE/y.vb")
 EK_GOREV = (("C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "-nop"), ("pwsh.exe", "-c x"), ("C:\\Windows\\System32\\wscript.exe", "x.js"), ("mshta", "x.hta"), ("cscript.exe", "x.vbs"),
             ("rundll32.exe", "x.dll,Run"), ("C:\\ProgramData\\Foo\\run.exe", "--x"), ("C:\\Program Files\\X\\x.exe", "C:\\Users\\Public\\a.cmd"), ("C:\\Windows\\Temp\\x.exe", "--y"),
@@ -174,6 +179,8 @@ def kur_ek(kok):
         _yaz(site, y)
     for y in EK_YENI:
         _yaz(site, y, "x\n", YENI)
+    for y in EK_ASAX + EK_VARLIK_BIN:
+        _yaz(site, "Mix/UPLOADS/" + y, "x\n", YENI)
     for i, (komut, arg) in enumerate(EK_GOREV):
         _yaz(dis, f"tasks/ek{i:02d}", GOREV.format(KOMUT=komut, ARG=arg))
     _yaz(dis, "ek_services.csv", EK_SERVIS)
@@ -209,8 +216,41 @@ def sembag(kok, env):
     return _kopya(env, yeni)
 
 
+CHMOD = ("site/uploads", "dis/tasks/ExampleUpdate", "dis/conf/web.config", "dis/services.csv", "dis/wtemp/kilit", "dis/pdata/kilit")  # V3-08: okunamayan yollar (POSIX + root olmayan kullanici)
+
+
+def izin_geri(kok):
+    """chmod 000 yollari tekrar acar (gecici dizin silinebilsin)."""
+    for y in CHMOD:
+        try:
+            os.chmod(Path(kok) / y, 0o755)
+        except OSError:
+            pass
+
+
+def kur_chmod(kok):
+    """V3-08: temiz agac + her okuma-hatasi kolunun ONCEDEN chmod 000 yolu (uploads klasoru, gorev dosyasi, web.config, servis dosyasi, wtemp/pdata alt klasoru). chmod etkisizse (Windows, root) None (OLCULEMEDI)."""
+    env = kur(kok, False)
+    for y in ("dis/wtemp/kilit/x.txt", "dis/pdata/kilit/x.txt"):
+        _yaz(kok, y)
+    for y in CHMOD:
+        os.chmod(Path(kok) / y, 0)
+    if os.access(Path(kok) / CHMOD[0], os.R_OK):
+        izin_geri(kok)
+        return None
+    return env
+
+
+def kur_cfg_buyuk(kok):
+    """V3-07: kapanmayan `<add ` etiketi + 4096 karakteri asan icerik (kesik/bozuk web.config): c-config-foreign OLCULEMEDI, uzun sure TAKILMAZ."""
+    site, conf = Path(kok) / "site", Path(kok) / "dis" / "conf"
+    _yaz(site, "index.html", "<html></html>\n")
+    _yaz(conf, "web.config", "<configuration><add " + "".join(f"{i:060d}\n" for i in range(120)))
+    return {"ROOT": site.as_posix(), "IISCONF": conf.as_posix()}
+
+
 def destek(kok, bash=None):
-    """Platformun kurabildigi/ayirt edebildigi ozellikler: {'sembag', 'kontrol', 'uzun'} (Windows'ta sembolik bag/kontrol karakteri/uzun yol kisitli) + 'cr' (bash grep `$` CR'den ONCE bitmiyor: MSYS grep CRLF'te CR'yi gizler);
+    """Platformun kurabildigi/ayirt edebildigi ozellikler: {'sembag', 'kontrol', 'uzun', 'chmod'} (Windows'ta sembolik bag/kontrol karakteri/uzun yol/chmod 000 kisitli; root da chmod 000'u okur) + 'cr' (bash grep `$` CR'den ONCE bitmiyor: MSYS grep CRLF'te CR'yi gizler);
     kurulamayan/ayirt edilemeyen ozelligi gerektiren mutant OLCULEMEDI sayilir (sahte KIRMIZI degil)."""
     d, r = Path(kok) / "destek", set()
     d.mkdir(parents=True)
@@ -222,6 +262,11 @@ def destek(kok, bash=None):
             r.add(ad)
         except (OSError, ValueError, NotImplementedError):
             pass
+    _yaz(d, "kilit")
+    os.chmod(d / "kilit", 0)
+    if not os.access(d / "kilit", os.R_OK):
+        r.add("chmod")
+    os.chmod(d / "kilit", 0o644)
     return r
 
 
@@ -229,5 +274,5 @@ def destek(kok, bash=None):
 KUR = {"kirli": lambda d: kur(d, True), "temiz": lambda d: kur(d, False), "girdisiz": lambda d: yalniz_kok(kur(d, False)), "girdisiz_kirli": lambda d: yalniz_kok(kur(d, True)),
        "kismi": lambda d: kismi(kur(d, True)), "cfg": config_varyantlari, "liste": lambda d: kur(d, True, "liste"), "bos_kok": kok_bos, "kok_yok": kok_yok, "bos_girdi": bos_girdi,
        "rootsuz": lambda d: rootsuz(kur(d, True)), "since_takvim": lambda d: since_bozuk(kur(d, True), "2026-02-30"), "since_bicim": lambda d: since_bozuk(kur(d, True), "yesterday"),
-       "ek": kur_ek, "uzun": kur_uzun, "sembag": lambda d: sembag(d, kur(d, True)),
+       "ek": kur_ek, "uzun": kur_uzun, "sembag": lambda d: sembag(d, kur(d, True)), "since_gelecek": lambda d: since_bozuk(kur(d, True), "2099-01-01"), "chmod": kur_chmod, "cfg_buyuk": kur_cfg_buyuk,
        "ek_site": lambda d: {k: v for k, v in kur_ek(d).items() if k in ("ROOT", "SINCE")}, "ek_dis": lambda d: {k: v for k, v in kur_ek(d).items() if k in ("TASKS", "SERVICES", "WTEMP", "PDATA")}}  # ek'in yalniz site / yalniz dis girdileri (hizli mutant kosusu)

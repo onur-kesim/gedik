@@ -16,7 +16,8 @@ _BEN = set()  # `_calisma/`'yi BU surecte bu yardimci olusturduysa tam yolu (tem
 
 
 def _taban(kok):
-    return Path(kok if kok is not None else os.getcwd()) / "_calisma"
+    """`<kok>/_calisma`, MUTLAK ve normalize (goreli kok / `..` dahil): `_BEN` yol esitligi mkdtemp'in mutlak donusuyle tutar, temizlik atlanmaz (v2.16.0 V4-15)."""
+    return Path(kok if kok is not None else os.getcwd()).resolve() / "_calisma"
 
 
 def _ac(onek, kok):
