@@ -10,6 +10,7 @@ Kullanim: python -B araclar/dotnet_sink.py [--pozitif-kontrol] [--betik-dizin DI
 import re
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -266,9 +267,11 @@ def _okunamaz(betik, ad, bash, d):
     kok, bek, kilit = F.okunamaz(d, ad)
     with F.kilitle(kilit) as etkili:
         c = kos(betik, kok, bash) if etkili else ""
+    OKUNAMAZ.atlandi = not etkili  # EK 6: TEK "izin reddi etkili mi" yoklamasi (F.kilitle yield'i); temel vaka, mutant kosucusu ve kanit satiri BU bayragi okur
     return (_bek_sorunlari(O.ayristir(c), bek, f"okunamaz {ad}") if etkili else []), c
 
 
+OKUNAMAZ = threading.local()  # son _okunamaz cagrisinin yoklamasi: atlandi=True → izin reddi etkisiz (iş parçacığı yerel: mutantlar ThreadPool'da)
 FIKSTUR = {"kirli": _kirli, "temiz": _temiz, "girdisiz": _girdisiz, **{i: _agaclar(i) for i in ("buyuk", "kollar", "utf16", "sozlesme", "netyuzey")}, "okunamaz": _okunamaz}
 
 def sorunlar(betik, ad, bash, hangi=("statik",) + tuple(FIKSTUR)):
@@ -304,13 +307,14 @@ def _y_bir(kok, ad, betik_dizin, bash):
             s += [] if betik is not None else [f"{BETIK[ad]} betik dizininde yok"]
         else:
             s, betik = metin_sorunlari(disk_okuyucu(kok), ad)
+        OKUNAMAZ.atlandi = False
         s += sorunlar(betik, ad, bash) if betik is not None else []
     except (OSError, subprocess.TimeoutExpired) as e:
         return "FAIL", f"ÖLÇÜLEMEDİ — koşturulamadı: {type(e).__name__}"
     n = len(F.KIMLIK[ad])
     if s:
         return "FAIL", f"{len(s)} sorun: " + "; ".join(s[:3])
-    atl = "" if F.kilit_var() else f"ATLANDI(platform: izin reddi etkisiz; okunamaz-{ad}, 1 vaka SINANMADI) · "  # kanitin BASINDA: kapilar.py satir kirpmasi gizlemesin
+    atl = f"ATLANDI(platform: izin reddi etkisiz; okunamaz-{ad}, 1 vaka SINANMADI) · " if OKUNAMAZ.atlandi else ""  # kanitin BASINDA: kapilar.py satir kirpmasi gizlemesin
     kanit = (f"{atl}{BETIK[ad]}: kirli {n}/{n} FOUND (yol:satır, tek tetik, çapraz tetik 0) · temiz {n}/{n} NONE (yakın-ıska + bin/obj/node_modules/.git tuzakları) · girdisiz {n}/{n} NOT_MEASURED (NONE yok) · "
              f"dilim sınırları (0 99 100 199 200 249) n tam · alternatif kollar n tam · UTF-16 NOT_MEASURED (3 dosya = 3) · sözleşmeler (konum birebir: dosya-sonu tetik, -m1, boşluklu yol, yorum sıfırlama) · .cs yok + .NET var → NOT_MEASURED (yalnız B3) · "
              f"okunamayan dosya+dizin NOT_MEASURED ({'ATLANDI' if atl else 'koştu'}) · çıktıda kanarya 0 · istismar dizgisi 0 · sabit numara 0 · yasak komut/yönlendirme 0 · ağaç salt-okuma")

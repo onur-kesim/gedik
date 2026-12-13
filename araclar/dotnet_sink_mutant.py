@@ -5,6 +5,7 @@ dongusu: 99'luk dilim, +200 adim, `"${P[0]}"`) · KOL (her alternatif kol/anahta
 Metin mutantlari: SENTETIK mini skill agaci (TR+EN, EK 2 basliklari; gercek betikler gomulu) bellekte bozulur: baslik · blok · TR≠EN bayt · bolum disi blok · CRLF · sabit numara · istismar dizgisi ·
 NemesIIS ornegi · belirtec silme (BELIRTEC + Y5_BELIRTEC) · trace/elmah/swagger'in pasife/bolume tasinmasi, aktif §4'ten silinmesi, `yerel.sh`/yerel-kopya ve ANLAM (istek ATILMAZ/DENENMEZ) ifadelerinin
 silinmesi/tersine cevrilmesi. Hepsi KIRMIZI yakmali. Yalniz standart kutuphane."""
+import contextlib
 import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -148,11 +149,14 @@ def davranis_mutantlari(betik, ad):
     return m + (_sirlar(betik) if ad == "yapi" else [])
 
 
-def _calistir(is_):
+def _calistir(is_, yoklama=True):
+    """yoklama=False YALNIZ pozitif kontrolde: yoklamayi yok sayan (CI'da 12 KOR veren) kosucu."""
     ad, ad_m, betik_m, hangi, bash = is_
-    if hangi == ("okunamaz",) and not F.kilit_var():  # izin reddi etkisiz (root/ACL yok): bu mutant sinanamaz → adiyla ATLANDI (sessiz PASS degil; pozitif_kontrol sayar)
+    S.OKUNAMAZ.atlandi = False
+    yakti = betik_m is not None and bool(S.sorunlar(betik_m, ad, bash, hangi))
+    if yoklama and hangi == ("okunamaz",) and S.OKUNAMAZ.atlandi:  # EK 6: temel vakanin AYNI yoklamasi etkisiz dedi (root/ACL/runner): mutant sinanamaz → adiyla ATLANDI (KOR degil, sessiz PASS degil; pozitif_kontrol sayar)
         return f"{S.Y[ad]}_{ad_m}_ATLANDI(platform)", True
-    return f"{S.Y[ad]}_{ad_m}", betik_m is not None and bool(S.sorunlar(betik_m, ad, bash, hangi))
+    return f"{S.Y[ad]}_{ad_m}", yakti
 
 
 # ---------- sentetik mini skill agaci (metin esikleri) ----------
@@ -268,9 +272,38 @@ def statik_mutantlari(betikler):
     return sonuc
 
 
+@contextlib.contextmanager
+def _yoklama(etkili):
+    """F.kilitle yerine SAHTE yoklama (kilit UYGULAMAZ, yalniz `etkili` yield eder): etkisiz/etkili platformu taklit eder (EK 6)."""
+    gercek = F.kilitle
+
+    @contextlib.contextmanager
+    def sahte(yollar):
+        yield etkili
+    F.kilitle = sahte
+    try:
+        yield
+    finally:
+        F.kilitle = gercek
+
+
+def yoklama_vakalari(b):
+    """EK 6 (CI 0cf06de: 12 okunamaz mutanti KOR): (a) yoklama etkisiz → hepsi ATLANDI(platform) · (b) etkili → hicbiri ATLANDI degil, hepsi KIRMIZI · (c) yoklamayi yok sayan kosucu etkisizde KOR birakir (a'yi KIRMIZI yakar)."""
+    isler = [(ad, an, bm, h, bash_bul()) for ad in S.AD for an, bm, h in davranis_mutantlari(b[ad], ad) if h == ("okunamaz",)]
+
+    def kos(etkili, yoklama=True):
+        with _yoklama(etkili), ThreadPoolExecutor(max_workers=6) as ex:
+            return list(ex.map(lambda i: _calistir(i, yoklama), isler))
+    tamam = lambda r: len(r) == len(isler) >= 12  # noqa: E731 (beklenen 12 = Y4 5 + Y5 7; sayi koddan turetilir)
+    a, e, c = kos(False), kos(True), kos(False, False)
+    return [("dotnet_sink_yoklama_etkisiz_atlandi", tamam(a) and all("ATLANDI(platform)" in n and y for n, y in a), True, "EK 6 yoklama etkisiz → okunamaz mutantlarının HEPSİ ATLANDI(platform), hiçbiri KÖR değil"),
+            ("dotnet_sink_yoklama_etkili_kirmizi", tamam(e) and all("ATLANDI" not in n and y for n, y in e), True, "EK 6 yoklama etkili → hiçbiri ATLANDI değil, hepsi KIRMIZI yakar"),
+            ("dotnet_sink_mutant_yoklama_yok_sayilir", tamam(c) and not any(y for _, y in c), True, "EK 6 yoklamayı yok sayan koşucu etkisiz platformda 12 mutantı KÖR bırakır (CI belirtisi) → etkisiz-atlandı denetimi onu KIRMIZI yakar")]
+
+
 def ek_vakalar(b):
     """[(ad, yakti_mi, beklenen, etiket)]: (1) --betik-dizin kipi ÖLÇÜLEMEDİ doner (PASS degil) · (2) CRLF'li skill dosyasi diskten okununca KIRMIZI · (3) LF dosya yesil."""
-    v = []
+    v = yoklama_vakalari(b)
     with gecici_dizin("dnsink-ek-", S.REPO) as d:
         for ad in S.AD:
             (d / "b").mkdir(exist_ok=True)

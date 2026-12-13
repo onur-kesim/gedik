@@ -4,7 +4,6 @@
 orneklerini tasir (yanlis-pozitif 0 beklenir); `bos` girdisiz agactir (ROOT var ama dosya yok) ve `yok` olmayan bir yoldur. Gercek site/sir/IP yok: alan `example.test`, kanarya `CANARY_*`.
 Dosyalar LF yazilir. Yalniz standart kutuphane."""
 import contextlib
-import functools
 import getpass
 import os
 import re
@@ -366,14 +365,6 @@ def kilitle(yollar):
     finally:
         for y in reversed(k):
             _engel(y, False)
-
-@functools.lru_cache(maxsize=None)
-def kilit_var():
-    """Bu platformda izin reddi etkili mi (okunamaz vakasi kosabilir mi)?"""
-    with gecici_dizin("dnkilit-", Path(__file__).resolve().parent.parent) as d:
-        (d / "p").write_bytes(b"x")
-        with kilitle([d / "p"]) as etkili:
-            return etkili
 
 def beklenen_dosya(ad):
     """{kimlik: yol}: kirli agacta kimligin TEK tetik dosyasi."""
