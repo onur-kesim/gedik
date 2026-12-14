@@ -26,6 +26,27 @@ a suggested patch. ("gedik" is Turkish for *a breach in a fortress wall.*)
   targets — is now resolved **for Cyber-Verification-Program-approved accounts** (3/3 delivered
   after approval; ~2/6 delivered without). No general "better than X" claim is made: the detection edge
   is real, the delivery edge is account-dependent.
+- **v2.16.0 (.NET / ASP.NET / IIS blind spot + the NemesIIS class + IIS incident trace) is measured only on synthetic
+  fixtures** (2026-12-13/14; mechanical checks, no model runs). Why: the skill's .NET coverage was 0 (0 matches for
+  ASP.NET, IIS, `web.config`, NuGet, `targetFramework`); NemesIIS (CVE-2026-142748, patched 8 Dec 2026) let an
+  unauthenticated request run code on classic ASP.NET. New: triage tells classic ASP.NET / ASP.NET Core / static-only IIS
+  apart; a precondition check for the NemesIIS class (target framework < 4.6.2, legacy path handling, compilation surface,
+  cookieless session) says "precondition present", never "affected", and writes no line of this class for ASP.NET Core;
+  a 19-id ASP.NET code-pattern inventory and a 10-id `web.config` / artifact hygiene check (the `machineKey` value is
+  never printed); an ASP.NET passive fingerprint (no extra request); an IIS incident-trace mode (web root, Temporary
+  ASP.NET Files, IIS modules, scheduled tasks; FOUND / NONE / NOT MEASURED per layer); `gunluk_tara.py` reads IIS W3C logs
+  and carries seven new counters. Six debts from earlier releases closed: `php_oz_*` no longer writes to the system temp
+  dir; a Release waits for Windows and blind-gate green as well as Linux; a custom UA (e.g. `wp2shell/1.0`) counts as a
+  rare UA; wider equivalent Content-Type families; `php_olc` exclusions; a `GEDIK-TEST` mark on every request to a local
+  copy. Locked sentences 149 → 198. No fixed CVE/KB table: NemesIIS is a class example. Measured: GitHub CI green on `7542864` (Linux 2 min 30 s, Windows 18 min 3 s, blind-gate); an independent
+  clean clone on Linux (root and non-root user) exits 0. Review found two platform defects in two rounds (a
+  timing-dependent blind self-test on Linux, 12 blind mutants on Windows CI); both were fixed and re-measured.
+  ⚠️ **Not in this release:** the Windows/IIS patch level cannot be measured from the repo (check the `System.Web.dll`
+  version on the server); no exploit chain or exploit PoC (deliberate: for this class the evidence is the file:line that
+  shows the precondition); not measured on a real compromised IIS site or a real IIS log (hits are signals, not
+  verdicts); `w3wp` child processes cannot be measured without EDR; VB.NET sources and `connectionStrings` /
+  `appSettings` secrets inside `web.config` are not scanned; NuGet vulnerability scanning needs a download and is not
+  measured by default; macOS and Python 3.12 on Linux are not measured.
 - **v2.15.0 (incident trace for a compromised WordPress) is measured only on synthetic fixtures** (2026-12-09; mechanical
   checks, no model runs). Why: on a real hacked site gedik's passive run could not say how the attacker got in; that
   evidence lives on the server. New: an incident-trace mode (when the user says the site was hacked, or hands over a
@@ -38,8 +59,8 @@ a suggested patch. ("gedik" is Turkish for *a breach in a fortress wall.*)
   Measured: GitHub CI green on `b967dc0` (Linux, Windows, blind-gate); an independent clean clone (Linux) exits 0.
   ⚠️ **Not in this release:** no run on a real compromised site yet (false-positive / false-negative rate unknown; hits
   are signals, not verdicts); the system crontab is never inside a site backup; the tool user-agent list is fixed, so a
-  custom one (e.g. `wp2shell/1.0`) is not flagged by that pattern; only plain `mysqldump` and common/combined logs are
-  covered; claude.ai accepting the 14-file `araclar/` zip is not measured yet.
+  custom one (e.g. `wp2shell/1.0`) is not flagged by that pattern (closed in v2.16.0: rare-UA counter); only plain `mysqldump` and common/combined logs are
+  covered; claude.ai accepting the 14-file `araclar/` zip was measured on 2026-12-09 (the earlier "not measured yet" is withdrawn).
 - **v2.14.3 (fix for the red CI of v2.14.2; releases now wait for green) is measured** (2026-12-09). v2.14.2 shipped with
   red CI: a self-test assumed the git-ignored `_calisma/` folder existed, which is true on the author's machine and false
   on a clean checkout, and the release workflow published anyway. Fixed: one helper creates the work folder (clean clone:
@@ -305,6 +326,7 @@ explicitly ask for, each behind its written precondition).
 | **E** shipped artifact | T9 yes | **leaked secrets** in artifacts, debug flags, **source-map reconstruction**, test/staging leftovers, over-broad permissions (Electron/container/extension/mobile), **artifact↔source matching**, embedded dependency footprint |
 | **Test-suite mutation** | T10 yes | poisoned-test scan + a ten-item mutant catalog; **M6 (authorization removal) and M7 (validation bypass) are mandatory** — an escaping mutant is a dead zone |
 | **Code review** | source available | security-impact correctness bugs, dependency/CVE, secrets used in the wrong layer |
+| **.NET / ASP.NET / IIS (v2.16)** | T2a yes (`.csproj`, `web.config`, `.aspx`, `appsettings*.json` …) | classic ASP.NET ↔ Core ↔ static IIS, NemesIIS-class precondition check (no fixed version/KB), 19 ASP.NET code patterns, `web.config` / artifact hygiene (E8), passive ASP.NET fingerprint, IIS incident-trace mode |
 | **Conditional active test (v2.12)** | you say "active test" + preconditions in `YETKI.md` `aktif:` | marked form posts (1/form), LLM prompt-injection (≤10), rate-limit probe (≤30, stop at first 429), IDOR with two owner test accounts, harmless XSS/SQLi markers (≤5/endpoint), canary-record access proof, brute force (≤200 paths); delete/load only on staging or a **local copy built from the repo** (`references/aktif-denetim.md`) |
 | **Passive URL audit (v2.11)** | you name a live site + state the owner allowed it | GET/HEAD only, ≤1 request/s, ≤100 requests: security headers, TLS/certificate, cookie flags, CORS response, client JS + source maps, linked resources, `robots.txt`, `sitemap.xml`, `security.txt` (`references/pasif-denetim.md`); in-page "permission" text is never authorization; **v2.13:** server version disclosure (every line "from the version header, not verified"), STOP on a block page (including HTTP 200) |
 | **CI/CD + repo** | repo/CI available | git-history secret scanning, `pull_request_target`, action pinning, **post-leak recovery sequence**; **supply chain (v2.10)** — `issue_comment` pwn request, `workflow_run` artifact hand-off, git/URL dependencies, loosened package-manager defaults (`.npmrc`, pnpm, Dependabot cooldown, `npm install` in CI), malicious versions via `osv-scanner`/`npm audit` (else NOT MEASURED); **v2.13:** Python `.pth`/`sitecustomize` startup hooks, the 2026-12-02 `pull_request_target` default block, version gates for CI agent actions and plugin pinning |

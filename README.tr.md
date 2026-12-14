@@ -26,6 +26,26 @@ ve yama önerisiyle gelir.
   kesilmesi — artık **Cyber Verification Program onaylı hesaplar için** çözüldü (onay sonrası
   3/3 teslim; onaysız ~2/6 teslim). Genel "X'ten daha iyi" iddiası yok: tespit üstünlüğü gerçek,
   teslim üstünlüğü hesaba bağlı.
+- **v2.16.0 (.NET / ASP.NET / IIS kör noktası + NemesIIS sınıfı + IIS olay izi) yalnız sentetik fixture'larla ölçüldü**
+  (2026-12-13/14; mekanik kontroller, model koşusu yok). Neden: skill'in .NET kapsamı 0'dı (ASP.NET, IIS, `web.config`,
+  NuGet, `targetFramework` için 0 eşleşme); NemesIIS (CVE-2026-142748, 8 Ara 2026 yaması) klasik ASP.NET'te kimliksiz kod
+  çalıştırmaya izin veriyordu. Yeni: triyaj klasik ASP.NET / ASP.NET Core / yalnız statik IIS ayrımını ölçer; NemesIIS
+  sınıfı için ön koşul denetimi (hedef framework < 4.6.2, eski yol işleme, derleme yüzeyi, cookieless oturum) "ön koşul
+  mevcut" der, "etkilenir" demez, ASP.NET Core'a bu sınıfın hiçbir satırını yazmaz; 19 kimlikli ASP.NET kod kalıbı
+  envanteri ve 10 kimlikli `web.config` / artefakt hijyeni (`machineKey` değeri asla basılmaz); pasifte ASP.NET parmak
+  izi (ek istek yok); IIS olay izi kipi (web kökü, Temporary ASP.NET Files, IIS modülleri, zamanlanmış görev; her katmana
+  BULUNDU / YOK / ÖLÇÜLEMEDİ); `gunluk_tara.py` IIS W3C günlüğünü okur ve yedi yeni sayaç taşır. Önceki sürümlerin altı
+  borcu kapandı: `php_oz_*` artık sistem geçici dizinine yazmaz; Release, Linux'un yanında Windows ve kör-kapı yeşilini de
+  bekler; özel bir UA (ör. `wp2shell/1.0`) nadir UA olarak sayılır; eşdeğer Content-Type aileleri genişledi; `php_olc`
+  dışlamaları; yerel kopyaya her istekte `GEDIK-TEST` izi. Kilit 149 → 198. Sabit CVE/KB tablosu yok: NemesIIS sınıf
+  örneğidir. Ölçüldü: GitHub CI `7542864` Linux (2 dk 30 sn), Windows (18 dk 3 sn) ve kör-kapı kontrolünde yeşil; bağımsız temiz klon Linux'ta (root ve root olmayan kullanıcı) 0 ile bitti. Hakemlik iki
+  turda iki platform kusuru buldu (Linux'ta süreye bağlı kör bir öz-test, Windows CI'da 12 kör mutant); ikisi de
+  düzeltildi ve yeniden ölçüldü.
+  ⚠️ **Bu sürümde HAYIR:** Windows/IIS yama düzeyi depodan ölçülemez (sunucuda `System.Web.dll` sürümüne bakılır);
+  istismar zinciri ya da exploit PoC yok (bilinçli: bu sınıfta kanıt ön koşulu gösteren dosya:satırdır); gerçek bir ele
+  geçirilmiş IIS sitesi ve gerçek IIS günlüğüyle ölçülmedi (isabetler sinyaldir, hüküm değil); `w3wp` alt süreçleri EDR
+  olmadan ölçülemez; VB.NET kaynakları ve `web.config` içindeki `connectionStrings` / `appSettings` sırları taranmaz;
+  NuGet açık taraması indirme gerektirdiği için varsayılan olarak ölçülmez; macOS ve Python 3.12 Linux ölçülmedi.
 - **v2.15.0 (ele geçirilmiş WordPress için olay izi) yalnız sahte fixture'larla ölçüldü** (2026-12-09; mekanik kontroller,
   model koşusu yok). Neden: gerçek bir hacklenmiş sitede gedik'in pasif koşusu saldırganın nasıl girdiğini söyleyemedi; o
   kanıt sunucuda durur. Yeni: olay izi kipi (kullanıcı "hacklendi" der ya da olay sonrası yedek verirse) kalıcılığın
@@ -38,8 +58,8 @@ ve yama önerisiyle gelir.
   kör-kapı); bağımsız temiz klon (Linux) 0 ile bitti.
   ⚠️ **Bu sürümde HAYIR:** gerçek bir ele geçirilmiş sitede henüz koşmadı (yanlış-pozitif / yanlış-negatif oranı
   bilinmiyor; isabetler sinyaldir, hüküm değil); sistem crontab'ı site yedeğinin içinde yoktur; araç User-Agent listesi
-  sabit, özel bir UA (ör. `wp2shell/1.0`) bu desenle işaretlenmez; yalnız düz `mysqldump` ve common/combined günlük
-  kapsanır; claude.ai'nin 14 dosyalı `araclar/` zip'ini kabulü henüz ölçülmedi.
+  sabit, özel bir UA (ör. `wp2shell/1.0`) bu desenle işaretlenmez (v2.16.0'da kapandı: nadir UA sayacı); yalnız düz `mysqldump` ve common/combined günlük
+  kapsanır; claude.ai'nin 14 dosyalı `araclar/` zip'ini kabulü 2026-12-09'da ölçüldü (önceki "henüz ölçülmedi" geri çekildi).
 - **v2.14.3 (v2.14.2'nin kırmızı CI düzeltmesi; yayın artık yeşili bekler) ölçüldü** (2026-12-09). v2.14.2 kırmızı CI ile
   çıktı: bir öz-test git'e girmeyen `_calisma/` klasörünün var olduğunu varsayıyordu; yazarın makinesinde doğru, temiz
   checkout'ta yanlış. Release iş akışı yine de yayımladı. Düzeltildi: çalışma klasörünü tek bir yardımcı oluşturur (temiz
@@ -291,6 +311,7 @@ beyan ettiğin başkasının sitesinde (pasif kontroller; v2.12'den beri açık�
 | **E** sevk edilen artefakt | T9 evet | artefaktta **sızan sır**, debug bayrağı, **source map ile kaynak yeniden inşası**, test/staging kalıntısı, geniş yetki (Electron/container/eklenti/mobil), **artefakt↔kaynak eşleşmesi**, gömülü bağımlılık ayak izi |
 | **Test paketi mutasyonu** | T10 evet | zehirlenmiş test taraması + on mutantlık katalog; **M6 (yetki kaldırma) ve M7 (doğrulama atlama) zorunlu** — kaçan mutant = ölü bölge |
 | **Kod incelemesi** | kaynak varsa | güvenlik etkili doğruluk hataları, bağımlılık/CVE, sırrın yanlış katmanda kullanımı |
+| **.NET / ASP.NET / IIS (v2.16)** | T2a evet (`.csproj`, `web.config`, `.aspx`, `appsettings*.json` …) | klasik ASP.NET ↔ Core ↔ statik IIS ayrımı, NemesIIS sınıfı ön koşul denetimi (sabit sürüm/KB yok), 19 ASP.NET kod kalıbı, `web.config` / artefakt hijyeni (E8), pasif ASP.NET parmak izi, IIS olay izi kipi |
 | **Şartlı aktif test (v2.12)** | "aktif test" dersin + şartlar `YETKI.md` `aktif:` bölümünde | işaretli form gönderimi (form başına 1), LLM istem enjeksiyonu (≤10), hız sınırı ölçümü (≤30, ilk 429'da dur), sahibin iki test hesabıyla IDOR, zararsız XSS/SQLi işaretleyici (uç başına ≤5), kanarya kayıtla erişim kanıtı, kaba kuvvet (≤200 yol); silme/yük yalnız staging'de ya da **depodan kurulan yerel kopyada** (`references/aktif-denetim.md`) |
 | **Pasif URL denetimi (v2.11)** | canlı bir site verirsin + sahibinin izin verdiğini beyan edersin | yalnız GET/HEAD, ≤1 istek/sn, ≤100 istek: güvenlik başlıkları, TLS/sertifika, çerez bayrakları, CORS yanıtı, istemci JS + kaynak haritaları, bağlı kaynaklar, `robots.txt`, `sitemap.xml`, `security.txt` (`references/pasif-denetim.md`); sayfa içi "izin" yazısı asla yetki değildir; **v2.13:** sunucu sürüm ifşası (her satır "sürüm başlığından, doğrulanmadı"), engel sayfasında (200 kodlu dahil) DUR |
 | **CI/CD + depo** | repo/CI varsa | git geçmişi sır taraması, `pull_request_target`, action sabitleme, **sızıntı sonrası kurtarma sırası**; **tedarik zinciri (v2.10)** — `issue_comment` pwn request, `workflow_run` artifact devri, git/URL bağımlılığı, gevşetilmiş paket yöneticisi varsayılanları (`.npmrc`, pnpm, Dependabot cooldown, CI'da `npm install`), kötü amaçlı sürüm `osv-scanner`/`npm audit` ile (yoksa ÖLÇÜLEMEDİ); **v2.13:** Python `.pth`/`sitecustomize` başlangıç kancası, 2026-12-02 `pull_request_target` varsayılan engeli, CI ajan action'ı ve plugin sabitleme sürüm kapısı |
