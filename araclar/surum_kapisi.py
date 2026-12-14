@@ -3,7 +3,7 @@
 check-runs API'sinden o commit'in üç işini okur, bitmesini bekler. Çıkış: 0 YEŞİL · 1 KIRMIZI (biri success değil) · 2 ÖLÇÜLEMEDİ (kayıt yok / süre doldu / API okunamadı / gh çıktısı ayrıştırılamadı) — 1 ve 2'de Release AÇILMAZ. Sıra: started_at yok = en yeni, sonra id; aynı sırada farklı sonuç = BELİRSİZ → BEKLE.
 Statik denetim (workflow_sorunlari) YAML ayrıştırmaz, YORUMSUZ METİN eşler: gate `run:` komutu gerçek çağrı + `--repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA"`, `gh release create` ile AYNI işte ve ÖNCE (`needs:` ile iş bölme TANINMAZ: bilinen sınır). Gerçek gh/API davranışı ÖLÇÜLEMEDİ (ağ yok): yalnız sahte subprocess.
 `--pozitif-kontrol`: vaka kümesi + üretim kodunun tek-değişiklikli mutantları (kendi kaynağından) KIRMIZI yakmalı. Yalnız standart kütüphane (+ `gh`)."""
-import argparse, json, re, subprocess, sys, time  # noqa: E401
+import argparse, json, os, re, subprocess, sys, time  # noqa: E401
 
 for _s in (sys.stdout, sys.stderr):  # Windows konsolu cp1254 olabilir (bkz. CLAUDE.md)
     try:
@@ -190,6 +190,7 @@ def main(argv, bekle_fn=None):
 
 
 def oz_test_vakalari():  # v2.16.1 Y2: kor kapi oz-testi surum_kapisi_oz.py'de (400 satir tavani); dagitim_kapisi bunu buradan cagirir
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I: yalitilmis kipte betik dizini sys.path'te degildir (P0'daki tek dosya davranisi)
     import surum_kapisi_oz
     return surum_kapisi_oz.oz_test_vakalari()
 

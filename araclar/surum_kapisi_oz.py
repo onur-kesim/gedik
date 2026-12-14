@@ -53,7 +53,7 @@ def _fixtureler():
     return f
 
 def _mutant(eski, yeni):
-    """Üretim kodunun (bu bölümden ÖNCEKİ kaynak) TEK değişiklikli kopyasının ad alanı; `eski` TAM BİR kez geçmeli (kör mutant olmasın)."""
+    """Üretim modülünün (surum_kapisi.py kaynağının TAMAMI; öz-test artık ayrı dosyada) TEK değişiklikli kopyasının ad alanı; `eski` TAM BİR kez geçmeli (kör mutant olmasın)."""
     kaynak = inspect.getsource(S)
     if kaynak.count(eski) != 1:
         raise ValueError(f"mutant noktası bulunamadı ya da tekil değil: {eski!r}")

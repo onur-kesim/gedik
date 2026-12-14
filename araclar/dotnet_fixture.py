@@ -3,7 +3,10 @@
 Gercek site/gunluk/IP YOK: alan `example.test`, kanarya dizgeleri `CANARY_*` (govdelerde/degerlerde ve TETIK satirlarinin icinde; betik ciktisinda GECMEMELI). Beklentiler fixture kurucusundan (satir no dahil) turetilir, betik ciktisindan DEGIL.
 Yalniz standart kutuphane. Anayasa §9 degil: D1 kor kapi + D2 mutant (dotnet_oynat.py)."""
 import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I: yalitilmis kipte betik dizini sys.path'te degildir (P0'daki tek dosya davranisi)
 from dotnet_fixture_veri import CHMOD_GEREKEN, COOKIELESS_ACIK, FIXTURELER, KANARYA, NO, SIG, SINIR  # noqa: E402,F401  (v2.16.1 Y2: veri parcasi ayri modul; F.<ad> disaridan eskisi gibi)
 
 

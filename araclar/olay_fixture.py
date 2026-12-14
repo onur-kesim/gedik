@@ -13,8 +13,8 @@ SINCE = "2026-09-01"
 KANARYA = ("CANARY_SHELL_KEY", "CANARY_MU_KEY", "CANARY_FAKE_PLUGIN_BODY", "CANARY_LOGIN", "CANARY_FIRST", "CANARY_CRON", "Q0FOQVJZX0I2NA", "owner@example.test", "$P$BCANARYHASH")
 HEADER = "<?php\n/* Plugin Name: {} */\n{}\n"
 SESSIZ = "<?php\n// Silence is golden.\n"
-# v2.16.1 Y3: sentetik shell metni PARCALI tutulur (dosyada birlesik dizgi YOK, yalniz kur() calisirken `kok` altinda birlesir); denetim: sabit_kapisi.py
-SHELL_PARCALARI = (("<?php ", "@ev", "al(ba", "se64_dec", "ode($_PO", "ST['CANARY_SHELL_KEY", "']));\n"), ("<?php\n", "@ev", "al(ba", "se64_dec", "ode($_REQ", "UEST['CANARY_MU_KEY", "']));\n"))
+# v2.16.1 Y3: sentetik shell metni (uc yerde: uploads x.php, mu-plugin, dump secenek degeri) PARCALI tutulur (dosyada birlesik dizgi YOK, yalniz kur() calisirken `kok` altinda birlesir); denetim: sabit_kapisi.py
+SHELL_PARCALARI = (("<?php ", "@ev", "al(ba", "se64_dec", "ode($_PO", "ST['CANARY_SHELL_KEY", "']));\n"), ("<?php\n", "@ev", "al(ba", "se64_dec", "ode($_REQ", "UEST['CANARY_MU_KEY", "']));\n"), ("<?php ", "ev", "al($_GE", "T[c]); ?>"))
 
 
 def _yaz(kok, yol, icerik, zaman=ESKI):
@@ -36,7 +36,7 @@ def _dump(kirli):
     kancalar = ["wp_version_check", "my_plugin_daily"] + (["wp_cache_flush_a1b2c3"] if kirli else [])
     secenek = ["(1,'siteurl','http://example.test','yes')", f"(2,'cron','{_cron_secenegi(kancalar)}','yes')", "(3,'_transient_feed_ab12','a:1:{s:3:\"foo\";s:3:\"bar\";}','no')"]
     if kirli:
-        secenek += [f"(4,'_transient_feed_zz99','{'Q0FOQVJZX0I2NA' * 30}','no')", "(5,'tema_ayar_kodu','<?php eval($_GET[c]); ?>','yes')"]
+        secenek += [f"(4,'_transient_feed_zz99','{'Q0FOQVJZX0I2NA' * 30}','no')", "(5,'tema_ayar_kodu','" + "".join(SHELL_PARCALARI[2]) + "','yes')"]
     kullanici = ["(1,'canary_login','$P$BCANARYHASH','canary_login','owner@example.test','','2026-01-02 03:04:05','',0,'CANARY_LOGIN')"]
     meta = ["(1,1,'wp_capabilities','a:1:{s:13:\"administrator\";b:1;}')", "(2,1,'first_name','CANARY_FIRST')"]
     if kirli:

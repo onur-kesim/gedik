@@ -125,7 +125,7 @@ w3c_unicode_bosluk_bolen ¦ p⌁ = satir.split(" ") ¦ p⌁ = satir.split() ¶ s
 esik_parca ¦ E⌁SIK = (240, 250, 20, 2) ¦ E⌁SIK = (2400, 250, 20, 2) ¶ esik_toplam ¦ E⌁SIK = (240, 250, 20, 2) ¦ E⌁SIK = (240, 2500, 20, 2) ¶ esik_ua_min ¦ E⌁SIK = (240, 250, 20, 2) ¦ E⌁SIK = (240, 250, 2000, 2) ¶ esik_ua_en_cok ¦ E⌁SIK = (240, 250, 20, 2) ¦ E⌁SIK = (240, 250, 20, 0) ¶ kafa_software_sirasi ¦ y⌁az = yaz or satir.startswith("#Software:") ¦ y⌁az = yaz or satir.startswith("#Version:")
 '''  # (ad ¦ eski ¦ yeni); satirda en cok 6 kayit `¶` ile ayrilir; `↵` = satir sonu; `⌁` = bolme isareti (calisirken silinir: tablo eski metni kaynakta 2. kez barindirmaz); eski TAM BIR kez gecmeli (D1: kor mutant yok)
 def _mutant(eski, yeni):
-    """Modul kaynaginda `eski` TAM BIR kez gecmeli (kor mutant olmasin; MUT tablosu `⌁` ile bolundugu icin kendini saymaz); bozulmus kopya modul ad uzayi doner."""
+    """Modul kaynaginda (gunluk_tara.py) `eski` TAM BIR kez gecmeli (kor mutant olmasin; MUT tablosu artik ayri dosyada oldugu icin kendini saymaz, `⌁` isareti zararsiz kalir); bozulmus kopya modul ad uzayi doner."""
     kaynak = Path(inspect.getsourcefile(G)).read_text(encoding="utf-8")
     if kaynak.count(eski) != 1:
         raise ValueError(f"mutant noktasi bulunamadi ya da tekil degil: {eski!r}")
