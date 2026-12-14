@@ -8,6 +8,25 @@ kendi 0.x geçmişi — KUR öncesi, aşağıda — ile karıştırılmaz).
 ### Belgeler
 - **Benchmark güncellemesi (2026-10-01).** README×2: Hedef 1 (NodeGoat) tespit 17/17, yanlış pozitif 0; rapor teslimi Cyber Verification Program onaylı hesapta 3/3, onaysız 2/6 (nedensellik kanıtsız, n=3). Bu satır 2.6.0 dönemine aittir.
 
+## [2.16.1] — 2026-12-14 (yerel; etiket YOK — hakemlikten SONRA, Onur "push et")
+### Bu sürümde HAYIR / NOT delivered (ilk ekran: Release gövdesi bu bölümden gelir)
+- **Yeni denetim, yeni kip, yeni skill bölümü YOK (yama):** kullanıcıya görünen davranış değişmedi. Değişenler: şerit D'deki üç satırdan sabit CVE/GHSA kimlikleri ve sürüm eşikleri çıktı; beş araç dosyası 400 satır tavanı için bölündü; olay fixture'ının diskteki metni parçalandı.
+- **Skill bir ürünün sürüm açığını kendi başına bilmez ve bilmeyecek:** bir MCP SDK / CI kod ajanı / istemci sürümünün açıklı olup olmadığı yalnız üreticinin advisory'si ya da tarayıcı çıktısıyla eşlenir; eşlenemezse `ÖLÇÜLEMEDİ` + sebep. Kural v2.13.x'ten beri yazılıydı; bu sürümde şerit D'deki tarihli örnek kimlikler ve sürüm aralıkları da kalktı (artık `sabit_kapisi.py` bunu mekanik denetler).
+- **Kaspersky (AV) kanıtı: ÖLÇÜLEMEDİ (bu satır D3 sonrası güncellenir):** parçalı fixture'ın Kaspersky AÇIK Windows'ta silinmediği KRITER "v2.16.1"de yazılı ölçüme bağlıdır.
+- **Gerçek bir ele geçirilmiş siteyle / gerçek IIS günlüğüyle ÖLÇÜLMEDİ:** S1 `ATLANDI: kanıt yok`; v2.15.0 ve v2.16.0'ın "HAYIR" maddeleri aynen geçerli.
+- **CI ÖLÇÜLMEDİ** (etiketsiz `main` push'u sonrası Onur/Cowork); Linux (WSL2) ve Windows yerel ölçümü KRITER "v2.16.1"de.
+### Değişti (Y1 — şerit D sınıf tarifi)
+- `serit-D-yapayzeka.md` D8.6 / D9.8 / D9.9 (TR+EN): CVE/GHSA kimlikleri ve sürüm eşikleri çıktı; yerine "sürüm üreticinin advisory'si ya da tarayıcı çıktısıyla eşlenir, ezber eşik YASAK, eşlenemezse ÖLÇÜLEMEDİ + sebep"; advisory sınıfı örnekleri kimliksiz ve sürümsüz kaldı. Önce: CVE 10 + GHSA 2 + sürüm eşiği 12 (TR+EN); sonra: 0 + 0 + 0 (`kod-inceleme-guvenlik.md` TR+EN'deki `4.6.2` NemesIIS sınıf kuralı kapsam dışı, KALIR).
+- **Kilit 198 → 198** (ölçüm: `git show <sha>:araclar/sabit_cumleler.json`; değişen ya da silinen kilitli cümle YOK). D9.8/D9.9'daki kilitli cümleler aynen duruyor: `d9-dis-tetik-sir`, `d9-action-etiketi-cli`, `d9-pin-tek-basina`. `ceviri_kapisi.py` TESLİME UYGUN (198 kilit).
+### Eklendi
+- **`araclar/sabit_kapisi.py` (Y1b + Y3a; `kapilar.py` satırı `sabit sürüm`):** `skills/` altında CVE kimliği 0 · GHSA kimliği 0 · sürüm eşiği (`<`/`<=`/`>`/`>=`/`≤`/`≥` + `x.y.z`) 0, tek istisna `4.6.2` sınıf kuralı; çalışma ağacında ve `git archive HEAD` zip üyelerinde olay fixture'ının birleşik shell dizgisi 0 (dizgi bellekte parçalardan kurulur, bu dosyada yazılı değildir). 17 öz-test vakası (kör kapı ilkesi: CVE ASCII/küçük harf/Unicode tire, GHSA, `<` `>=` `≥`, istisna dışı sürüm/dosya KIRMIZI; temiz ve `skills/` yok ÖLÇÜLEMEDİ). Skill zip'ine GİRMEZ.
+### Değişti (Y2 — 400 satır tavanı; davranış aynı)
+- `kapilar.py` 398 → 275 (+ `kapilar_temel.py` 130) · `koruma_kapisi.py` 400 → 334 (+ `koruma_sunucu.py` 70) · `gunluk_tara.py` 399 → 189 (+ `gunluk_tara_oz.py` 224, öz-test) · `surum_kapisi.py` 399 → 205 (+ `surum_kapisi_oz.py` 208, öz-test) · `dotnet_fixture.py` 399 → 141 (+ `dotnet_fixture_veri.py` 264). Her parça ≤ 350 satır; modül düzeyi tanımların AST dökümü P0 ile eşit (farklı yalnız elle dokunulanlar: `altin_kume`, iki `_mutant`, `_tavan_vakalari`, iki `oz_test_vakalari`). Zip `araclar/` kapanışı 14 → 15 dosya: tek yeni üye `gunluk_tara_oz.py` (`gunluk_tara.py` onu `--pozitif-kontrol` için içe aktarır; zip'ten açılmış dizinde de çalışsın).
+### Değişti (Y3 — imzasız fixture)
+- `olay_fixture.py`: iki sentetik shell metni `SHELL_PARCALARI`'nda parçalı tutulur; `kur()` çalışırken `kok` (çalışma yeri) altında birleşir. Üretilen fixture ağacı P0 ile bayt-eşit (kirli 14 dosya, temiz 11). Dosyanın SHA256'sı değişti: Kaspersky'deki dosya istisnası (eski SHA) bu dosyayı artık kapsamaz; `_calisma` istisnası KALIR; istisnayı silmek Onur'un kararıdır.
+### Ölçüm (yerel, MEKANİK; model koşusu YOK; ayrıntı KRITER "v2.16.1"; eşikler koşudan ÖNCE `_calisma/saha_2161/esikler.md`, SHA `esikler.sha`)
+- P0 (`0f3efba`): `sabit_kapisi` KIRMIZI (CVE 10 · GHSA 2 · eşik 12 · birleşik dizgi 1 dosya); beş dosya 400/399/399/399/398 satır. Sonuçlar KRITER'de.
+
 ## [2.16.0] — 2026-12-13 (yerel; etiket YOK — hakemlikten SONRA, Onur "push et")
 ### Bu sürümde HAYIR / NOT delivered (ilk ekran: Release gövdesi bu bölümden gelir)
 - **Windows yama düzeyi ÖLÇÜLMEDİ ve depodan ÖLÇÜLEMEZ:** `System.Web.dll` sürümü ve yeniden başlatma sonrası yüklü sürüm yalnız sunucuda ölçülür; skill kararı o ölçüme kadar `ÖNCE ÖLÇ` yazar, sabit CVE/KB/derleme numarası YOKTUR (NemesIIS yalnız sınıf örneği; sürüm aralığı "üreticinin advisory'si"nden doğrulanır).
