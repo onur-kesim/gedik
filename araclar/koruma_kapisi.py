@@ -15,12 +15,9 @@ import os
 import re
 import shlex
 import shutil
-import socket
 import subprocess
 import sys
-import threading
 from concurrent.futures import ThreadPoolExecutor
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 for _s in (sys.stdout, sys.stderr):  # Windows konsolu cp1254 olabilir (bkz. CLAUDE.md)
@@ -31,76 +28,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import koruma_baslik  # noqa: E402  (Y14)
 import saha_oynat  # noqa: E402  (bash_bul)
 from calisma_yeri import dizin_ac  # noqa: E402
+from koruma_sunucu import cift_sunucu, kapali_port  # noqa: E402  (v2.16.1 Y2: sunucu parcasi ayri modul)
 
 REPO = Path(__file__).resolve().parent.parent
 AKTIF_EN, AKTIF_TR = "skills/gedik/references/aktif-denetim.md", "skills/gedik-tr/references/aktif-denetim.md"
 VEKTOR = "testler/koruma/vektorler.tsv"
 LOOP = {"127.0.0.1", "localhost", "::1"}
 CURL = 'curl -q -g -sS --noproxy "*" --proto "=http,https" --path-as-is --max-redirs 0 --max-time 5 -o /dev/null "$GEDIK_URL"'  # betiklerdeki curl bayraklarinin aynisi
-
-
-class Say:
-    """Kabul ettigi BAGLANTILARI sayan sunucu (TLS/bozuk istek de sayilir)."""
-
-    def __init__(self, adres, port=0):
-        self.n, self.kilit = 0, threading.Lock()
-        ust = self
-
-        class H(BaseHTTPRequestHandler):
-            def _y(self):
-                b = b"ok"
-                self.send_response(200)
-                self.send_header("Content-Length", "2")
-                self.end_headers()
-                if self.command != "HEAD":
-                    self.wfile.write(b)
-
-            do_GET = do_POST = do_HEAD = _y
-
-            def log_message(self, *a):
-                pass
-
-        class S(ThreadingHTTPServer):
-            daemon_threads = True
-
-            def process_request(self, request, client_address):
-                with ust.kilit:
-                    ust.n += 1
-                super().process_request(request, client_address)
-
-        self.srv = S((adres, port), H)
-        self.port = self.srv.server_address[1]
-        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
-
-    def kapat(self):
-        self.srv.shutdown()
-        self.srv.server_close()
-
-
-def cift_sunucu():
-    """A = 127.0.0.1:P, B = 127.0.0.2:P (AYNI port). B kurulamazsa (A, None)."""
-    for _ in range(25):
-        s = socket.socket()
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-        s.close()
-        try:
-            a = Say("127.0.0.1", port)
-        except OSError:
-            continue
-        try:
-            return a, Say("127.0.0.2", port)
-        except OSError:
-            a.kapat()
-    return None, None
-
-
-def kapali_port():
-    s = socket.socket()
-    s.bind(("127.0.0.1", 0))
-    p = s.getsockname()[1]
-    s.close()
-    return p
 
 
 def blok(metin, bas):

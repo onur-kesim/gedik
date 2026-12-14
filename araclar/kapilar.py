@@ -4,10 +4,8 @@
 """
 import ast
 import contextlib
-import fnmatch
 import io
 import os
-import re
 import subprocess
 import sys
 import time
@@ -15,128 +13,7 @@ import time
 import bulgu_kapisi  # gedik v2.6: şablon kapilar.py'den bilinçli sapma — bulgu şeması kapısı (bkz. DURUM karar günlüğü)
 import php_oz_test  # gedik v2.7: şablon kapilar.py'den bilinçli sapma — PHP görünürlüğü kapısı (altın küme +3 fixture, mutantlar)
 import calisma_yeri, dagitim_kapisi, ic_ad_kapisi, saha_oynat, koruma_kapisi, olay_oynat, dotnet_kapi  # gedik v2.14.1/2/15: sapma — dağıtım/iz + iç ad (ATLANDI=ÖLÇÜLEMEDİ) + O1 saha oynatma + O3 koruma↔curl + v2.15 olay izi + v2.16 dotnet/IIS (bash yoksa ÖLÇÜLEMEDİ)
-
-KOD_UZANTI = {'.py', '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.dart', '.kt', '.kts', '.java',
-              '.go', '.rs', '.swift', '.cs', '.rb', '.php', '.c', '.cc', '.cpp', '.h', '.hpp',
-              '.vue', '.svelte'}
-SIR_DESENLERI = [
-    ('AWS erişim anahtarı', re.compile(r'\bAKIA[0-9A-Z]{16}\b')),
-    ('özel anahtar bloğu', re.compile(r'-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----')),
-    ('GitHub token', re.compile(r'\bgh[pousr]_[A-Za-z0-9]{36,}\b')),
-    ('sk- türü API anahtarı', re.compile(r'\bsk-[A-Za-z0-9_-]{20,}\b')),
-    ('Slack token', re.compile(r'\bxox[baprs]-[A-Za-z0-9-]{10,}\b')),
-    ('Google API anahtarı', re.compile(r'\bAIza[0-9A-Za-z_-]{35}\b')),
-    ('genel sır ataması', re.compile(r'(?i)\b(api[_-]?key|secret|passwd|password|token)\b\s*[:=]\s*[\'"][^\'"\s]{8,}[\'"]')),
-]
-SIR_HARIC = ['.env.example', 'araclar/altin_kume/*']
-ATLA_KLASOR = {'.git', 'node_modules', '.venv', 'venv', '__pycache__', 'build', 'dist', 'out', '.dart_tool', '.gradle'}
-
-
-# ---------- yardımcılar ----------
-def rel(yol, kok):
-    return os.path.relpath(yol, kok).replace(os.sep, '/')
-
-
-def eslesir(rel_yol, desenler):
-    return any(fnmatch.fnmatch(rel_yol, d) for d in desenler)
-
-
-def dosyalar(kok):
-    """İzlenen dosyalar: git varsa git ls-files, yoksa yürüyüş (atlanan klasörler hariç)."""
-    try:
-        cikti = subprocess.run(['git', 'ls-files', '-z'], cwd=kok, capture_output=True, text=True,
-                               encoding='utf-8', errors='replace', check=True).stdout
-        return [d for d in cikti.split('\0') if d and os.path.isfile(os.path.join(kok, d))]
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        sonuc = []
-        for dizin, altlar, adlar in os.walk(kok):
-            altlar[:] = [a for a in altlar if a not in ATLA_KLASOR]
-            sonuc.extend(rel(os.path.join(dizin, a), kok) for a in adlar)
-        return sonuc
-
-
-def metin_oku(yol):
-    """Metin dosyasını okur; ikili dosya (ilk 8 KB'de NUL) boş sayılır — .py HARİÇ (NUL'lu .py ikili sayılıp 0 ihlal vermesin; ayrıştırılamazsa ÖLÇÜLEMEDİ)."""
-    try:
-        with open(yol, 'rb') as f:
-            ham = f.read()
-        if b'\0' in ham[:8192] and not yol.endswith('.py'):
-            return ''
-        return ham.decode('utf-8', errors='replace')
-    except OSError:
-        return ''
-
-
-def toml_oku(kok):
-    try:
-        import tomllib
-    except ImportError:
-        return None, 'python >= 3.11 gerekli (tomllib yok)'
-    yol = os.path.join(kok, 'proje.toml')
-    if not os.path.exists(yol):
-        return None, 'proje.toml yok'
-    with open(yol, 'rb') as f:
-        return tomllib.load(f), None
-
-
-# ---------- kapı fonksiyonları (saf: girdi → bulgu listesi) ----------
-def sir_tara(metin):
-    """Metindeki sır desenlerini döndürür: [(ad, satır_no)]."""
-    bulgular = []
-    for no, satir in enumerate(metin.splitlines(), 1):
-        for ad, desen in SIR_DESENLERI:
-            if desen.search(satir):
-                bulgular.append((ad, no))
-    return bulgular
-
-
-def satir_sayisi(metin):
-    return len(metin.splitlines())
-
-
-def _dugum_agirligi(d):
-    if isinstance(d, (ast.If, ast.For, ast.While, ast.AsyncFor, ast.ExceptHandler, ast.IfExp, ast.Assert)):
-        return 1
-    if isinstance(d, ast.BoolOp):
-        return len(d.values) - 1
-    if isinstance(d, ast.comprehension):
-        return 1 + len(d.ifs)
-    if isinstance(d, ast.match_case):
-        return 1
-    return 0
-
-
-def python_karmasiklik(metin):
-    """En karmaşık fonksiyonu döndürür: (ad, karmaşıklık). Çözümlenemezse (None, -1)."""
-    try:
-        agac = ast.parse(metin)
-    except (SyntaxError, ValueError):
-        return None, -1
-    en = ('', 0)
-    for f in ast.walk(agac):
-        if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            k = 1 + sum(_dugum_agirligi(d) for d in ast.walk(f))
-            if k > en[1]:
-                en = (f.name, k)
-    return en
-
-
-def belge_kod_orani(belge_satir, kod_satir):
-    return None if kod_satir == 0 else belge_satir / kod_satir
-
-
-def nabiz_gun(log_metni, desenler, simdi):
-    """git log --pretty=format:%ct --name-only çıktısından son ürün commit'inin yaşını (gün) döndürür."""
-    zaman = None
-    for satir in log_metni.splitlines():
-        satir = satir.strip()
-        if not satir:
-            continue
-        if satir.isdigit():
-            zaman = int(satir)
-        elif zaman is not None and eslesir(satir, desenler):
-            return (simdi - zaman) / 86400
-    return None
+from kapilar_temel import KOD_UZANTI, SIR_HARIC, belge_kod_orani, dosyalar, eslesir, metin_oku, nabiz_gun, python_karmasiklik, satir_sayisi, sir_tara, toml_oku  # v2.16.1 Y2: saf parca ayri modul (ayni adlar)
 
 
 # ---------- altın küme: araç önce kendini kanıtlar ----------
@@ -225,7 +102,7 @@ def altin_kume():
     vakalar.append(('bozuk_cp1254_okuma', _cp1254_altinda(lambda: _eski_okuyucu(sade, kok)) is None, True, 'W cp1254 okuma'))
     okuma = _cp1254_altinda(lambda: kapi_komut('cp1254', komut, kok))
     vakalar.append(('temiz_cp1254_okuma', okuma != ('cp1254', 'PASS', 'çıkış 0 · tamam çıktı'), False, 'W yanlış-pozitif'))
-    kendi = kodlamasiz_alt_surec(metin_oku(os.path.abspath(__file__)).lstrip('\ufeff')) - {'_eski_okuyucu'}  # bilerek bozuk örnek: yalnız _eski_okuyucu
+    kendi = set().union(*(kodlamasiz_alt_surec(metin_oku(os.path.join(kok, ad)).lstrip('\ufeff')) for ad in ('kapilar.py', 'kapilar_temel.py'))) - {'_eski_okuyucu'}  # bilerek bozuk örnek: yalnız _eski_okuyucu; v2.16.1 Y2: bölünen iki dosya da taranır
     bozuk = all(kodlamasiz_alt_surec(f'def f(x):\n    {o}\n') for o in KODSUZ_ORNEKLER)
     vakalar.append(('bozuk_kodlamasiz', bozuk, True, 'W kodlamasız çağrı'))
     vakalar.append(('temiz_kodlamali', bool(kendi | kodlamasiz_alt_surec(f'def f(x):\n    {KODLU_ORNEK}\n')), False, 'W yanlış-pozitif'))
