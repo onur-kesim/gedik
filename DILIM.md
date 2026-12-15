@@ -26,7 +26,7 @@ Dayanak: Onur kararı 2026-12-14 22:12–22:14 (karar günlüğü). Ölçüm 202
 7. günde bitmezse Y1 + Y1b + Y4 v2.16.1 olarak çıkar; Y2/Y3 v2.16.2 dilimi olur. Kapsam KESİLMEZ, ertelenir.
 
 ## TESLİM
-- [ ] Cowork hakemlik (temiz klon Linux root + root olmayan; CI'yı görmeden TESLİME UYGUN YOK; D5 rastgele 1 beyan) · [ ] README×2 · [ ] etiket hakemlikten SONRA + Release gövdesi = CHANGELOG · [ ] claude.ai yükleme + kabul ölçümü (zip'i `_calisma/`ye Cowork koyar).
+- [x] Cowork hakemlik **TESLİME UYGUN (2026-12-15 14:50, O48 Cowork)** (temiz klon Linux root + root olmayan; CI'yı görmeden TESLİME UYGUN YOK; D5 rastgele 1 beyan) · [x] README×2 · [ ] etiket hakemlikten SONRA + Release gövdesi = CHANGELOG · [ ] claude.ai yükleme + kabul ölçümü (zip'i `_calisma/`ye Cowork koyar).
 
 ## Sonuç
 ## Sonuç

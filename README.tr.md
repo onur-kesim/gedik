@@ -26,6 +26,22 @@ ve yama önerisiyle gelir.
   kesilmesi — artık **Cyber Verification Program onaylı hesaplar için** çözüldü (onay sonrası
   3/3 teslim; onaysız ~2/6 teslim). Genel "X'ten daha iyi" iddiası yok: tespit üstünlüğü gerçek,
   teslim üstünlüğü hesaba bağlı.
+- **v2.16.1 (yama: şerit D'deki sabit CVE/sürüm kalıntıları, 400 satır tavanı, imzasız olay fixture'ı) yalnız mekanik kontrollerle ölçüldü**
+  (2026-12-15; model koşusu yok). Kullanıcıya görünen davranış değişmedi. Neden: şerit D'nin üç maddesinde (D8.6 MCP SDK,
+  D9.8 CI'da koşan kod ajanı, D9.9 plugin SHA sabitleme) dil başına 5 CVE, 1 GHSA kimliği ve 6 sürüm eşiği ezber olarak
+  duruyordu; bunlar bayatlar ve projenin "sabit CVE tablosu yok" kuralıyla çelişiyordu. Yeni: bu maddeler sürümü yalnız
+  üreticinin advisory'si ya da tarayıcı çıktısıyla eşler, eşlenemezse ÖLÇÜLEMEDİ yazar; kural `araclar/sabit_kapisi.py`
+  ile mekanik denetlenir (skill metninde CVE 0 · GHSA 0 · sürüm eşiği 0; NemesIIS'in `4.6.2` sınıf eşiği kural olarak
+  ayrılır). 400 satır tavanındaki beş araç dosyası davranış değişmeden bölündü (en büyük parça 334 satır; Release zip'inde
+  `araclar/` 14 → 15); `olay_fixture.py` sahte shell metnini diskte parçalı tutar, yalnız test sırasında `_calisma/` altında
+  birleştirir. Kilit 198 → 198. Ölçüldü: GitHub CI `a607c3a` Linux (1 dk 39 sn), Windows (14 dk 51 sn) ve kör-kapı
+  kontrolünde yeşil; bağımsız temiz klon Linux'ta root ve root olmayan kullanıcıyla 0 ile bitti; bağımsız inceleme 23
+  kusur buldu, 16'sı düzeltildi, 7'si aşağıdaki sınır.
+  ⚠️ **Bu sürümde HAYIR:** fixture'ın antivirüs AÇIKKEN silinmediği ölçülmedi (Windows koşuları Kaspersky kapalıyken;
+  test sırasında birleşen dosya `_calisma/` altına yazıldığı için o klasöre AV istisnası gerekir); `sabit_kapisi.py`
+  yalnız `<`/`<=`/`>`/`>=` ile yazılan `x.y.z` eşiğini ve CVE/GHSA kimliğini yakalar: doğal dille yazılan eşik
+  ("2.1.163'ten önce"), iki parçalı sürüm, aralık gösterimi, tablo biçimli sürüm listeleri ve satıra bölünmüş kimlik
+  yakalanmaz; gerçek ele geçirilmiş siteyle ölçülmedi (v2.15.0 ve v2.16.0 maddeleri aynen geçerli).
 - **v2.16.0 (.NET / ASP.NET / IIS kör noktası + NemesIIS sınıfı + IIS olay izi) yalnız sentetik fixture'larla ölçüldü**
   (2026-12-13/14; mekanik kontroller, model koşusu yok). Neden: skill'in .NET kapsamı 0'dı (ASP.NET, IIS, `web.config`,
   NuGet, `targetFramework` için 0 eşleşme); NemesIIS (CVE-2026-142748, 8 Ara 2026 yaması) klasik ASP.NET'te kimliksiz kod

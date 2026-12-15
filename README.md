@@ -26,6 +26,22 @@ a suggested patch. ("gedik" is Turkish for *a breach in a fortress wall.*)
   targets — is now resolved **for Cyber-Verification-Program-approved accounts** (3/3 delivered
   after approval; ~2/6 delivered without). No general "better than X" claim is made: the detection edge
   is real, the delivery edge is account-dependent.
+- **v2.16.1 (patch: fixed CVE/version leftovers in lane D, the 400-line cap, a signature-free incident fixture) is measured
+  only with mechanical checks** (2026-12-15; no model runs). User-visible behaviour is unchanged. Why: three lane-D items
+  (D8.6 MCP SDK, D9.8 coding agent in CI, D9.9 plugin SHA pinning) carried, per language, 5 CVE ids, 1 GHSA id and 6
+  version thresholds from memory; they go stale and contradicted the project's "no fixed CVE table" rule. New: these
+  items match a version only against the vendor advisory or scanner output and write NOT MEASURED when they cannot;
+  `araclar/sabit_kapisi.py` checks the rule mechanically (CVE 0 · GHSA 0 · version threshold 0 in skill text; the
+  NemesIIS `4.6.2` class threshold is kept apart as a rule). Five tool files at the 400-line cap were split with no
+  behaviour change (largest part 334 lines; `araclar/` in the Release zip 14 → 15); `olay_fixture.py` keeps the fake
+  shell text in parts on disk and joins it only under `_calisma/` while a test runs. Locked sentences 198 → 198.
+  Measured: GitHub CI green on `a607c3a` (Linux 1 min 39 s, Windows 14 min 51 s, blind-gate); an independent clean clone
+  on Linux exits 0 as root and as a non-root user; an independent review found 23 defects, 16 fixed, 7 are the limits below.
+  ⚠️ **Not in this release:** that the fixture survives with antivirus ON was not measured (Windows runs had Kaspersky
+  off; the file joined during tests is written under `_calisma/`, so that folder needs an AV exclusion); `sabit_kapisi.py`
+  catches only `x.y.z` thresholds written with `<`/`<=`/`>`/`>=` and CVE/GHSA ids: thresholds in plain words ("before
+  2.1.163"), two-part versions, range notation, tabular version lists and ids broken across lines are not caught; not
+  measured on a real compromised site (the v2.15.0 and v2.16.0 items still apply).
 - **v2.16.0 (.NET / ASP.NET / IIS blind spot + the NemesIIS class + IIS incident trace) is measured only on synthetic
   fixtures** (2026-12-13/14; mechanical checks, no model runs). Why: the skill's .NET coverage was 0 (0 matches for
   ASP.NET, IIS, `web.config`, NuGet, `targetFramework`); NemesIIS (CVE-2026-142748, patched 8 Dec 2026) let an
