@@ -17,7 +17,7 @@ Dayanak: Onur kararı 2026-12-14 22:12–22:14 (karar günlüğü). Ölçüm 202
 - [x] D1 P0: `0f3efba`'da Y1b kapısı KIRMIZI (10 kimlik), Y2 ölçümü 5 dosyayı ≥ 398 gösterir, Y3(a) denetimi birleşik dizgiyi bulur. — **TAMAM** (`0f3efba`: CVE 10 · GHSA 2 · eşik 12; beş dosya 400/399/399/399/398; birleşik dizgi bulundu)
 - [x] D2 Mutant: CVE kimliğini geri yazan · birleşik dizgiyi diske yazan · bölünen bir modülde tek satır bozan mutant → her biri KIRMIZI. — **TAMAM** (içerik 11/11 · kapının kendi kodunda 16/16 · bölünen modüllerde 7/7 KIRMIZI)
 - [x] D3 **(Kaspersky AÇIK şartı ATLANDI: Onur kararı 2026-12-15)** Temiz klon tam `kapilar.py` rc 0: Linux (WSL2) root + root olmayan; Windows **Kaspersky AÇIK** (Y3'ün asıl kanıtı). — Linux nobody + root **rc 0**, Windows (Kaspersky **KAPALI**) **rc 0**; **"Kaspersky AÇIK" şartı ÖLÇÜLEMEDİ** (hizmet `Stopped`)
-- [ ] D4 CI 3/3 yeşil (kapilar Linux + kapilar-windows + kor-kapi), etiketsiz `main` push'u SONRASI.
+- [x] D4 CI 3/3 yeşil (kapilar Linux + kapilar-windows + kor-kapi), etiketsiz `main` push'u SONRASI. — **TAMAM** (run 49526282888, head `a607c3a`: 3/3 success; Windows 14 dk 51 sn · Linux 1 dk 39 sn · kor-kapi 52 sn; ayrıntı DURUM günlüğü)
 
 ## SAHA (koşullu, dilimi bekletmez)
 - [x] S1 Saha-2 sunucu kanıtı (shell yolu + oluşturulma zamanı + öncesindeki erişim günlüğü) gelirse olay izi + `gunluk_tara.py` gerçek koşusu (shell ÇALIŞTIRILMAZ/açılmaz); gelmezse `ATLANDI: kanıt yok`. — **ATLANDI: kanıt yok** (2026-12-15)
@@ -30,7 +30,7 @@ Dayanak: Onur kararı 2026-12-14 22:12–22:14 (karar günlüğü). Ölçüm 202
 
 ## Sonuç
 ## Sonuç
-2026-12-15 (O48 Code): YAP + DOĞRULA mekanik BİTTİ. "TESLİME UYGUN" DENMEZ (üreten = ölçen; hakemlik Cowork'ta; CI yok). Etiket YOK, push YOK. Commit'ler `87ee7d5` · `5848a2e` · `daa5065` · `41ac01c` + belge commit'i.
+2026-12-15 (O48 Code): YAP + DOĞRULA mekanik BİTTİ. "TESLİME UYGUN" DENMEZ (üreten = ölçen; hakemlik Cowork'ta). CI 3/3 yeşil (D4, `a607c3a`). Etiket YOK; `main` 2026-12-15'te push edildi. Commit'ler `87ee7d5` · `5848a2e` · `daa5065` · `41ac01c` + belge commit'i.
 - **Önce → sonra:** P0 `0f3efba` Y1b kapısı KIRMIZI (CVE 10 · GHSA 2 · eşik 12), beş dosya 398–400 satır, birleşik dizgi bulundu. Final `41ac01c`: skills 0 · 0 · 0, kilit 198 → 198, her parça ≤ 264 satır, ağaç 0/145 + zip 0/117; temiz klon tam `kapilar.py` rc 0 (13 PASS · 0 FAIL): Linux nobody öz-test 2086 → **2120** (+34 = `sabit_kapisi`), root 2104, Windows 2101 (P0 2067 + 34); saf bölmede (`87ee7d5`) 2086 = 2086 ve 17 satır EŞİT. 16 kapı `--pozitif-kontrol`: Linux 15/15 ×2 (P0 14/14); Windows 15 kapı rc 0 (48,5 dk; biri `paket_butunlugu`: kendi CLI'sı yok, ölçüm değil; `iis_oynat` chmod/sembolik bağ vakalarını Windows'ta `ATLANDI(platform)` yazar; `ic_ad_kapisi` klonda ÖLÇÜLEMEDİ).
 - **Bağımsız inceleme** (workflow, 5 mercek + 5 kırıcı doğrulayıcı): 23 bulgu, 23'ü doğrulandı; 16 düzeltildi (`41ac01c`, `esikler.md` EK 1 kodlamadan önce), 7 bilinen sınır. İlk Y1 metnim kilitli kuralla çelişiyordu; ilk `sabit_kapisi` öz-testi zip dalını sınamıyordu: ikisini de inceleme buldu (KRITER "Kendi kusurlarım").
-- **Açık:** Y3(c) + D3 "Kaspersky AÇIK" (ÖLÇÜLEMEDİ) · D4 CI (push sonrası) · TESLİM (Cowork hakemlik, README×2, etiket + Release, claude.ai). Ayrıntı: KRITER "v2.16.1", CHANGELOG `[2.16.1]`, DURUM DEVİR O48.
+- **Açık:** Y3(c) + D3 "Kaspersky AÇIK" (ÖLÇÜLEMEDİ) · TESLİM (Cowork hakemlik, README×2, etiket + Release, claude.ai). Ayrıntı: KRITER "v2.16.1", CHANGELOG `[2.16.1]`, DURUM DEVİR O48.
