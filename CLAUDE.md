@@ -82,11 +82,11 @@ kur: — · çalıştır: — (skill, çalıştırılabilir uygulama değil) · 
 ## PROJE KURALLARI (≤5, tek cümle, yalnız daraltır)
 1. Tüm iş ve dosyalar yalnız `<proje klasörü>` içinde; geçici iş `_calisma\` (gitignore'da), başka hiçbir konuma dosya yazılmaz.
 2. `git config` yalnız `--local` yazılır; `--global` hiçbir komutla değiştirilmez.
-3. Push ve PR açma yalnız kullanıcının "push et" dediği anda yapılır (anayasa §8); repo oluşturma iş emrinde ayrıca onaylı.
+3. Kod değişikliği (`skills/`, `araclar/`, `.github/`) `main`'e dilim başına tek PR ile girer (dal → PR → CI `kapilar` + `kor-kapi` yeşil → Onur birleştirir), belge commit'leri doğrudan push edilir; push ve PR açma yalnız kullanıcının "push et" dediği anda (anayasa §8); repo oluşturma iş emrinde ayrıca onaylı.
 4. `skills/gedik-tr/` kanonik TR; `skills/gedik/` (EN) birebir çeviridir ve `araclar/ceviri_kapisi.py` kapısına tabidir.
 5. Kaynak, devir paketindeki (yerel, `.gitignore`'lu, repoya girmez) SHA256 ile doğrulanmış bir taslaktır; devir paketi kendisi asla temel içerik olarak commit edilmez.
 ## İŞLEYİŞ
-Depo/hesap: `gh api user --jq .login` ile ölçüldü = `onur-kesim`, 2026-09-28 · Uzak depo: var (**public** — bilinçli sapma, bkz. DURUM karar günlüğü)
+Depo/hesap: `gh api user --jq .login` ile ölçüldü = `onur-kesim`, 2026-09-28 · Uzak depo: var (**public** — bilinçli sapma, bkz. DURUM karar günlüğü) · Dal koruması: `enforce_admins` KAPALI (**bilinçli sapma**, 2026-12-16 ölçüldü: PR şartı + 2 kontrol yalnız yönetici olmayana işler; GitHub yol ayrımı yapamadığı için belge commit'leri doğrudan girsin diye; kod için PR kuralı 3. maddededir, mekanik değil yazılı)
 Sayaç: GitHub yıldız/fork sayısı (`gh api repos/onur-kesim/gedik --jq '{stars:.stargazers_count,forks:.forks_count}'`) — marketplace yayınından sonra anlamlı, KUR anında 0/0
 ### KUR LİSTESİ (bir kez, ≤ 1 gün; doldukça kapanır; bitmeyen kutu `ATLANDI: dilim 1'e`)
 - [x] şablon kuruldu, dört dosya yerinde
