@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """kapilar_temel.py — v2.16.1 Y2: kapilar.py'nin 400 satir tavani icin bolunen SAF parca (davranis DEGISMEZ): sabitler (KOD_UZANTI, SIR_DESENLERI, SIR_HARIC, ATLA_KLASOR),
 dosya/toml yardimcilari (dosyalar, metin_oku, toml_oku) ve saf kapi islevleri (sir_tara, satir_sayisi, python_karmasiklik, belge_kod_orani, nabiz_gun). kapilar.py bunlari ayni adlarla ice aktarir.
+Sablon v0.4.0 (20 Ara 2026) eklemeleri: PROJE_OZEL_BASLIK, DURGUN_ASAMA (BEKLEMEDE), belge_satiri.
 Yalniz standart kutuphane."""
 import ast
 import fnmatch
@@ -22,6 +23,8 @@ SIR_DESENLERI = [
 ]
 SIR_HARIC = ['.env.example', 'araclar/altin_kume/*']
 ATLA_KLASOR = {'.git', 'node_modules', '.venv', 'venv', '__pycache__', 'build', 'dist', 'out', '.dart_tool', '.gradle'}
+PROJE_OZEL_BASLIK = re.compile(r'^# PROJE-ÖZEL\s*$', re.MULTILINE)
+DURGUN_ASAMA = {'kesif': 'KEŞİF aşaması', 'beklemede': 'BEKLEMEDE (insan dondurdu)'}  # bu aşamalarda nabız ölçülmez
 
 # ---------- yardımcılar ----------
 def rel(yol, kok):
@@ -110,6 +113,15 @@ def python_karmasiklik(metin):
             if k > en[1]:
                 en = (f.name, k)
     return en
+
+
+def belge_satiri(rel_yol, metin):
+    """CLAUDE.md'de ortak blok + profil şablon metnidir: yalnız '# PROJE-ÖZEL' sonrası sayılır; başlık yoksa tamamı."""
+    if rel_yol.rsplit('/', 1)[-1] == 'CLAUDE.md':
+        m = PROJE_OZEL_BASLIK.search(metin)
+        if m:
+            return satir_sayisi(metin[m.end():])
+    return satir_sayisi(metin)
 
 
 def belge_kod_orani(belge_satir, kod_satir):

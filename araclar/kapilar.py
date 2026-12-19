@@ -10,10 +10,11 @@ import subprocess
 import sys
 import time
 
+import bakim  # sablon v0.4.0 (20 Ara 2026): hafiza boyutu kapisi + vakalari; gedik'te kapilar.py KOPYALANMAZ, birlestirilir (gedik kapi satirlari korunur)
 import bulgu_kapisi  # gedik v2.6: şablon kapilar.py'den bilinçli sapma — bulgu şeması kapısı (bkz. DURUM karar günlüğü)
 import php_oz_test  # gedik v2.7: şablon kapilar.py'den bilinçli sapma — PHP görünürlüğü kapısı (altın küme +3 fixture, mutantlar)
 import calisma_yeri, dagitim_kapisi, ic_ad_kapisi, saha_oynat, koruma_kapisi, olay_oynat, dotnet_kapi, sabit_kapisi  # gedik v2.14.1/2/15: sapma — dağıtım/iz + iç ad (ATLANDI=ÖLÇÜLEMEDİ) + O1 saha oynatma + O3 koruma↔curl + v2.15 olay izi + v2.16 dotnet/IIS (bash yoksa ÖLÇÜLEMEDİ)
-from kapilar_temel import KOD_UZANTI, SIR_HARIC, belge_kod_orani, dosyalar, eslesir, metin_oku, nabiz_gun, python_karmasiklik, satir_sayisi, sir_tara, toml_oku  # v2.16.1 Y2: saf parca ayri modul (ayni adlar)
+from kapilar_temel import DURGUN_ASAMA, KOD_UZANTI, SIR_HARIC, belge_kod_orani, belge_satiri, dosyalar, eslesir, metin_oku, nabiz_gun, python_karmasiklik, satir_sayisi, sir_tara, toml_oku  # v2.16.1 Y2: saf parca ayri modul (ayni adlar); sablon v0.4.0: + DURGUN_ASAMA, belge_satiri
 
 
 # ---------- altın küme: araç önce kendini kanıtlar ----------
@@ -91,6 +92,10 @@ def altin_kume():
     vakalar += [('bozuk_uzun', satir_sayisi(uzun) > 400, True, 'B4 satır'), ('temiz_kisa', satir_sayisi(kisa) > 400, False, 'B4 yanlış-pozitif')]
     vakalar += [('bozuk_karmasik', python_karmasiklik(karmasik)[1] > 15, True, 'B4 karmaşıklık'), ('temiz_basit', python_karmasiklik(kisa)[1] > 15, False, 'B4 yanlış-pozitif')]
     vakalar += [('bozuk_oran', (belge_kod_orani(300, 100) or 0) > 1.0, True, 'B2 belge/kod'), ('temiz_oran', (belge_kod_orani(50, 100) or 0) > 1.0, False, 'B2 yanlış-pozitif')]
+    sablon = 'şablon satırı\n' * 200
+    vakalar.append(('temiz_sablon_payi', (belge_kod_orani(belge_satiri('CLAUDE.md', sablon + '# PROJE-ÖZEL\n' + 'p\n' * 10), 100) or 0) > 1.0, False, 'B2 şablon payı sayılmaz'))
+    vakalar.append(('bozuk_proje_ozel_buyuk', (belge_kod_orani(belge_satiri('CLAUDE.md', '# PROJE-ÖZEL\n' + 'proje satırı\n' * 200), 100) or 0) > 1.0, True, 'B2 proje-özel şişkin'))
+    vakalar.append(('bozuk_basliksiz', (belge_kod_orani(belge_satiri('CLAUDE.md', sablon), 100) or 0) > 1.0, True, 'B2 başlıksız: tamamı sayılır'))
     simdi = 1_800_000_000
     log = f'{simdi - 9 * 86400}\nsrc/a.py\n\n{simdi - 20 * 86400}\nREADME.md\n'
     vakalar.append(('bozuk_nabiz', (nabiz_gun(log, ['src/*'], simdi) or 0) > 7, True, 'D nabız'))
@@ -98,6 +103,8 @@ def altin_kume():
     vakalar.append(('temiz_nabiz', (nabiz_gun(log2, ['src/*'], simdi) or 0) > 7, False, 'D yanlış-pozitif'))
     vakalar.append(('bozuk_yapim_nabiz', nabiz_hukmu('yapim', 30, 7) == 'FAIL', True, 'D nabız YAPIM 30 gün'))
     vakalar += [('kesif_nabiz_yakmaz', nabiz_hukmu('kesif', 30, 7) == 'FAIL', False, 'D KEŞİF yanlış-pozitif'), ('kesif_atlandi', nabiz_hukmu('kesif', 30, 7) == 'ATLANDI', True, 'D KEŞİF: ATLANDI, PASS değil')]
+    vakalar.append(('beklemede_atlandi', nabiz_hukmu('beklemede', 30, 7) == 'ATLANDI', True, 'D BEKLEMEDE: ATLANDI'))
+    vakalar += bakim.vakalar()
     komut, sade, kok = _utf8_basan_komut(), _utf8_basan_komut(gecersiz=False), os.path.dirname(os.path.abspath(__file__))
     vakalar.append(('bozuk_cp1254_okuma', _cp1254_altinda(lambda: _eski_okuyucu(sade, kok)) is None, True, 'W cp1254 okuma'))
     okuma = _cp1254_altinda(lambda: kapi_komut('cp1254', komut, kok))
@@ -170,7 +177,7 @@ def kapi_oran(kok, izlenen, urun, cfg):
     tavan = cfg.get('belge_kod_oran_tavan', 1.0)
     if not tavan:
         return ('belge/kod oranı', 'ATLANDI', 'tavan 0: bu projenin ürünü belge')
-    belge = sum(satir_sayisi(metin_oku(os.path.join(kok, d))) for d in izlenen if eslesir(d, urun.get('belge_desen', ['*.md'])))
+    belge = sum(belge_satiri(d, metin_oku(os.path.join(kok, d))) for d in izlenen if eslesir(d, urun.get('belge_desen', ['*.md'])))
     kod = sum(satir_sayisi(metin_oku(os.path.join(kok, d))) for d in izlenen
               if os.path.splitext(d)[1] in KOD_UZANTI and eslesir(d, urun.get('desen', [])))
     oran = belge_kod_orani(belge, kod)
@@ -180,16 +187,16 @@ def kapi_oran(kok, izlenen, urun, cfg):
 
 
 def nabiz_hukmu(asama, gun, tavan):
-    """KEŞİF'te nabız ölçülmez (fikir aşaması süresizdir; K1-K2-K8 işlemez); YAPIM'da tavanı aşan gün FAIL."""
-    if asama == 'kesif':
+    """KEŞİF'te (süresiz fikir aşaması) ve BEKLEMEDE'de (insan dondurdu) nabız ölçülmez; YAPIM'da tavanı aşan gün FAIL."""
+    if asama in DURGUN_ASAMA:
         return 'ATLANDI'
     return 'FAIL' if gun > tavan else 'PASS'
 
 
 def kapi_nabiz(kok, urun, cfg, asama='yapim'):
     tavan = cfg.get('nabiz_gun_tavan', 7)
-    if asama == 'kesif':
-        return ('ürün nabzı', 'ATLANDI', 'KEŞİF aşaması: süre tavanı yok (proje.toml [proje] asama)')
+    if asama in DURGUN_ASAMA:
+        return ('ürün nabzı', 'ATLANDI', f'{DURGUN_ASAMA[asama]}: süre tavanı yok (proje.toml [proje] asama)')
     try:
         log = subprocess.run(['git', 'log', '--pretty=format:%ct', '--name-only'], cwd=kok,
                              capture_output=True, text=True, encoding='utf-8', errors='replace', check=True).stdout
@@ -219,13 +226,14 @@ def kapilari_kos(kok, cfg):
     k = cfg.get('kapilar', {})
     komutlar = cfg.get('komutlar', {})
     asama = cfg.get('proje', {}).get('asama', 'yapim')
-    sonuclar = [('aşama', 'PASS' if asama in ('kesif', 'yapim') else 'FAIL', f'proje.toml [proje] asama = {asama!r} (kesif | yapim)')]
+    sonuclar = [('aşama', 'PASS' if asama in ('kesif', 'yapim', 'beklemede') else 'FAIL', f'proje.toml [proje] asama = {asama!r} (kesif | yapim | beklemede)')]
     sonuclar += [kapi_komut(ad, komutlar.get(ad, ''), kok) for ad in ('kur', 'test', 'lint', 'build')]
     sonuclar.append(kapi_kod_sagligi(kok, izlenen, urun.get('desen', []), k))
     sonuclar.append(kapi_sir(kok, izlenen))
     sonuclar.append(kapi_oran(kok, izlenen, urun, k))
     sonuclar.append(kapi_nabiz(kok, urun, k, asama))
     sonuclar.append(kapi_kanit(izlenen, urun))
+    sonuclar.append(bakim.kapi(kok, k))
     sonuclar.append(kapi_bulgu(kok))
     sonuclar += [('dağıtım/iz', *dagitim_kapisi.kapi(kok)), ('iç ad', *ic_ad_kapisi.kapi())]
     sonuclar += [('saha oynatma', *saha_oynat.kapi(kok)), ('koruma farkı', *koruma_kapisi.kapi(kok)), ('olay izi', *olay_oynat.kapi(kok)), ('dotnet/IIS', *dotnet_kapi.kapi(kok)), ('sabit sürüm', *sabit_kapisi.kapi(kok))]
