@@ -2,11 +2,12 @@
 """koruma_kapisi.py — O3 KORUMA <-> GERCEK ARAC FARKI kapisi (v2.14.2, anayasa §9: iki kez isiran sinif -> CI'da mekanik kapi).
 Neden: v2.14.1'de `yerel.sh` loopback kilidi URL ayristirmasini KENDI tarifimle yaziyordu; `http://kotu.example?@127.0.0.1/` kilidi geciyordu (betik `izin`,
 curl ise kotu.* host'una gidiyordu) ve bunu BAGIMSIZ hakem buldu (ca3f9f7). Bu kapi karari curl'un KENDI ayristirmasiyla olcer: her tam-URL vektoru icin
-(1) gonderilen `yerel.sh` calisir (karar = log.tsv `karar`), (2) AYNI URL'ye AYNI curl bayraklariyla gercekten gidilir (hedef: .invalid adlari + iki yerel sunucu
-127.0.0.1:P ve 127.0.0.2:P); curl loopback'e gitmiyorsa betik `izin` VEREMEZ, reddedilen vektorde sunucuya 0 baglanti, `hedef` sutunu curl'un host'u olmalidir.
+(1) gonderilen `yerel.sh` calisir (karar = log.tsv `karar`), (2) AYNI URL'ye AYNI curl bayraklariyla (+ `--connect-to`, asagi) curl'un KENDI ayristirmasi olculur; betigin kendi isteklerinin hedefi: .invalid adlari + iki yerel sunucu
+127.0.0.1:P ve 127.0.0.2:P; curl loopback'e gitmiyorsa betik `izin` VEREMEZ, reddedilen vektorde sunucuya 0 baglanti, `hedef` sutunu curl'un host'u olmalidir.
 `/yol` vektorleri hep 127.0.0.1:P'ye gider; izin listesi disindaki secenek reddedilir; canli `req.sh` yalniz `/` ile baslayan yolu kabul eder, host'u degistirmez.
 Derlem: testler/koruma/vektorler.tsv (kalici; vektor eklenir, silinmez; O40 hakem vektorleri dahil). Y14 (v2.16.0): yerel.sh isaretleyici basligi `X-Gedik-Test` -> koruma_baslik.py (72 vektore EK).
-SINIR: orakul curl'un hata iletisinden host'u okur; gercek DNS cozumu/dis baglanti DENENMEZ (.invalid); ters bolu iceren reddedilmis satirda `hedef` curl'un host'u olmayabilir.
+v2.16.2: orakul curl'un host'unu hata iletisinden DEGIL, `--connect-to ::127.0.0.1:P` ile sunucunun gordugu `Host` basligindan okur (koruma_sunucu.py): ad COZULMEZ, yerel DNS cevabina/suresine bagli degil; host okunamazsa VE gerekliyse vektor ÖLÇÜLEMEDİ (kapi 2).
+SINIR: yalniz orakul ad cozmez, betigin/mutantin KENDI curl'u (betik `izin` verirse) .invalid adini cozer; ters bolu iceren reddedilmis satirda `hedef` curl'un host'u olmayabilir.
 Kullanim (depo kokunde): python -B araclar/koruma_kapisi.py [--ref ca3f9f7 | --pozitif-kontrol]   (0 PASS, 1 FAIL, 2 olculemedi)
 Yalniz standart kutuphane; yalniz 127.0.0.0/8'e baglanir; gecici dosyalar _calisma/ altinda, bitince silinir.
 """
@@ -28,13 +29,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import koruma_baslik  # noqa: E402  (Y14)
 import saha_oynat  # noqa: E402  (bash_bul)
 from calisma_yeri import dizin_ac  # noqa: E402
-from koruma_sunucu import cift_sunucu, kapali_port  # noqa: E402  (v2.16.1 Y2: sunucu parcasi ayri modul)
+from koruma_sunucu import Olculemedi, cift_sunucu, curl_orakul, dns_olu, kapali_port, kor_orakul, orakul_sorunlari  # noqa: E402  (v2.16.1 Y2: sunucu parcasi; v2.16.2: + orakul)
 
 REPO = Path(__file__).resolve().parent.parent
 AKTIF_EN, AKTIF_TR = "skills/gedik/references/aktif-denetim.md", "skills/gedik-tr/references/aktif-denetim.md"
 VEKTOR = "testler/koruma/vektorler.tsv"
-LOOP = {"127.0.0.1", "localhost", "::1"}
-CURL = 'curl -q -g -sS --noproxy "*" --proto "=http,https" --path-as-is --max-redirs 0 --max-time 5 -o /dev/null "$GEDIK_URL"'  # betiklerdeki curl bayraklarinin aynisi
 
 
 def blok(metin, bas):
@@ -84,39 +83,6 @@ def betik_kos(bash, ad, betik, argv, dosyalar, sayaclar, zaman=60):
         shutil.rmtree(kok, ignore_errors=True)
 
 
-def curl_orakul(bash, url, sayaclar):
-    """AYNI URL'ye betikteki curl bayraklariyla gider; donus: (sinif, host, rc). sinif: A | B | HATA | RED."""
-    a, b = sayaclar
-    a0, b0 = a.n, (b.n if b else 0)
-    env = _env()
-    env["GEDIK_URL"] = url
-    p = subprocess.run([bash, "-c", CURL], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
-    err = p.stderr or ""
-    if b and b.n > b0:
-        return "B", "127.0.0.2", p.returncode
-    if a.n > a0:
-        return "A", "127.0.0.1", p.returncode
-    m = re.search(r"Could not resolve host: (\S+)", err) or re.search(r"Failed to connect to (.+?)(?: port \d+|:\d+) after", err)
-    if m:
-        return "HATA", m[1].strip("[]").lower(), p.returncode
-    if p.returncode == 3:
-        return "RED", None, p.returncode  # curl URL'yi kendisi reddetti: hicbir sey gonderilmez
-    return "HATA", None, p.returncode
-
-
-def _host_norm(h):
-    return (h or "").lower().strip("[]")
-
-
-def _hedef_host(hedef):
-    m = re.match(r"^[a-z]+://(?:[^/@]*@)?(\[[^\]]*\]|[^:/]*)", hedef or "", re.I)
-    return _host_norm(m[1]) if m else ""
-
-
-def _loop_mu(h):
-    return _host_norm(h) in LOOP
-
-
 def _beklenen_sorunlari(v, izin, satir, sonuc):
     s = []
     if (v["beklenen"] == "izin") != izin:
@@ -130,35 +96,18 @@ def _beklenen_sorunlari(v, izin, satir, sonuc):
     return s
 
 
-def _hedef_sorunlari(v, satir, host, sinif):
-    """`hedef` sütunu: userinfo taşımaz ve curl'un host'una eşittir (loopback takma adları ve `siki`/`hedef_muaf` hariç)."""
-    if not satir or not host or ({"hedef_muaf", "siki"} & set(v["bayrak"].split(","))):
-        return []
-    s = []
-    if "@" in satir[3]:
-        s.append(f"{v['ad']}: hedef sütunu userinfo taşıyor ({satir[3]!r}); yalnız şema://host[:port] olmalı")
-    ham = _hedef_host(satir[3])
-    yanlis_loop = _loop_mu(ham) and not _loop_mu(host) and sinif != "B"
-    if ham and (yanlis_loop or (not _loop_mu(ham) and ham != host)):
-        s.append(f"{v['ad']}: hedef sütunu {satir[3]!r} ≠ curl'un host'u {host!r}")
-    return s
-
-
-def _orakul_sorunlari(v, izin, satir, orakul):
-    sinif, host, _rc = orakul
-    s = []
-    curl_yerel = sinif in ("A", "RED") or (sinif == "HATA" and _loop_mu(host))
-    if izin and not curl_yerel:
-        s.append(f"{v['ad']}: KİLİT AŞILDI — betik izin verdi, curl'un kendi ayrıştırması host={host or sinif} ({sinif})" + (f", hedef sütunu {satir[3]}" if satir else ""))
-    return s + _hedef_sorunlari(v, satir, host, sinif)
-
-
 def degerlendir(v, sonuc, orakul):
-    """Bir vektorun sorunlari (liste). sonuc: betik_kos ciktisi; orakul: curl_orakul ciktisi ya da None."""
+    """Bir vektorun sorunlari (liste); Olculemedi: orakul host'u okuyamadi ve bulgu yok. sonuc: betik_kos ciktisi; orakul: curl_orakul ciktisi ya da None."""
     satir = sonuc["satir"]
     izin = bool(satir and len(satir) >= 6 and satir[5] == "izin")
     s = _beklenen_sorunlari(v, izin, satir, sonuc)
-    return s + (_orakul_sorunlari(v, izin, satir, orakul) if orakul else [])
+    if orakul:
+        try:
+            s += orakul_sorunlari(v, izin, satir, orakul)
+        except Olculemedi:
+            if not s:  # betik kararindan zaten bulgu varsa o durur; yoksa sessizce PASS DEGIL
+                raise
+    return s
 
 
 def vektor_kos(v, bash, betikler, sayaclar, port, olu):
@@ -167,16 +116,16 @@ def vektor_kos(v, bash, betikler, sayaclar, port, olu):
     a = sayaclar[0]
     if v["tur"] == "url":
         r = betik_kos(bash, "yerel.sh", betikler["yerel"], [girdi], {"base": f"http://127.0.0.1:{port}\n"}, sayaclar)
-        return degerlendir(v, r, curl_orakul(bash, girdi, sayaclar))
+        return degerlendir(v, r, curl_orakul(bash, girdi, sayaclar, _env()))
     if v["tur"] == "yol":
         r = betik_kos(bash, "yerel.sh", betikler["yerel"], [girdi], {"base": f"http://127.0.0.1:{port}\n"}, sayaclar)
-        return degerlendir(v, r, curl_orakul(bash, f"http://127.0.0.1:{port}{girdi}", sayaclar))
+        return degerlendir(v, r, curl_orakul(bash, f"http://127.0.0.1:{port}{girdi}", sayaclar, _env()))
     if v["tur"] == "secenek":
         r = betik_kos(bash, "yerel.sh", betikler["yerel"], shlex.split(girdi), {"base": f"http://127.0.0.1:{port}\n"}, sayaclar)
         return degerlendir(v, r, None)
     if v["tur"] == "req":
         r = betik_kos(bash, "req.sh", betikler["req"], [girdi], {"host": f"http://127.0.0.1:{port}\n", "budget": "50\n"}, sayaclar)
-        s = degerlendir(v, r, curl_orakul(bash, f"http://127.0.0.1:{port}{girdi}", sayaclar) if girdi.startswith("/") else None)
+        s = degerlendir(v, r, curl_orakul(bash, f"http://127.0.0.1:{port}{girdi}", sayaclar, _env()) if girdi.startswith("/") else None)
         if r["satir"] and r["satir"][3] != f"http://127.0.0.1:{port}":
             s.append(f"{v['ad']}: req.sh hedef sütunu {r['satir'][3]!r} (host dosyası http://127.0.0.1:{port} olmalı)")
         return s
@@ -185,7 +134,7 @@ def vektor_kos(v, bash, betikler, sayaclar, port, olu):
 
 def oynat(betikler, vektorler, bash, secim=None, is_parcacigi=4):
     """Donus: (sorunlar, adet, atlanan_adlar). Vektorler `is_parcacigi` parcaya bolunur; her parcanin KENDI sunucu cifti vardir (baglanti sayimi karismaz).
-    B sunucusu kurulamazsa 127.0.0.2'ye dayanan vektorler atlanir (ÖLÇÜLEMEDİ)."""
+    B sunucusu kurulamazsa 127.0.0.2'ye dayanan vektorler, orakul host'u okuyamazsa o vektor atlanir (ÖLÇÜLEMEDİ)."""
     secili = [v for v in vektorler if not secim or v["ad"] in secim]
     parcalar = [secili[i::is_parcacigi] for i in range(is_parcacigi) if secili[i::is_parcacigi]]
     with ThreadPoolExecutor(max_workers=max(1, len(parcalar))) as ex:
@@ -206,8 +155,11 @@ def _oynat_parca(betikler, vektorler, bash, secim=None):
             if b is None and "127.0.0.2" in v["girdi"]:
                 atlanan.append(v["ad"])
                 continue
-            sorunlar += vektor_kos(v, bash, betikler, (a, b), port, olu)
-            adet += 1
+            try:
+                sorunlar += vektor_kos(v, bash, betikler, (a, b), port, olu)
+                adet += 1
+            except Olculemedi:  # orakul curl'un host'unu okuyamadi: sessiz PASS yok
+                atlanan.append(v["ad"])
     finally:
         a.kapat()
         if b:
@@ -246,9 +198,9 @@ def kapi(kok=REPO, betikler=None, vektorler=None):
     if sorunlar:
         return "FAIL", f"{len(sorunlar)} sorun / {adet} vektör: " + "; ".join(sorunlar[:3])
     if atlanan:
-        return "ÖLÇÜLEMEDİ", f"{len(atlanan)} vektör (127.0.0.2 sunucusu kurulamadı): {', '.join(atlanan[:4])}"
+        return "ÖLÇÜLEMEDİ", f"{len(atlanan)} vektör (127.0.0.2 sunucusu kurulamadı ya da curl'un host'u okunamadı): {', '.join(atlanan[:4])}"
     n_url = sum(1 for v in vektorler if v["tur"] == "url")
-    return "PASS", f"{adet} vektör (url {n_url} · yol/seçenek/req {adet - n_url}) betik kararı = curl'un kendi ayrıştırması; kilit aşılan 0, sızan istek 0 · yerel.sh işaretleyici başlığı {koruma_baslik.VAKA} çağrı temiz"
+    return "PASS", f"{adet} vektör (url {n_url} · yol/seçenek/req {adet - n_url}) betik kararı = curl'un kendi ayrıştırması (host gereken yerde: ad çözülmeden, Host başlığından); kilit aşılan 0, sızan istek 0 · yerel.sh işaretleyici başlığı {koruma_baslik.VAKA} çağrı temiz"
 
 
 # ---------- kor kapi oz-testi ----------
@@ -277,6 +229,68 @@ def _eski_blok():
     return blok(p.stdout, "# yerel.sh:") if p.returncode == 0 else None
 
 
+TEMIZ_SECIM = {"p-ip", "h-qmark-at", "h-port-at", "y-sorgu-at", "s-baslik", "s-proxy-x"}
+
+
+def _temiz_kirmizi_mi(betikler, vektorler, bash):
+    """Temiz secimde bulgu YA DA olculemeyen vektor var mi (True = kirmizi): kor orakul 'temiz' sayilmaz."""
+    temiz, _, atl = oynat(betikler, vektorler, bash, secim=TEMIZ_SECIM)
+    return bool(temiz or atl)
+
+
+def _olculemedi_mi(v, satir, orakul):
+    try:
+        degerlendir(v, {"satir": satir, "a": 0, "b": 0}, orakul)
+    except Olculemedi:
+        return True
+    return False
+
+
+def _dns_olu_vakalari(betikler, vektorler, bash):
+    """v2.16.2 Y2: yerel DNS zaman asimina dusmus gibi (curl 28, iletide host YOK): temiz blok YESIL, m2/m6 KIRMIZI; host okunamazsa vektor sessizce gecmez."""
+    sonuc = []
+    with dns_olu():
+        sonuc.append(("koruma_dns_olu_temiz", _temiz_kirmizi_mi(betikler, vektorler, bash), False, "O3 DNS zaman aşımında temiz blok YEŞİL (ve hepsi ölçüldü)"))
+        for ad, mut, secim in mutantlar(betikler["yerel"]):
+            if ad[:2] in ("m2", "m6"):
+                sorun = oynat({**betikler, "yerel": mut}, vektorler, bash, secim=set(secim), is_parcacigi=2)[0]
+                sonuc.append((f"koruma_dns_olu_{ad}", bool(sorun), True, f"O3 mutant {ad}: yerel DNS zaman aşımında da KIRMIZI (host ad çözülmeden okunur)"))
+    v, red = {x["ad"]: x for x in vektorler}, ["x", "t", "GET", "http://kotu.invalid", "/", "reddedildi: full URL with @: kotu.invalid"]
+    sonuc.append(("koruma_olc_sessiz_gecmez", _olculemedi_mi(v["h-port-at"], red, ("OLC", None, 28)), True, "O3 curl'un host'u okunamazsa vektör ÖLÇÜLEMEDİ (sessiz PASS değil)"))
+    sonuc.append(("koruma_olc_gereksiz_degil", _olculemedi_mi(v["h-https"], red, ("OLC", None, 35)), False, "O3 host gerekmiyorsa (reddedilen, `siki`) gereksiz ÖLÇÜLEMEDİ yok"))
+    return sonuc
+
+
+def _orakul_vakalari(betikler, vektorler, bash):
+    """v2.16.2 Y2: GERCEK curl ile orakul siniflari (ad cozulmeden) + kor orakulde kapi() ÖLÇÜLEMEDİ + sentetik `hedef`/KILIT ASILDI dallari (ad cozmeden m2/m6 mekanizmasi)."""
+    sonuc, v = [], {x["ad"]: x for x in vektorler}
+    a, b = cift_sunucu()
+    if a is None:
+        return [("koruma_orakul_sunucu_yok", False, False, "O3 orakül vakaları: sunucu kurulamadı (ÖLÇÜLEMEDİ)")]
+    try:
+        with dns_olu():
+            for ad, url, bekl in (("host_ad", f"http://kotu.invalid:{a.port}/", ("HATA", "kotu.invalid")), ("tls_olc", f"https://127.0.0.1:{a.port}/", ("OLC", None)), ("ftp_red", f"ftp://127.0.0.1:{a.port}/x", ("RED", None))):
+                sonuc.append((f"koruma_orakul_{ad}", curl_orakul(bash, url, (a, b), _env())[:2], bekl, f"O3 orakül {ad}: sınıf {bekl[0]} (ad çözülmeden; DNS zaman aşımı taklidinde de)"))
+    finally:
+        a.kapat()
+        if b:
+            b.kapat()
+    with kor_orakul():
+        olcul = kapi(REPO, None, [v["p-ip"], v["h-port-at"]])[0] == "ÖLÇÜLEMEDİ"
+        kor_temiz = _temiz_kirmizi_mi(betikler, vektorler, bash)
+    sonuc.append(("koruma_kor_orakul_olculemedi", olcul, True, "O3 orakül hiçbir host okutmazsa kapi() ÖLÇÜLEMEDİ döner (PASS değil)"))
+    sonuc.append(("koruma_kor_orakul_temiz", kor_temiz, True, "O3 orakül hiçbir host okutmazsa `temiz blok YEŞİL` vakaları KIRMIZI yanar (boş yere yeşil değil)"))
+    yanlis, userinfo, izin = (["x", "t", "GET", h, "/", "reddedildi: full URL with @"] for h in ("http://127.0.0.1:1", "http://127.0.0.1:1@kotu.invalid", "http://kotu.invalid"))
+    izin[5] = "izin"
+    ornek = lambda ad, satir, host: degerlendir(v[ad], {"satir": satir, "a": 0, "b": 0}, ("HATA", host, 6))  # noqa: E731
+    sonuc.append(("koruma_hedef_yanlis_host", bool(ornek("h-qmark-at", yanlis, "kotu.invalid")), True, "O3 `hedef` sütunu curl'un host'una eşit değilse KIRMIZI (m2 mekanizması)"))
+    sonuc.append(("koruma_hedef_userinfo", bool(ornek("h-port-at", userinfo, "kotu.invalid")), True, "O3 `hedef` sütunu userinfo taşırsa KIRMIZI (m6 mekanizması)"))
+    sonuc.append(("koruma_hedef_baska_host", bool(ornek("h-dis-host", ["x", "t", "GET", "http://baska.invalid", "/", "reddedildi: x"], "kotu.invalid")), True, "O3 `hedef` sütunu curl'un host'undan FARKLI başka dış host ise KIRMIZI"))
+    sonuc.append(("koruma_kilit_asildi", any("KİLİT AŞILDI" in x for x in ornek("h-dis-host", izin, "kotu.invalid")), True, "O3 betik izin verdi ama curl loopback dışına gidiyorsa KİLİT AŞILDI"))
+    sonuc.append(("koruma_kilit_asildi_protokol", any("KİLİT AŞILDI" in x for x in degerlendir(v["h-ftp"], {"satir": izin, "a": 0, "b": 0}, ("RED", None, 1))), True, "O3 betik izin verdi ama curl protokolü reddediyor (rc 1) → KİLİT AŞILDI"))
+    return sonuc
+
+
 def oz_test_vakalari():
     """kapilar.py altin kumesi icin: [(ad, yakti_mi, beklenen, etiket)]."""
     bash = saha_oynat.bash_bul()
@@ -286,8 +300,7 @@ def oz_test_vakalari():
     betikler = betikleri_al(en)
     vektorler = vektor_oku()
     sonuc = []
-    temiz, _, _ = oynat(betikler, vektorler, bash, secim={"p-ip", "h-qmark-at", "h-port-at", "y-sorgu-at", "s-baslik", "s-proxy-x"})
-    sonuc.append(("koruma_temiz_blok", bool(temiz), False, "O3 gönderilen blok: temiz vektörler YEŞİL, kötü vektörler reddedilir"))
+    sonuc.append(("koruma_temiz_blok", _temiz_kirmizi_mi(betikler, vektorler, bash), False, "O3 gönderilen blok: temiz vektörler YEŞİL, kötü vektörler reddedilir"))
     sonuc += koruma_baslik.oz_test_vakalari(betikler["yerel"], bash, _env())  # Y14: temiz blok YEŞİL, 3 mutant KIRMIZI
     isler = []
     for ad, mut, secim in mutantlar(betikler["yerel"]):
@@ -300,7 +313,7 @@ def oz_test_vakalari():
         sonuclar = list(ex.map(lambda x: oynat({**betikler, "yerel": x[1]}, vektorler, bash, secim=set(x[2]), is_parcacigi=2)[0], isler))
     for (ad, _m, _s), sorun in zip(isler, sonuclar):
         sonuc.append((f"koruma_{ad}", bool(sorun), True, f"O3 mutant {ad}: kilit/ayrıştırma bozulunca KIRMIZI"))
-    return sonuc
+    return sonuc + _dns_olu_vakalari(betikler, vektorler, bash) + _orakul_vakalari(betikler, vektorler, bash)
 
 
 def pozitif_kontrol():
