@@ -17,10 +17,10 @@ Sorun: `main` temiz klonunda tam öz-test 2 ✗: `koruma_m2-yetki-yalniz-egik` (
 - [x] D1 Tam `kapilar.py`: Windows öz-test 2133 ✓ / 0 ✗ (≈54 dk; kapılar 14 PASS · 0 FAIL · 4 ATLANDI · 1 ÖLÇÜLEMEDİ; çıkış kodu doğrudan KAYDEDİLMEDİ, 0 FAIL ile kodun rc'si 0) · WSL2 root rc 0 (499 sn) 2136 ✓ / 0 ✗ · WSL2 root olmayan rc 0 (346 sn) 2152 ✓ / 0 ✗ (aynı 14/0/4/1; ÖLÇÜLEMEDİ = iç ad: klonda gitignore'lu liste yok, çalışma ağacında PASS 106 dosya · 33 desen · 0 eşleşme).
 - [x] D2 `vektorler.tsv` blob `38d45e9c…` önce = sonra, 72 vektör, `koruma farkı` PASS (kilit aşılan 0, sızan istek 0, başlık 8 çağrı temiz). — [x] D3 koruma mutantları m1–m10 + `dns_olu` m2/m6 12/12 KIRMIZI; orakülün KENDİ kodunda M1–M14 14/14 en az bir vakada ✗ (yakalanmayan 0).
 - [x] D4 Vaka sayısı Windows 2118 → 2133, WSL root 2121 → 2136, nobody 2137 (TÜRETİLDİ: 61d10f6 ölçümü 2142 − 5) → 2152; hepsi +15; Windows ad kümesinde önceki ✓'lerden düşen 0, silinen 0, önceki iki ✗ (m2, m6) artık ✓. — [x] D5 "Önce" kopyası (72891b2 + yalnız DNS-ölü taklidi) 4 ✗ (m2, m6, dns_olu_m2, dns_olu_m6), yeni kodda 0 ✗.
-- [ ] D6 CI 3/3 (kapilar, kapilar-windows, kor-kapi): ÖLÇÜLEMEDİ, push/PR Onur'da. — [x] D7 kod sağlığı 0 ihlal; `koruma_kapisi.py` 347, `koruma_sunucu.py` 170 satır; lint listesi dört yerde DEĞİŞMEDİ. — [x] D8 release zip (`dagitim_kapisi --zip-uret`): 49 üye, HER üyenin sha256'sı 72891b2 = `9e30abf` (zip dosyası sha256 farklı: arşiv damgası commit zamanı) → **etiket YOK**. — [x] D9 kapı satırları: önce 13 PASS · 5 ATLANDI (sürücüde `test` kapalı) → sonra 14 PASS; PASS'tan düşen 0.
+- [x] D6 CI 3/3 (kapilar, kapilar-windows, kor-kapi): `38a8b99` PR + push 6/6 success (Windows ≈28 dk). — [x] D7 kod sağlığı 0 ihlal; `koruma_kapisi.py` 347, `koruma_sunucu.py` 170 satır; lint listesi dört yerde DEĞİŞMEDİ. — [x] D8 release zip (`dagitim_kapisi --zip-uret`): 49 üye, HER üyenin sha256'sı 72891b2 = `9e30abf` (zip dosyası sha256 farklı: arşiv damgası commit zamanı) → **etiket YOK**. — [x] D9 kapı satırları: önce 13 PASS · 5 ATLANDI (sürücüde `test` kapalı) → sonra 14 PASS; PASS'tan düşen 0.
 
 ## TESLİM
-- [ ] Cowork hakemlik · [ ] PR + CI 3/3 + Onur birleştirir (önce `main`'e belge commit'i `74cdaa7` push) · etiket YOK.
+- [x] Cowork hakemlik TESLİME UYGUN (2026-12-21 O49; DURUM günlüğü) · [x] PR #2 birleşti `20bf535` (18:39Z) · etiket YOK.
 
 ## Sonuç
 2026-12-21 (Code): YAP + DOĞRULA mekanik BİTTİ (kod `9e30abf`, dal `koruma-orakul-dns`, push YOK). "TESLİME UYGUN" DENMEZ (üreten = ölçen). Kod farkı `72891b2..9e30abf`: `araclar/` 2 dosya, +192/−79 satır (belgeler ayrı).
