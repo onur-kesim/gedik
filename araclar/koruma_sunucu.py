@@ -4,7 +4,8 @@ AYNI portta 127.0.0.1 + 127.0.0.2 cifti (cift_sunucu) ve kapali port (kapali_por
 Neden: O3 mutantlari m2 ve m6 yerelde KOR kaldi (72891b2 temiz klonu: Windows ve WSL2'de 2 ✗; GitHub CI yesil). Orakul curl'un host'unu curl'un HATA ILETISINDEN okuyordu ("Could not resolve host: X");
 yerel cozumleyici `.invalid` adinda zaman asimina dusunce ileti "curl: (28) Resolving timed out" olur, iletide host YOK, `hedef` sutunu karsilastirmasi sessizce atlanir ve `hedef`i bozan mutant gecer.
 Yontem: AYNI URL'ye betikteki curl bayraklariyla gidilir, AMA `--connect-to ::127.0.0.1:PORT` ile: hicbir ad COZULMEZ, baglanti hep yerel yakalama sunucusuna (127.0.0.1) gider;
-curl'un KENDI ayristirdigi host, sunucunun gordugu `Host` basligidir. Host okunamazsa (TLS/bozuk istek, beklenmedik curl cikisi) vektor ÖLÇÜLEMEDİ olur (Olculemedi), sessizce gecmez.
+curl'un KENDI ayristirdigi host, sunucunun gordugu `Host` basligidir. Host okunamazsa (TLS/bozuk istek, curl'un beklenmedik cikisi) VE bu vektor icin gerekliyse (betik `izin` verdi ya da `hedef` sutunu denetlenecekse)
+vektor ÖLÇÜLEMEDİ olur (Olculemedi), sessizce gecmez; gerekmiyorsa (reddedilen `siki`/`hedef_muaf` vektor: TLS, curl'un kendi reddi) sorun degil. Baglanti yok + curl'un kendi reddi (rc 1/3) = RED.
 SINIR: yalniz ORAKUL ad cozmez; betigin/mutantin KENDI curl'u (betik `izin` verirse) ad cozer. Yalniz standart kutuphane; yalniz 127.0.0.0/8'e baglanir."""
 import contextlib
 import re
@@ -83,7 +84,8 @@ LOOP = {"127.0.0.1", "localhost", "::1"}
 CURL = 'curl -q -g -sS --noproxy "*" --proto "=http,https" --path-as-is --max-redirs 0 --max-time 5 -o /dev/null "$GEDIK_URL"'  # betiklerdeki curl bayraklarinin aynisi
 ORAKUL = CURL.replace('"$GEDIK_URL"', '--connect-to "::127.0.0.1:$GEDIK_PORT" "$GEDIK_URL"')  # ad cozulmez: baglanti hep yakalama sunucusuna
 DNS_OLU = 'curl() { local a x=0 u=0; for a in "$@"; do [ "$a" = --connect-to ] && x=1; case "$a" in *.invalid*) u=1;; esac; done; if [ "$u$x" = 10 ]; then echo "curl: (28) Resolving timed out after 5001 milliseconds" >&2; return 28; fi; command curl "$@"; }; '
-_ON = [""]  # orakul komutunun onune eklenen kabuk metni (yalniz oz-test: dns_olu())
+KOR = 'curl() { echo "curl: (28) Resolving timed out after 5001 milliseconds" >&2; return 28; }; '  # oz-test: orakulun curl'u HICBIR URL'de host okutmaz
+_ON = [""]  # orakul komutunun onune eklenen kabuk metni (yalniz oz-test; kapilar.py vakalari ardisik kosar, es zamanli cagiran YOK)
 
 
 class Olculemedi(Exception):
@@ -91,13 +93,23 @@ class Olculemedi(Exception):
 
 
 @contextlib.contextmanager
-def dns_olu():
-    """Oz-test: yerel cozumleyici zaman asimina dusmus gibi — `.invalid` adina `--connect-to`suz giden her curl 28 doner, iletide host YOK (eski orakul bunda kordu; IP literali/localhost etkilenmez)."""
-    _ON[0] = DNS_OLU
+def _taklit(onek):
+    _ON[0] = onek
     try:
         yield
     finally:
         _ON[0] = ""
+
+
+def dns_olu():
+    """Oz-test: yerel cozumleyici zaman asimina dusmus gibi — `.invalid` adina `--connect-to`suz giden her curl 28 doner, iletide host YOK (72891b2'nin eski orakulu bunda kordu; IP literali/localhost etkilenmez).
+    Yeni orakul her zaman `--connect-to` tasidigi icin ETKILENMEZ: taklit, orakulun ad cozmeye GERI donmesine (regresyon) karsi koruma."""
+    return _taklit(DNS_OLU)
+
+
+def kor_orakul():
+    """Oz-test: orakulun curl'u hicbir URL'de host okutmaz (curl 28, baglanti yok) — kapi() bunda ÖLÇÜLEMEDİ donmeli, PASS DEGIL."""
+    return _taklit(KOR)
 
 
 def host_norm(h):
@@ -151,7 +163,7 @@ def orakul_sorunlari(v, izin, satir, orakul):
     muaf = bool({"hedef_muaf", "siki"} & set(v["bayrak"].split(",")))
     if sinif == "OLC" and (izin or (satir and not muaf)):
         raise Olculemedi(f"{v['ad']}: curl'un host'u okunamadı (rc {rc})")
-    curl_yerel = sinif in ("A", "RED") or (sinif == "HATA" and loop_mu(host))
+    curl_yerel = sinif == "A" or (sinif == "RED" and rc == 3) or (sinif == "HATA" and loop_mu(host))  # rc 1 (protokol reddi) + izin = KILIT ASILDI (eski davranis)
     s = []
     if izin and not curl_yerel:
         s.append(f"{v['ad']}: KİLİT AŞILDI — betik izin verdi, curl'un kendi ayrıştırması host={host or sinif} ({sinif})" + (f", hedef sütunu {satir[3]}" if satir else ""))
