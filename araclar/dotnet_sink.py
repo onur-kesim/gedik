@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""dotnet_sink.py — v2.16.0 Y4 + Y5 kapisi (anayasa §9 degil; D1 kor kapi + D2 mutant): `dotnet-sink.sh` (B3, 19 kimlik; serit-B-sunucu.md B-NET) ve `dotnet-yapilandirma.sh` (B4, 10 kimlik;
-serit-E-artefakt.md E8) SAHTE+ANONIM fixture'lara karsi kosulur (dotnet_sink_fixture.py): kirli 19/19 + 10/10 FOUND (`yol:satir`, kimlik basina TEK tetik, capraz tetik 0), temiz (yakin-iska) 29/29 NONE,
+"""dotnet_sink.py — v2.16.0 Y4 + Y5 kapisi (anayasa §9 degil; D1 kor kapi + D2 mutant): `dotnet-sink.sh` (B3, 19 kimlik; serit-B-sunucu.md B-NET) ve `dotnet-yapilandirma.sh` (B4, 11 kimlik;
+serit-E-artefakt.md E8) SAHTE+ANONIM fixture'lara karsi kosulur (dotnet_sink_fixture.py): kirli 19/19 + 11/11 FOUND (`yol:satir`, kimlik basina TEK tetik, capraz tetik 0), temiz (yakin-iska) 30/30 NONE,
 girdisiz NOT_MEASURED (asla NONE), cikti satir icerigi/sir degeri/kanarya BASMAZ, istismar dizgisi ve sabit CVE/KB/derleme numarasi yok, agac salt-okuma. Metin esikleri esikler.md §3 Y4/Y5 + EK 2.
 Mutantlar (dotnet_sink_mutant.py): cagri satiri kapat · nm→NONE · istismar dizgisi · icerik basar · gevsetme (yakin-iska) · metin (belirtec silme, trace.axd'yi pasife tasima).
 Arayuz (EK 1): y_sonuclari(kok, betik_dizin=None) -> {"Y4": (PASS|FAIL|ÖLÇÜLEMEDİ, kanit), "Y5": ...} · kapi(kok) · oz_test_vakalari() · mutant_sonuclari(kok, betik_dizin=None) · pozitif_kontrol().

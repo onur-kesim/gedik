@@ -17,7 +17,7 @@ from calisma_yeri import gecici_dizin  # noqa: E402
 SINK_KIMLIK = ("sqli-efcore", "sqli-sqlcommand", "xss-html-raw", "open-redirect", "authz-no-authorize", "authz-allowanonymous", "csrf-antiforgery", "cors-any-credentials",
                "jwt-validation-off", "deser-binaryformatter", "deser-typenamehandling", "xml-dtd", "process-start", "path-combine", "devexception-page", "swagger-prod",
                "mass-assignment", "classic-validaterequest", "classic-viewstatemac")
-YAPI_KIMLIK = ("custom-errors-off", "compilation-debug", "trace-enabled", "http-errors-detailed", "machinekey-in-repo", "version-header", "appsettings-secret",
+YAPI_KIMLIK = ("custom-errors-off", "compilation-debug", "trace-enabled", "http-errors-detailed", "machinekey-in-repo", "version-header", "extended-protection-off", "appsettings-secret",
                "ship-development-settings", "ship-pdb", "dataprotection-key")
 KIMLIK = {"sink": SINK_KIMLIK, "yapi": YAPI_KIMLIK}
 DOSYA_VAR = {"ship-development-settings", "ship-pdb", "dataprotection-key"}  # satir degil dosya yolu basan denetimler
@@ -78,6 +78,7 @@ TEMIZ_SINK = {
 }
 
 YAPI_C = "CANARY_YAPI_"
+_AUTH, _AUTHE = "<configuration><system.webServer><security><authentication>", "</authentication></security></system.webServer></configuration>"
 KIRLI_YAPI = {  # id -> (yol, icerik: str | bytes)
     "custom-errors-off": ("a/web.config", _k("<configuration><system.web>", f"  <customErrors mode=\"Off\" /> <!-- {YAPI_C}CUSTERR -->", "</system.web></configuration>")),
     "compilation-debug": ("b/web.config", _k("<configuration><system.web>", f"  <compilation debug=\"true\" targetFramework=\"4.8\" /> <!-- {YAPI_C}DEBUG -->", "</system.web></configuration>")),
@@ -85,6 +86,7 @@ KIRLI_YAPI = {  # id -> (yol, icerik: str | bytes)
     "http-errors-detailed": ("d/web.config", _k("<configuration><system.webServer>", f"  <httpErrors errorMode=\"Detailed\" /> <!-- {YAPI_C}HTTPERR -->", "</system.webServer></configuration>")),
     "machinekey-in-repo": ("e/web.config", _k("<configuration><system.web>", "  <machineKey validationKey=\"CANARY_YAPI_MACHINEKEY_VALIDATION_0123456789ABCDEF\" validation=\"HMACSHA256\" />", "</system.web></configuration>")),
     "version-header": ("f/web.config", _k("<configuration><system.web>", f"  <httpRuntime targetFramework=\"4.8\" enableVersionHeader=\"true\" /> <!-- {YAPI_C}VERSION -->", "</system.web></configuration>")),
+    "extended-protection-off": ("k/web.config", _k(_AUTH, "    <windowsAuthentication enabled=\"true\">", f"      <extendedProtection tokenChecking=\"None\" /> <!-- {YAPI_C}EPNONE -->", "    </windowsAuthentication>", _AUTHE)),
     "appsettings-secret": ("g/appsettings.json", _k("{", "  \"ConnectionStrings\": {", "    \"Default\": \"Server=db.example.test;Database=app;User Id=app;Password=CANARY_YAPI_DBPASS_0123;\"", "  }", "}")),
     "ship-development-settings": ("h/appsettings.Development.json", _k("{", "  \"Logging\": { \"LogLevel\": { \"Default\": \"Debug\" } }", "}")),
     "ship-pdb": ("i/bin/App.pdb", b"BSJB\x00fake-pdb\x00" + YAPI_C.encode() + b"PDB\n"),
@@ -175,6 +177,8 @@ EKSTRA_YAPI = {
     "machinekey-in-repo": [("x6/web.config", _k(_WC, '  <machineKey decryptionKey="0123456789ABCDEF0123456789ABCDEF" />', _WE), 1),
                            ("x7/web.config", _k(_WC, "  <machineKey validationKey='CANARY_YAPI_MKQUOTE_0123456789' />", _WE), 1)],
     "version-header": [("x9/web.config", _k(_WC, "  <httpRuntime enableVersionHeader='true' />", _WE), 1)],
+    "extended-protection-off": [("k2/applicationHost.config", _k(_AUTH, '  <windowsAuthentication enabled="true" />', _AUTHE), 1), ("k3/web.config", _k(_AUTH, "  <windowsAuthentication useKernelMode='true' enabled='True' />", _AUTHE), 1),
+                                ("k4/web.config", _k(_AUTH, "  <extendedProtection flags='None' tokenChecking='None'>", "  </extendedProtection>", _AUTHE), 1)],
     "appsettings-secret": [("g2/appsettings.json", _k("{", *[f'  "{n}": "CANARY_YAPI_S{i:02d}_realvalue",' for i, n in enumerate(_SEC, 1)], '  "End": 1', "}"), len(_SEC)),
                            ("g3/appsettings.Production.json", '{"Db":{"Password":"CANARY_YAPI_MINIFIED_Real123"},"Note":"yourapp.example.test"}\n', 1),
                            ("g4/appsettings.json", _k("{", '  "Default": "Server=db.example.test;Pwd=CANARY_YAPI_PWDALT_Real;"', "}"), 1),
@@ -211,6 +215,9 @@ TEMIZ_SINK.update(TEMIZ_SINK_EK)
 
 TEMIZ_YAPI_EK = {
     "commented/web.config": _k("<configuration>", "  <!-- <customErrors mode=\"Off\" /> -->", "  <system.web> <!-- <compilation debug=\"true\" /> --> <customErrors mode=\"On\" />", "  <!--", "    <trace enabled=\"true\" />", "    <machineKey validationKey=\"CANARY_YAPI_COMMENTED_0123456789ABCDEF\" />", "  -->", "    <httpRuntime enableVersionHeader=\"false\" />", "  </system.web>", "</configuration>"),
+    # Require/Allow + flags="None" · kapali Windows kimlik dogrulamasi · alt ogeli etkin bolum (ayni satirda kapanmaz) · baska oge → NONE
+    "ep/web.config": _k(_AUTH, '  <windowsAuthentication enabled="true">', '    <extendedProtection tokenChecking="Require" flags="None" />', "  </windowsAuthentication>", '  <windowsAuthentication enabled="false" useKernelMode="true" />', '  <basicAuthentication enabled="true" />', _AUTHE),
+    "ep2/web.config": _k(_AUTH, '  <windowsAuthentication enabled="true"><extendedProtection tokenChecking="Allow" /></windowsAuthentication>', _AUTHE),
     "shortkey/web.config": _k(_WC, "  <machineKey validationKey=\"abc123\" decryptionKey=\"AutoGenerate\" />", _WE),
     "near/appsettings.json": _k("{", "  \"PasswordPolicy\": { \"RequireDigit\": true, \"MinLength\": 8 },", "  \"TokenLifetimeMinutes\": 60,", "  \"Mixed\": { \"Pwd2\": \"ChangeMe\", \"ApiKey\": \"__REPLACE__\" },", "  \"Holders\": {", "    \"Pwd3\": \"your-password-here\",", "    \"Pwd4\": \"xxxxxxxx\",", "    \"Pwd5\": \"********\",", "    \"Pwd6\": \"TODO\",", "    \"Pwd7\": \"%DB_PASS%\",", "    \"Pwd8\": \"{{pass}}\",", "    \"Pwd9\": \"replace-me\"", "  }", "}"),
     "near/appsettings.Staging.json": '{"Db":{"Password":"<set via user-secrets>"},"Note":"yourapp.example.test"}\n',
@@ -257,7 +264,7 @@ def yalniz_json(kok):
 
 
 JSON_BEKLENEN = {"sink": {k: ("NONE" if k in ("jwt-validation-off", "deser-typenamehandling") else "NOT_APPLICABLE") for k in SINK_KIMLIK},
-                 "yapi": {k: ("NOT_APPLICABLE" if k in YAPI_KIMLIK[:6] else "NONE") for k in YAPI_KIMLIK}}
+                 "yapi": {k: ("NOT_APPLICABLE" if k in YAPI_KIMLIK[:7] else "NONE") for k in YAPI_KIMLIK}}
 SINIR = (0, 99, 100, 199, 200, 249)  # 100'luk dilim sinirlari: ilk/son/ilk-sonraki elemanlar (250 dosyalik agacta)
 
 def kollar(kok, ad):
@@ -288,7 +295,7 @@ def buyuk(kok, ad):
     bc = {i: ("NONE", None) for i in YAPI_KIMLIK}
     bc.update({i: ("FOUND", len(SINIR)) for i in ("custom-errors-off", "compilation-debug", "machinekey-in-repo")})
     bc["appsettings-secret"] = ("NOT_MEASURED", None)  # yalniz .config var: web.config sirlari BURADA okunmaz
-    bj = {i: ("NOT_APPLICABLE", None) for i in YAPI_KIMLIK[:6]}
+    bj = {i: ("NOT_APPLICABLE", None) for i in YAPI_KIMLIK[:7]}
     bj.update({"appsettings-secret": ("FOUND", len(SINIR)), "ship-development-settings": ("NONE", None), "ship-pdb": ("NONE", None), "dataprotection-key": ("NONE", None)})
     return [(c, bc), (j, bj)]
 
@@ -304,7 +311,7 @@ def utf16(kok, ad):
     cfg = '<configuration><customErrors mode="Off" /></configuration>\n'
     t = {"web.config": _u16(cfg), "u2/web.config": _u16(cfg), "u3/web.config": _u16(cfg), "appsettings.json": "{ }\n", "bad/web.config": cfg,  # bad: okunabilir kirli dosya, FOUND korunur
          "sub/appsettings.json": _u16('{ "ApiKey": "CANARY_YAPI_U16_realvalue" }\n')}
-    bek = {i: ("NOT_MEASURED", None, None, 3) if i in YAPI_KIMLIK[1:6] else ("NONE",) for i in YAPI_KIMLIK}
+    bek = {i: ("NOT_MEASURED", None, None, 3) if i in YAPI_KIMLIK[1:7] else ("NONE",) for i in YAPI_KIMLIK}
     return [(_agac(kok, "utf16-yapi", t), {**bek, "custom-errors-off": ("FOUND",), "appsettings-secret": ("NOT_MEASURED", None, None, 1)})]
 
 def sozlesme(kok, ad):
