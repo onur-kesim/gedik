@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""dotnet_sink_mutant.py — v2.16.0 Y4/Y5 mutantlari (D1 kor kapi + D2 mutant; dotnet_sink.py'nin yardimcisi). Davranis mutantlari: her denetimin cagri satiri kapatilir (19 + 10) · `nm()`→NONE ·
+"""dotnet_sink_mutant.py — v2.16.0 Y4/Y5 mutantlari (D1 kor kapi + D2 mutant; dotnet_sink.py'nin yardimcisi). Davranis mutantlari: her denetimin cagri satiri kapatilir (19 + 11) · `nm()`→NONE ·
 istismar dizgisi basan · satir icerigi basan · dosya govdesi basan (kanarya) · GEVSETME (yakin-iska: bir koruma/istisna kaldirilir, temiz fixture'ta yanlis-pozitif dogmali) · DILIM (chk ve on-gecis
 dongusu: 99'luk dilim, +200 adim, `"${P[0]}"`) · KOL (her alternatif kol/anahtar sozcuk tek tek silinir → kollar agacinda n dusmeli) · tuzak (bin/obj/node_modules/.git buyuk-kucuk harf) · ikili dosya (UTF-16).
 Metin mutantlari: SENTETIK mini skill agaci (TR+EN, EK 2 basliklari; gercek betikler gomulu) bellekte bozulur: baslik · blok · TR≠EN bayt · bolum disi blok · CRLF · sabit numara · istismar dizgisi ·
@@ -47,7 +47,9 @@ GEVSEK = {  # (ad, eski, yeni): koruma/istisna kaldirilir → yakin-iska fixture
     "yapi": [("machinekey_otomatik_istisnasi_yok", "(A[^u\\\"']|[^A\\\"'#\\$%{<[@]${N})", "${N}${N}"), *HOLDER_MUTANT,
              ("detailed_local_only", "errorMode\\s*=\\s*${Q}Detailed${Q}", "errorMode\\s*=\\s*${Q}Detailed[A-Za-z]*${Q}"), ("debug_false", "debug\\s*=\\s*${Q}[Tt]rue${Q}", "debug\\s*=\\s*${Q}[A-Za-z]*${Q}"),
              ("custom_errors_remoteonly", "mode\\s*=\\s*${Q}[Oo]ff${Q}", "mode\\s*=\\s*${Q}[A-Za-z]*${Q}"), ("key_xml_ad_baslangici_yok", "(^|/)key-[^/]*\\.xml$|", "key-[^/]*\\.xml$|"),
-             ("version_header_false", "enableVersionHeader\\s*=\\s*${Q}[Tt]rue${Q}", "enableVersionHeader\\s*=\\s*${Q}[A-Za-z]*${Q}"), ("trace_false", "enabled\\s*=\\s*${Q}[Tt]rue${Q}", "enabled\\s*=\\s*${Q}[A-Za-z]*${Q}"),
+             ("version_header_false", "enableVersionHeader\\s*=\\s*${Q}[Tt]rue${Q}", "enableVersionHeader\\s*=\\s*${Q}[A-Za-z]*${Q}"), ("trace_false", "<trace\\s[^>]*enabled\\s*=\\s*${Q}[Tt]rue${Q}", "<trace\\s[^>]*enabled\\s*=\\s*${Q}[A-Za-z]*${Q}"),
+             ("ep_deger_sarti_yok", "tokenChecking\\s*=\\s*${Q}None${Q}", "tokenChecking\\s*=\\s*${Q}[A-Za-z]*${Q}"), ("ep_flags_none", "<extendedProtection[^>]*tokenChecking\\s*=", "<extendedProtection[^>]*="),
+             ("ep_kapali_auth", "?enabled\\s*=\\s*${Q}[Tt]rue${Q}[^>]*/>", "?enabled\\s*=\\s*${Q}[A-Za-z]*${Q}[^>]*/>"), ("ep_ayni_satir_kapanis_yok", "[Tt]rue${Q}[^>]*/>", "[Tt]rue${Q}[^>]*>"),
              ("pdb_uzanti_sonu_yok", "'\\.pdb$'", "'pdb'"), ("development_disi_ayar", "appsettings\\.development\\.json$", "appsettings\\.[A-Za-z]*\\.json$"),
              ("yorum_ayiklama_yok", 'awk "$STRIP" "${P[@]}" 2>/dev/null | grep -aE', 'grep -nHa \'\' "${P[@]}" 2>/dev/null | grep -aE'),
              ("yorum_cok_satir_sizar", 'if (!i) { l = ""; break }', "if (!i) { break }"),]}
@@ -103,12 +105,13 @@ KOL = {  # kimlik → [(eski, yeni)] CAGRI SATIRINDA TAM BIR kez gecen parca: he
     "trace-enabled": [("enabled\\s*=\\s*${Q}[Tt]rue${Q}", "enabled\\s*=\\s*\"[Tt]rue\"")], "http-errors-detailed": [("${Q}Detailed${Q}", "\"Detailed\"")],
     "machinekey-in-repo": [("(validationKey|decryptionKey)", "(validationKey)"), ("(validationKey|decryptionKey)", "(decryptionKey)"), ("${N}{14,}", "${N}{33,}")],
     "version-header": [("${Q}[Tt]rue${Q}", "\"[Tt]rue\"")],
+    "extended-protection-off": [("tokenChecking\\s*=\\s*${Q}None${Q}", "tokenChecking\\s*=\\s*\"None\""), ("|<windowsAuthentication\\s([^>]*\\s)?enabled\\s*=\\s*${Q}[Tt]rue${Q}[^>]*/>", ""), ("([^>]*\\s)?", ""), ("${Q}[Tt]rue${Q}", "${Q}true${Q}")],
     "dataprotection-key": [("|(^|/)DataProtection-Keys/", "")]}
 YASAK_MUTANT = tuple((f"y_{w}", f"{w} x") for w in S.KOMUT) + (  # V2-08: S.KOMUT'taki HER sozcuk + ozel bicimler (ag, indirme, yazma, yurutme, ROOT'a yonlendirme) statik kapida KIRMIZI (sebep: yasak komut/yonlendirme)
     ("y_dev_tcp", "exec 3<>/dev/tcp/192.0.2.1/80"), ("y_dev_udp", "echo x >/dev/udp/192.0.2.1/9"), ("y_git_clone", "git clone x"), ("y_git_fetch", "git fetch x"), ("y_git_pull", "git pull x"), ("y_git_push", "git push x"), ("y_sed_i", "sed -i s/a/b/ x"),
     ("y_bash_c", "bash -c x"), ("y_sh_c", "sh -c x"), ("y_find_delete", "find . -delete"), ("y_find_exec", "find . -exec x {} ;"), ("y_find_execdir", "find . -execdir x {} ;"), ("y_yonlendirme", 'echo "$ROOT" > /tmp/dump'),
     ("y_yonlendirme_ekle", 'printf x >> "$ROOT/f"'), ("y_yonlendirme_fd", "echo x 1>y"), ("y_yonlendirme_bitisik", "echo x>y"), ("y_yonlendirme_hepsi", "echo x &> y"), ("y_openssl_baglan", "openssl s_client -connect x:443"))
-YAPI_ONLY = {"custom-errors-off", "compilation-debug", "trace-enabled", "http-errors-detailed", "machinekey-in-repo", "version-header", "dataprotection-key"}
+YAPI_ONLY = {"custom-errors-off", "compilation-debug", "trace-enabled", "http-errors-detailed", "machinekey-in-repo", "version-header", "extended-protection-off", "dataprotection-key"}
 
 
 def _dene(fn, *a):

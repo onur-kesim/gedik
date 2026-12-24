@@ -5,6 +5,9 @@ kendi 0.x geçmişi — KUR öncesi, aşağıda — ile karıştırılmaz).
 
 ## [Unreleased]
 
+### Skill (TR + EN)
+- **E8: `extended-protection-off` (katkı: @yildirim-mehmet).** `dotnet-yapilandirma.sh` 10 → 11 denetim: `*.config` içinde `extendedProtection tokenChecking="None"` ve aynı satırda kapanan etkin `<windowsAuthentication … />` (varsayılan `None`) işaretlenir (NTLM relay yüzeyi). Esin: Microsoft CSS-Exchange HealthChecker'ın Extended Protection denetimi; kod alınmadı. ⚠️ Yalnız sentetik fixture'da ölçüldü; `<providers>` gibi alt öğeli ama `extendedProtection`'sız bölüm ve üst düzeyden kalıtım GÖRÜNMEZ (metinde yazılı).
+
 ### Araçlar (yama; `skills/` DEĞİŞMEDİ, kullanıcıya görünen davranış değişmedi)
 - **`koruma_kapisi` orakülü yerel DNS'ten bağımsız (DILIM v2.16.2).** O3 mutantları `m2` ve `m6`, yerel DNS `.invalid` adında zaman aşımına düşünce KÖR kalıyordu: orakül curl'un host'unu hata iletisinden okuyordu, zaman aşımı iletisinde host yok, `hedef` sütunu denetimi sessizce atlanıyordu (`72891b2` temiz klonunda tam öz-test 2 ✗; GitHub CI yeşildi). Orakül artık host'u `--connect-to ::127.0.0.1:P` ile sunucunun gördüğü `Host` başlığından okur (hiçbir ad çözülmez); okuyamazsa vektör ÖLÇÜLEMEDİ olur, sessizce geçmez. +15 öz-test vakası (DNS zaman aşımı taklidi, gerçek curl sınıfları, hiç host okutmayan orakülde kapının ÖLÇÜLEMEDİ dönmesi dahil); orakül kodu `araclar/koruma_sunucu.py`'ye taşındı (yeni dosya YOK).
 
